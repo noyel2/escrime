@@ -22,7 +22,7 @@ export function thumb(el, on) {
   el.addEventListener('pointerdown', (e) => {
     if (id !== null) { on.tap(); return; }                                 // second doigt : attaque immédiate
     id = e.pointerId; try { el.setPointerCapture(id); } catch { /* pointeur déjà parti */ }
-    a = [e.clientX, e.clientY]; first = [...a, e.timeStamp]; tr = [first]; far = 0; mode = ''; stick(...a, e.timeStamp);
+    a = [e.clientX, e.clientY]; first = [...a, e.timeStamp]; tr = [first]; far = 0; on.press?.(true); mode = ''; stick(...a, e.timeStamp);
   });
   el.addEventListener('pointermove', (e) => {
     if (e.pointerId !== id) return;
@@ -34,8 +34,8 @@ export function thumb(el, on) {
   });
   const end = (e) => {
     if (e.pointerId !== id) return;
-    id = null; on.stick(0, 0, null, null);
-    if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < 340) on.tap();
+    id = null; on.press?.(false); on.stick(0, 0, null, null);
+    if (e.type === 'pointerup' && far < 17 * unit() && e.timeStamp - first[2] < 360) on.tap();
   };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, end);
 }

@@ -89,7 +89,7 @@ function flags(list, map) {
 
 // ---------------------------------------------------------------- Parquet
 /** Lames de chêne fumé, vernies : la piste s'y reflète, puis tout se perd dans le noir. */
-export const stage = { uOn: { value: 1 }, uStripL: { value: new THREE.Color() }, uStripR: { value: new THREE.Color() }, uWave: { value: new THREE.Vector3(0, 9, 0) }, uWaveC: { value: new THREE.Color() } };
+export const stage = { uOn: { value: 1 }, uStripL: { value: new THREE.Color() }, uStripR: { value: new THREE.Color() }, uWave: { value: new THREE.Vector3(0, 9, 0) }, uWaveC: { value: new THREE.Color() }, uSpot: { value: new THREE.Vector2() } };
 function parquet(near) {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = (s) => {
@@ -176,6 +176,7 @@ export function buildArena(scene, small) {
   for (let i = 0; i < 9; i++) { const k = i / 4 - 1, b = mesh(fgeo, beamM(0.1), root, V(-2 + k * 9.5, 3.5, 20)); b.castShadow = b.receiveShadow = false; b.userData.k = k; fan.push(b); }
   for (let i = 0; i < 5; i++) { const k = i / 2 - 1, b = mesh(fgeo, beamM(0.1), root, V(14.4, 3.5, 1 + k * 8.5)); b.castShadow = b.receiveShadow = false; b.userData.k = k; b.userData.side = 1; fan.push(b); }
 
+  const aim = mesh(ray(0.09, 0.8, 7), beamM(0), root, V(0, 6.9, 0)); aim.castShadow = aim.receiveShadow = false; aim.material.uniforms.c.value.set('#ffe9c4');
   // Points de lumière : téléphones dans le public, flashs, paillettes d'or
   const [fc, fxx] = canvas(64, 64); const gr = fxx.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); fxx.fillStyle = gr; fxx.fillRect(0, 0, 64, 64);
   const dotT = texture(fc), dots = (n, size, blend = THREE.AdditiveBlending) => { const g = new THREE.BufferGeometry(); for (const a of ['position', 'color']) g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const o = new THREE.Points(g, new THREE.PointsMaterial({ size, map: dotT, vertexColors: true, transparent: true, blending: blend, depthWrite: false, fog: false })); o.frustumCulled = false; root.add(o); return [o, g.attributes.position, g.attributes.color]; };
@@ -202,6 +203,8 @@ export function buildArena(scene, small) {
     cheer(who, k = 1) { joy[who] = Math.max(joy[who], k * 1.6); pops = Math.max(pops, 1.2 * k); },
     /** La touche : une onde court sur le parquet, les faisceaux prennent la couleur du vainqueur et s'ouvrent. */
     strike(col, z, k = 1) { hue.set(col); hit = k; stage.uWave.value.set(z, 0, 1); stage.uWaveC.value.set(col); },
+    /** Un projecteur se pose sur celui qui vient de s'ouvrir. */
+    focus(z, k) { aim.position.z = z; aim.material.uniforms.o.value = 0.34 * k; aim.visible = k > 0.01; stage.uSpot.value.set(z, k); },
     gold(on) { goldT = on ? 14 : 0; },
     lamps(me, him) { lampM[0].color.set(me ? '#3f7bff' : '#23262f'); lampM[1].color.set(him ? '#ff3344' : '#23262f'); },
     /** Téléphone à la peine : un spectateur sur deux s'en va, partout à la fois. */

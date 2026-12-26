@@ -65,6 +65,12 @@ export const sfx = {
   /** Un projecteur qui s'allume : un claquement sourd et un souffle. */
   spot() { tone(95, 0.7, 0.001, 0.35, 'sine', 36); hiss(2400, 0.25, 0.001, 0.03, 900); hiss(300, 0.18, 0.05, 0.7, 180, 0.8); },
   bell() { [1568, 2349, 3136].forEach((f, i) => tone(f, 0.12, 0.002, 0.9 - i * 0.2, 'sine', f, i * 0.045)); },
+  /** Il est découvert : une note claire, tenue. */
+  open() { tone(1175, 0.06, 0.004, 0.5); tone(1760, 0.035, 0.004, 0.4, 'sine', 1760, 0.05); },
+  /** La phrase s'allonge : la salle retient son souffle. */
+  ooh(k = 1) { for (let i = 0; i < 5; i++) hiss(330 + i * 120, 0.07 * k, 0.35, 0.8, 400 + i * 150, 3.2, i * 0.03, i / 2 - 1); },
+  /** Le reflet qui court sur sa lame quand il arme. */
+  glint() { tone(3100, 0.03, 0.003, 0.22, 'sine', 3900); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },
   tap() { tone(420, 0.06, 0.002, 0.06, 'triangle'); },

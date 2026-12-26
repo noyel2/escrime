@@ -181,7 +181,7 @@ const CUTS = {
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, steel: 0, bow: [0, 0, 0], s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, coil: 0, brace: 0, open: 0, win: 0, winT: 0, steel: 0, bow: [0, 0, 0], s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     const G = 0.0145; this.chestY = (b.leg * 0.86 + b.tor * 0.62);
@@ -329,7 +329,7 @@ export class Fencer {
   update(time, dt = 1 / 60) { this.trunk(time, dt); this.arms(time, dt); }
   /** Jambes, bassin, buste, tête. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
   trunk(time, dt = 1 / 60) {
-    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D } = this, X = 0, b = o.build, sp = this.springs;
+    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D, coil: Y, brace: N, open: E, cheer: C } = this, X = 0, b = o.build, sp = this.springs, roar = this.win === 1 ? C : 0, pump = roar * Math.max(0, Math.sin(this.winT * 9)) * Math.exp(-this.winT * 0.7);
     this.plant(dt);
     const up = Math.max(T, G), rest = 1 - T, act = Math.max(L, AR), free = rest * (1 - act) * (1 - W * 0.7) * (1 - G) * (1 - S) * (1 - X);
     // Sautillement irrégulier : personne ne rebondit comme un métronome
@@ -341,15 +341,15 @@ export class Fencer {
     const ar = V(lerp(-0.07, -b.hw * 0.72, up), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up), an + fl.y + tip0 * 0.8 + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
 
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
-    const mid = (rs + ls) / 2, low = lerp(lerp(R.H * 0.865, R.H * 0.7, L) - 0.045 * W - 0.05 * X - 0.05 * Q - 0.03 * S, R.H * 0.985, up) - Math.max(0, spread - 0.56 - 0.76 * L) * 0.16;
-    const hipGoal = V(0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.035 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
+    const mid = (rs + ls) / 2, low = lerp(lerp(R.H * 0.865, R.H * 0.7, L) - 0.045 * W - 0.05 * X - 0.05 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.56 - 0.76 * L) * 0.16;
+    const hipGoal = V(0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
       low + (bounce * 0.024 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D,
-      (0.02 + 0.33 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.34 * L) + 0.035 * sway * free * pep - 0.12 * h - 0.06 * S) * (1 - up) + 0.45 * mid * up);
+      (0.02 + 0.33 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.34 * L) + 0.035 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up);
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
     const stepTwist = clamp((rs - ls - 0.52 - 0.8 * L) * 0.35, -0.2, 0.2);
-    const yaw = lerp(0.74 + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.16 * sd * Q - 0.12 * B * S;
-    const lean = (0.07 + 0.2 * L + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
-    const roll = (0.05 * sd * Q + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
+    const yaw = lerp(0.74 + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.27 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd;
+    const lean = (0.07 + 0.2 * L + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
+    const roll = (0.1 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
     const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.4, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel);
     const tip = new THREE.Matrix4().makeRotationX(lean).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, yaw * 0.84 - stepTwist * 0.8 + sp.yaw.x * 0.5 + 0.12 * AR, roll, 'YXZ'))), waist = P(R.waist);
     tip.setPosition(waist); const K = (v) => v.clone().sub(R.waist).applyMatrix4(tip);
@@ -367,7 +367,7 @@ export class Fencer {
 
     // Tête : le regard reste sur l'autre pendant que le corps travaille
     const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.13 + 0.135 * b.head, 0.012 + 0.03 * L + 0.02 * D));
-    hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
+    hd.rotation.set(0.02 + 0.03 * L + 0.2 * h - 0.14 * E - 0.22 * roar + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.32 * D * Math.sin(time * 5.2) * Math.exp(-Math.max(0, this.winT - 0.3) * 0.9) + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
     this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: K(R.shR) };
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
@@ -384,16 +384,16 @@ export class Fencer {
   }
   /** Les bras, une fois les lames calculées. */
   arms(time, dt = 1 / 60) {
-    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, salute: G, stand: T, sag: D } = this, b = o.build, { K, hip, free, bounce, sway, breathe, pep } = this.now;
+    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, salute: G, stand: T, sag: D, brace: N, open: E, win: Wi } = this, b = o.build, wt = this.winT, { K, hip, free, bounce, sway, breathe, pep } = this.now;
     // Main armée : elle part avant le corps, vit en garde, pare large
     const sh = hip.y + b.tor * 0.84, wa = free * 0.02;
     const hr = V(-0.1 + 0.17 * sd + wa * Math.sin(time * 2.7 + this.seed), sh - 0.17 + wa * Math.sin(time * 3.4), 0.5 + 0.035 * sway * free + 0.03 * bounce * pep * free);
     hr.lerp(V(0.2 * sd - 0.05, sh - 0.06, 0.36), W); hr.lerp(V(-0.06 + 0.1 * sd, sh + (this.target.y - sh) * 0.3, 0.48 + 0.72 * this.reach), AR);
     hr.lerp(V(-0.28, sh - 0.52, 0.3), D);
-    hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(V(-b.sw - 0.06, sh + 0.52, 0.14), C);
+    hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(Wi === 1 ? V(-b.sw - 0.16, R.H + 0.06, 0.2) : Wi === 2 ? V(-0.06, sh + 0.34, 0.34) : V(-b.sw - 0.06, sh + 0.52 + 0.05 * Math.sin(wt * 7) * Math.exp(-wt), 0.14), C);
     const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
     dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
-    dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(V(-0.12, 1, 0.12), C).normalize();
+    dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(Wi === 1 ? V(-0.75, -0.25, 0.6) : Wi === 2 ? V(0.1, 1, 0.25) : V(-0.12, 1, 0.12), C).normalize();
     const exact = 0, stiff = 420;
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
     // En combat, la main et la lame sont celles de la simulation, au millimètre
@@ -404,9 +404,9 @@ export class Fencer {
     this.handR.quaternion.setFromUnitVectors(Z, point); const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente
-    const hl = V(0.34, sh - 0.02 + 0.03 * sway * free, -0.33).lerp(V(0.3, sh - 0.3, -0.62), Math.max(L, AR * 0.6)); hl.y += 0.18 * h + 0.16 * S - 0.03 * bounce * pep * free; hl.x += 0.12 * S; hl.z += 0.05 * this.vz * free;
+    const hl = V(0.34, sh - 0.02 + 0.03 * sway * free, -0.33).lerp(V(0.3, sh - 0.3, -0.62), Math.max(L, AR * 0.6)); hl.y += 0.22 * h + 0.16 * S + 0.26 * E + 0.08 * N - 0.03 * bounce * pep * free; hl.x += 0.12 * S + 0.16 * E; hl.z += 0.05 * this.vz * free;
     hl.lerp(V(0.4, sh - 0.2, -0.24), Q * 0.7); hl.lerp(V(0.3, sh - 0.55, 0.12), D);
-    hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(V(b.sw + 0.12, sh + 0.46, 0.04), C);
+    hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(Wi === 1 ? V(b.sw * 0.7, sh - 0.12 - 0.2 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.36) : Wi === 2 ? V(b.sw + 0.42, sh + 0.02 + 0.03 * Math.sin(wt * 3), 0.12) : V(b.sw + 0.12, sh + 0.46 + 0.06 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.04), C);
     const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
     const sL = K(R.shL), [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
     this.sleeve('L', sL, eL, wL);
