@@ -16,7 +16,7 @@ h2{font-size:38px;line-height:1.05}
 #board{position:fixed;top:calc(14px + env(safe-area-inset-top));left:14px;right:14px;max-width:560px;margin:auto;display:flex;justify-content:space-between;gap:64px;pointer-events:none;color:var(--ink)}
 #board div{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;background:var(--paper);height:50px;border-radius:25px;padding:0 5px 0 18px}
 #board #him{padding:0 18px 0 5px}
-#board #him{position:relative}#garde{position:absolute;left:22px;right:18px;bottom:-14px;height:8px;border-radius:4px;background:#1b214055;overflow:hidden}#garde u{display:block;height:100%;border-radius:4px;background:#ffc21a;transform-origin:left;transition:transform .16s}#garde.low u{background:#ff5a3c}
+#board #him{position:relative}
 #info{position:fixed;left:18px;right:18px;bottom:calc(9% + env(safe-area-inset-bottom));width:fit-content;max-width:420px;margin:auto;padding:12px 20px;border-radius:22px;background:var(--paper);color:var(--ink);font-weight:600;font-size:18px;line-height:1.3;text-align:center;pointer-events:none;opacity:0;transform:translateY(16px);transition:.18s}#info.on{opacity:1;transform:none}
 #board b{font-weight:600;font-size:17px;overflow:hidden;text-overflow:ellipsis}
 #board strong{font-weight:800;font-size:23px;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:#fff;background:var(--me)}#board #him strong{background:var(--him)}

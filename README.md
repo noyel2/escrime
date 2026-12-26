@@ -2,16 +2,19 @@
 
 Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Premier à cinq touches.
 
-Ton épée suit ton pouce :
+Ton pouce place ton épée :
 
-- **Glisser à gauche ou à droite** : la lame va là, aussi loin et aussi vite que le doigt. C'est ce qui pare, bat sa
-  lame, ou passe dessous en pleine attaque.
+- **Glisser à gauche ou à droite** : la lame s'y cale et y reste, même doigt levé. C'est ce qui pare, bat sa lame, ou
+  passe dessous en pleine attaque.
+- **Rester appuyé sur sa lame** : les fers se lient. Pousse pour ouvrir sa garde ; quand il pousse de tout son poids, file
+  de l'autre côté et il part dans le vide.
 - **Taper n'importe où** : attaquer. Le tireur va chercher la distance tout seul.
 - **Doigt sur le côté, monter ou descendre** : la lame monte ou descend aussi. La tape part à cette hauteur : masque, corps, jambe.
 - **Partir vers le haut ou le bas** : avancer, reculer. D'un coup sec : bondir. Le premier geste choisit entre l'épée et
   les jambes, les deux ne se mélangent pas.
 
-Aucune flèche, aucune consigne : tout se lit sur les lames. Il attaque du côté que la tienne laisse ouvert ; pousse-la
+Aucune flèche, aucune consigne : tout se lit sur les lames et sur les corps. Une lame basse, c'est une ouverture ; un bras
+fatigué tombe, une parade réussie le remonte. Il attaque du côté que la tienne laisse ouvert ; pousse-la
 vers la sienne pour l'écarter, puis tape.
 
 Tout va à vitesse réelle, sauf un ralenti rare et franc : l'image perd ses couleurs entre deux bandes noires quand sa pointe

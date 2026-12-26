@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>Touché ! Jeu d'escrime</title>
-<meta name="claude:search" content="Jeu d'escrime à l'épée en 3D, au pouce, sur mobile. On garde le doigt posé pour se déplacer et bloquer, on tape pour attaquer, on balaie pour chasser la lame adverse. Un tournoi de cinq adversaires, avec ralenti de profil et explication après chaque touche.">
+<meta name="claude:search" content="Jeu d'escrime à l'épée en 3D, au pouce, sur mobile. Le pouce place la lame à gauche, à droite, en haut ou en bas, on tape pour attaquer, et quand les lames se lient on pousse ou on se dérobe. Un tournoi de cinq adversaires, avec ralenti de profil et explication après chaque touche.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;800&display=swap">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<canvas id="c" aria-label="Assaut d'escrime en 3D. Ton épée suit ton pouce. Tape pour attaquer."></canvas>
+<canvas id="c" aria-label="Assaut d'escrime en 3D. Ton pouce place ta lame, elle y reste. Tape pour attaquer."></canvas>
 <canvas id="fx"></canvas>
 <div id="vig"></div>
 <div id="fade"></div>
-<header id="board" hidden><div id="me"><b>Toi</b><strong id="s0">0</strong></div><div id="him"><strong id="s1">0</strong><b id="foeName"></b><i id="garde" title="Sa garde"><u></u></i></div></header>
+<header id="board" hidden><div id="me"><b>Toi</b><strong id="s0">0</strong></div><div id="him"><strong id="s1">0</strong><b id="foeName"></b></div></header>
 <button id="mute" aria-label="Couper le son" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5m0-5l-5 5"/></svg></button>
 <div id="call" role="status"></div>
 <div id="info" role="status"></div>

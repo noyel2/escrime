@@ -10,7 +10,7 @@ const ease = (q) => 1 - (1 - clamp(q, 0, 1)) ** 2, smooth = (a, b, x) => { const
 /** Les bottes : ce que le joueur collectionne en variant son jeu. */
 export const BOTTES = {
   fente: 'Fente', battement: 'Battement et fente', bond: 'Attaque bondie', riposte: 'Parade-riposte', parfaite: 'Riposte éclair', contreRiposte: 'Contre-riposte',
-  uneDeux: 'Une-deux', uneDeuxTrois: 'Une-deux-trois', contre: 'Contre-attaque', esquive: 'Esquive et riposte', main: 'À la main', tete: 'Au masque', jambe: 'À la jambe',
+  uneDeux: 'Une-deux', uneDeuxTrois: 'Une-deux-trois', contre: 'Contre-attaque', esquive: 'Esquive et riposte', main: 'À la main', tete: 'Au masque', jambe: 'À la jambe', fer: 'Prise de fer', derobe: 'Dérobement',
 };
 
 /** Corps par défaut, quand aucun rendu ne fournit le vrai : mêmes proportions que les modèles. */
@@ -19,18 +19,18 @@ export function manikin(p) {
   return { sh: at(0.14, 1.23 - 0.16 * L, 0.17 + 0.49 * L), arm: 0.56, parts: [['corps', at(0, 0.84 - 0.13 * L, 0.02 + 0.33 * L), at(0, 1.27 - 0.16 * L, 0.05 + 0.46 * L), 0.165], ['tete', at(0, 1.46 - 0.17 * L, 0.08 + 0.52 * L), at(0, 1.5 - 0.17 * L, 0.08 + 0.52 * L), 0.15], ['jambe', at(0.05, 0.78 - 0.13 * L, 0.05 + 0.35 * L), at(0.08, 0.46, 0.27 + 0.72 * L), 0.085]] };
 }
 
-export const K = { wait: 1, in: 0.5, flat: 0.08, hand: 0.3, tip: 0.5, low: 0.16, tilt: 0.55, aim: 0.06, opp: 0.13, att: 0.5, def: 1.4, press: 7 };
+export const K = { wait: 1, in: 0.5, flat: 0.08, hand: 0.3, tip: 0.5, low: 0.16, tilt: 0.55, aim: 0.06, opp: 0.13, att: 0.5, def: 1.4, press: 7, lien: 3.15 };
 export class Duel {
   constructor(foe, emit = () => {}, rng = Math.random) {
     Object.assign(this, { foe, emit, rng, score: [0, 0], calm: false, rendered: false, first: false, stats: { parades: 0, eclairs: 0, echange: 0 } });
     this.enGarde();
   }
   enGarde() {
-    Object.assign(this, { time: 0, over: false, hits: [], slowT: 0, slowWait: Math.max(0, this.slowWait || 0), phrase: 0, quiet: 0, reason: '', mem: {}, spam: 0, wild: 0, actT: 9, scrapeT: 0, bodies: null });
+    Object.assign(this, { time: 0, over: false, hits: [], slowT: 0, slowWait: Math.max(0, this.slowWait || 0), phrase: 0, quiet: 0, reason: '', mem: {}, bind: null, pressT: 0, leaned: -9, rang: -9, rangK: 0, fakes: 0, spam: 0, wild: 0, actT: 9, scrapeT: 0, bodies: null });
     this.input = { walk: 0, hand: 0, high: 0, blade: false, idle: 9 }; const rest = this.rest || 0.45; this.rest = rest;
-    const p = (dir) => ({ dir, z: -1.75 * dir, v: 0, state: 'guard', t: 0, dur: 0, b: 0, want: 0, hi: 0, hiW: 0, line: 1, lx: 1, L: 0, A: 0, W: 0, full: 1, dip: 0, kind: 'fente', sword: new Sword(), clear: false, bladeT: 9 });
-    this.me = Object.assign(p(1), { b: rest, cool: 0, feints: 0, charge: 0, early: 0, jumpT: 0, hot: 0, beatT: 0, bonus: '', hiT: 0 });
-    this.him = Object.assign(p(-1), { b: -0.3, want: -0.3, chain: 0, trick: false, plan: null, stam: 1, budget: 0 });
+    const p = (dir) => ({ dir, z: -1.75 * dir, v: 0, state: 'guard', t: 0, dur: 0, b: 0, want: 0, hi: 0, hiW: 0, line: 1, lx: 1, L: 0, A: 0, W: 0, full: 1, dip: 0, kind: 'fente', sword: new Sword(), clear: false, bladeT: 9, stam: 1 });
+    this.me = Object.assign(p(1), { b: rest, cool: 0, feints: 0, charge: 0, early: 0, jumpT: 0, hot: 0, beatT: 0, bonus: '', gx: Math.sign(rest), gy: 0, gT: 9, stam: this.me?.stam ?? 1 });
+    this.him = Object.assign(p(-1), { b: -0.3, want: -0.3, chain: 0, trick: false, fake: false, plan: null, stam: Math.min(1, (this.him?.stam ?? 1) + 0.35), budget: 0, push: 0, ouvert: false, b: rest > 0 ? -0.55 : 0.55, want: rest > 0 ? -0.55 : 0.55 });
     this.next = this.pause() * 0.6 + (this.first ? 2.6 : 0.4); this.mood = 0; this.moodT = 0;
     this.bodies = [manikin(this.me), manikin(this.him)];
     for (const [p, i] of [[this.me, 0], [this.him, 1]]) p.sword.set(...this.intent(p, i));
@@ -46,19 +46,25 @@ export class Duel {
   /** De quel côté de ma lame se trouve la sienne, là où elles se croisent. */
   side(a, b) { const d = closest(a.h, a.t, b.h, b.t)[2]; return Math.abs(d[0]) > 0.004 ? -Math.sign(d[0]) : 0; }
 
+  /** Quatre partout : il ne bouge plus, il te fait croire qu'il part. */
+  get face() { return this.score[0] === TOUCHES - 1 && this.score[1] === TOUCHES - 1; }
+  tire(p, k) { p.stam = clamp(p.stam - k, 0, 1); }
+
   // --- Le joueur --------------------------------------------------------------
   /** Tape : attaquer. De trop loin, il va d'abord chercher la distance. */
   lunge() {
     const { me, him } = this;
     if (this.over || me.state === 'lunge') return false;
-    if (me.state === 'recover' && me.t < 0.28 || me.state === 'parried' && me.t < 0.62) { me.early = 0.25; return false; }
+    if (me.state === 'recover' && me.t < 0.28 || me.state === 'parried' && me.t < Math.min(0.62, me.dur)) { me.early = 0.25; return false; }
     if (this.gap > REACH + FAR + (me.jumpT > 0 ? 0.35 : 0)) { if (me.charge > 0) return false; me.charge = 1.1; if (this.gap > REACH + 1.2) this.dash(1); return true; }
+    const fer = this.bind; if (fer && fer.k < -0.12) { this.unbind('perdu'); return false; }     // partir sous sa pression, c'est lui offrir ta lame
+    if (fer) { this.bind = null; if (fer.k > 0.25) Object.assign(me, { hot: 0.1, bonus: 'fer' }); else { him.plan = null; him.want = -fer.s * 0.5; } }
     me.charge = 0;
     // Le pouce choisit la ligne ; au repos, il passe là où sa lame n'est pas
     const line = Math.abs(this.input.hand) > 0.35 && this.input.idle < 0.3 ? Math.sign(this.input.hand) : this.side(me.sword, him.sword) ? -this.side(me.sword, him.sword) : 1;
     const kind = me.hot > 0 ? me.bonus : him.state === 'prep' ? 'contre' : me.jumpT > 0 ? 'bond' : me.beatT > 0 ? 'battement' : 'fente';
     this.go(me, 'lunge', TRAVEL, { line, lx: line, kind, feints: 0, v: 0, budget: clamp(this.gap - REACH + 0.14, 0, FAR + 0.45), rush: clamp(this.gap - REACH + 0.14, 0, FAR + 0.45) / 0.26, full: clamp((this.gap - 1.5) / 0.6, 0.25, 1), jumpT: 0, hot: 0, handAt: this.input.hand });
-    this.habit = kind === this.lastKind ? Math.min(4, (this.habit || 0) + 1) : 0; this.lastKind = kind; this.plan();
+    this.habit = kind === this.lastKind ? Math.min(4, (this.habit || 0) + 1) : 0; this.lastKind = kind; me.gx = line; if (!fer || fer.k <= 0.25) this.plan(); else him.sword.grip = Math.min(him.sword.grip, 0.45);
     this.emit('lunge', { line, kind }); return true;
   }
   /** Fin de fente : la jambe arrière pousse encore tant que la pointe, libre, n'a pas trouvé le corps. */
@@ -80,8 +86,8 @@ export class Duel {
   /** Il voit partir ton attaque et choisit : parer, rompre, ou se faire prendre. */
   plan(again = false, early = false) {
     const { foe, him, me } = this; if (this.calm && this.guard === undefined) return;
-    if (['lunge', 'prep'].includes(him.state) && !again) { if (him.state === 'prep' && !this.chance(foe.stop)) him.plan = { t: foe.react * 0.25, parry: true, read: 1 }; return; }
-    let p = again ? foe.follow * 0.92 ** (me.feints - 1) : him.state === 'parried' || him.state === 'recover' ? foe.counter : foe.guard * (0.5 + 0.5 * him.stam) + (this.habit || 0) * 0.08;
+    if (['lunge', 'prep'].includes(him.state) && !again) { if (him.state === 'prep' && (him.fake || !this.chance(foe.stop))) him.plan = { t: foe.react * 0.25, parry: true, read: 1 }; return; }
+    let p = again ? foe.follow * 0.92 ** (me.feints - 1) : him.state === 'parried' || him.state === 'recover' ? foe.counter * (him.ouvert ? 0.2 : 1) : foe.guard * (0.5 + 0.5 * him.stam) + (this.habit || 0) * 0.08;
     if (early) p = 0.5 + foe.guard * 0.5; if (this.guard !== undefined) p = again ? 0 : this.guard;
     if (!again && him.state === 'guard' && this.guard === undefined && this.chance(foe.slip)) { this.go(him, 'dash', DASH.time, { way: 1 }); this.emit('foeDash', { dir: -1 }); }
     him.plan = this.chance(Math.min(0.96, p)) ? { t: (0.02 + foe.react * (0.16 + 0.12 * this.rng())) * (again ? 0.35 : 1), again, parry: true, read: again || this.chance(0.35 + foe.guard * 0.6) ? 1 : 0.2 } : null;
@@ -91,13 +97,13 @@ export class Duel {
     // Il cherche l'ouverture : le côté que ta lame ne garde pas
     line = line || (Math.abs(me.b) > 0.25 ? -Math.sign(me.b) : mine ? -mine : this.chance(0.5) ? 1 : -1);
     if (chain === null) { chain = 0; while (chain < 2 && this.chance(foe.chain * 0.75 ** chain)) chain++; if (kind === 'fleche') chain = 0; }
-    this.go(him, 'prep', foe.tell * k * (kind === 'fleche' ? 1.25 : 1), { kind, line, chain, hiW: this.calm ? 0 : (Math.abs(me.hi) > 0.3 ? -Math.sign(me.hi) : this.rng() * 2 - 1) * foe.nuance, want: line * 0.75, trick: kind !== 'fleche' && this.chance(foe.trick), plan: null, fast: true });
+    this.go(him, 'prep', foe.tell * k * (kind === 'fleche' ? 1.25 : 1), { kind, line, chain, fake: !this.calm && kind === 'fente' && this.chance(this.face && this.fakes < 2 ? 0.6 : foe.feinte), ouvert: false, hiW: this.calm || !this.chance(foe.nuance) ? 0 : me.gy ? -me.gy * 0.7 : this.chance(0.5) ? 0.7 : -0.7, want: line * 0.75, trick: kind !== 'fleche' && this.chance(foe.trick), plan: null, fast: true });
     if (mine === line) him.dip = 1;                                     // il passe dessous pour changer de ligne
     this.emit('prepare', { line, kind });
   }
   think(dt) {
     const { him, foe, me } = this;
-    if ((this.moodT -= dt) <= 0) { this.moodT = 0.35 + this.rng() * 0.9; this.mood = (this.rng() - 0.42) * 0.95; if (this.chance(0.6)) him.want = (this.chance(0.5) ? 1 : -1) * (0.15 + 0.4 * this.rng()); him.hiW = (this.rng() * 2 - 1) * foe.nuance; }
+    if ((this.moodT -= dt) <= 0) { this.moodT = 0.7 + this.rng() * 1.1; this.mood = this.face ? 0 : (this.rng() - 0.42) * 0.95; if (this.chance(0.55)) { him.want = (him.want > 0 ? -1 : 1) * 0.55; him.fast = true; } const q = this.rng(), low = 0.5 * (1.08 - foe.guard) + 0.25 * (1 - him.stam); him.hiW = q < low ? -0.7 : q < low + foe.nuance * 0.35 ? 0.7 : 0; }   // une garde nette, tenue, puis une autre : lame basse, il est ouvert
     if (this.calm) { him.v = toward(him.v, 0, 12 * dt); return; }
     const d = this.gap - (foe.reach + foe.dist + this.mood * foe.dance), max = foe.speed * 1.7;
     him.v = toward(him.v, me.charge > 0 || me.state === 'lunge' ? 0 : clamp(-d * 5, -max, max * 0.9 * clamp((4.2 - him.z) / 1.5, 0, 1)), 13 * dt);
@@ -105,7 +111,7 @@ export class Duel {
     this.next = this.pause(); const r = this.rng();
     if (this.gap > foe.reach + 0.85) {
       if (this.gap < foe.reach + 2 && r < foe.fleche) this.attack('fleche'); else { this.go(him, 'dash', DASH.time, { way: -1 }); this.emit('foeDash', { dir: 1 }); this.next = 0.12 + this.rng() * 0.25; }
-    } else if (r < foe.nerve * 0.4 && me.state === 'guard') { const s = this.side(him.sword, me.sword) || 1; him.want = s; him.fast = true; this.next = 0.14 + this.rng() * 0.2; }     // il bat ta lame, puis il part
+    } else if (this.gap < K.lien - 0.1 && r < Math.max(foe.nerve * 0.4, foe.lien) && me.state === 'guard') { const s = this.side(him.sword, me.sword) || 1; him.want = s; him.fast = true; if (this.chance(0.3 + foe.lien)) { him.push = 0.7; this.next = 0.85; } else this.next = 0.14 + this.rng() * 0.2; }     // il bat ta lame, puis il part
     else this.attack(r > 1 - foe.fleche * 0.6 ? 'fleche' : 'fente');
   }
 
@@ -134,40 +140,42 @@ export class Duel {
     const w = Math.abs(this.input.hand) > 0.4 ? Math.sign(this.input.hand) : 0; if (w && w !== this.waved) { this.waved = w; this.wild = Math.min(7, this.wild + 1); } this.wild = Math.max(0, this.wild - dt * 1.6);
     this.input.idle += dt; if (!this.input.held && this.input.idle > 0.22) this.input.hand = 0;
     for (const p of [me, him]) {
-      const s = p.sword, top = p === him ? 0.55 + 0.45 * him.stam : clamp(1.32 - 0.16 * this.wild, 0.2, 1); s.grip = toward(s.grip, top, (p === me ? 3.2 : 2.4) * dt); p.bladeT += dt; p.t += dt; p.dip = Math.max(0, p.dip - dt * 6);
+      const s = p.sword, top = p === him ? 0.55 + 0.45 * him.stam : clamp(1.32 - 0.16 * this.wild, 0.2, 0.6 + 0.4 * me.stam); s.grip = toward(s.grip, top, (p === me ? 3.2 : 2.4) * dt); p.bladeT += dt; p.t += dt; p.dip = Math.max(0, p.dip - dt * 6);
       // La pointe plonge d'abord, change de côté ensuite
       if (p.state !== 'lunge') p.lx = p.line; else if (p.dip < 0.72) p.lx = toward(p.lx, p.line, 22 * dt);
       if (p.state === 'lunge') { p.A = Math.max(p.A, smooth(0, 0.5, p.t / p.dur)); p.L = Math.max(p.L, p.full * smooth(0.12, 1, p.t / p.dur)); p.W = toward(p.W, 0, 9 * dt); }
-      else { const hold = this.over && this.time < this.overAt + 0.4; p.A = hold ? p.A : toward(p.A, 0, (p.state === 'recover' && p.t < 0.06 ? 0 : 6) * dt); p.L = hold ? p.L : toward(p.L, 0, 3.4 * dt); p.W = toward(p.W, p.state === 'prep' ? 1 : 0, 7 * dt); }
+      else { const hold = this.over && this.time < this.overAt + 0.4; p.A = hold ? p.A : toward(p.A, 0, (p.state === 'recover' && p.t < 0.06 ? 0 : 6) * dt); p.L = hold ? p.L : toward(p.L, 0, 3.4 * dt); p.W = toward(p.W, p.state === 'prep' ? 1 : p === him && this.bind?.wind > 0 ? 0.8 : 0, 7 * dt); }
     }
-    him.stam = Math.min(1, him.stam + dt * 0.05);
+    him.stam = Math.min(1, him.stam + dt * 0.05); me.stam = Math.min(1, me.stam + dt * 0.09);
     if (this.over) return;
-    this.stepMe(dt); this.stepHim(dt);
+    if (this.bind) this.lutte(dt); else this.lier(dt); this.stepMe(dt); if (!this.bind) this.stepHim(dt);
     if (this.hits.length && (this.hits.length > 1 || this.time - this.hits[0].t > DOUBLE)) this.touch();
     else if (me.z < -PISTE) { this.reason = 'sortie'; this.touch(false, true); } else if (him.z > PISTE) { this.reason = 'sortie'; this.touch(true, false); }
   }
   stepMe(dt) {
     const { me, him, input } = this; for (const k of ['hot', 'cool', 'jumpT', 'beatT']) me[k] = Math.max(0, me[k] - dt);
-    // Au repos la lame reste du côté où tu l'as laissée : l'autre côté est ouvert, et ça se voit
-    const x = clamp(input.hand, -1, 1); if (input.idle > 0.2 && !input.held) { if (Math.abs(this.was || 0) > 0.4) this.rest = Math.sign(this.was) * 0.45; this.was = 0; } else this.was = x;
-    let goal = x + this.rest * (1 - Math.abs(x));
-    // Parti tôt du bon côté : la lame attend à l'intérieur de la sienne, puis la chasse dès qu'elles se croisent
-    if ((this.threat || him.state === 'prep') && x * him.line > 0.35 && me.bladeT > 0.12 && me.sword.t[2] - him.sword.t[2] < K.wait) goal = him.line * clamp(him.sword.t[0] * him.line / K.tip - K.in, -0.6, Math.abs(goal));
+    // Une garde nette : le geste choisit un côté et une hauteur, la lame s'y cale et y reste
+    const x = clamp(input.hand, -1, 1), on = Math.abs(x) > (input.walk ? 0.7 : 0.36), line = on ? Math.sign(x) : me.gx, hy = input.blade ? (input.high > 0.42 ? 1 : input.high < -0.42 ? -1 : Math.abs(input.high) < 0.25 && !me.held ? 0 : me.gy) : on && !me.held ? 0 : me.gy;
+    me.held = on; me.gT += dt; if (line !== me.gx || hy !== me.gy) { if (me.state !== 'lunge') this.emit('garde', { line, high: hy }); if (line !== me.gx) me.gT = 0; me.gx = line; me.gy = hy; }
+    this.rest = me.gx * 0.5; const good = me.gx === him.line && (this.threat || him.state === 'prep');
+    let goal = on || me.gT < 0.3 || good ? me.gx : this.rest + x * 0.35;
+    // Du bon côté : la lame attend à l'intérieur de la sienne, puis la chasse dès qu'elles se croisent
+    if (good && me.bladeT > 0.12 && me.sword.t[2] - him.sword.t[2] < K.wait) goal = him.line * clamp(him.sword.t[0] * him.line / K.tip - K.in, -0.6, Math.abs(goal));
+    if (this.bind) goal = this.bind.s * (0.55 * this.bind.k + 0.28);
     me.b = toward(me.b, goal, 20 * dt);
-    if (input.blade) { me.hiW = clamp(input.high, -1, 1); me.hiT = 0.8; } else if ((me.hiT -= dt) <= 0) me.hiW = 0;
-    // Hauteur non précisée : le poignet suit de lui-même, en partie, la lame qui arrive
-    if (this.threat && (!input.blade || Math.abs(input.high) < 0.3)) me.hiW = him.hi * 0.65;
-    else if (this.threat && input.high * him.hi > 0) me.hiW = clamp(input.high, him.hi - 0.3, him.hi + 0.3);
+    // Sans hauteur choisie, le poignet accompagne de lui-même la lame qui arrive
+    me.hiW = this.bind ? 0.1 : this.threat && !me.gy ? him.hi * 0.65 : this.threat && me.gy * him.hi > 0 ? clamp(me.gy, him.hi - 0.3, him.hi + 0.3) : me.gy;
     me.hi = toward(me.hi, me.hiW, 14 * dt);
     if (me.state === 'lunge') {
       const go = Math.min(me.budget, me.rush * dt, Math.max(0, this.gap - NEAR)); if (me.t < me.dur && me.budget > 0) { me.z += go; me.budget -= go; }
       this.glide(me, 0, dt);
       if (Math.sign(input.hand) === -me.line && Math.abs(input.hand) > 0.4 && Math.abs(input.hand - me.handAt) > 0.4) { me.handAt = input.hand; this.degage(); }
-      if (me.t >= me.dur + HOLD) { const touched = me.bladeT < 0.3; this.reason ||= touched ? 'pare' : 'court'; this.go(me, 'recover', 0.4); this.emit('missed', { parried: touched }); if (!this.calm && this.chance(this.foe.punish) && him.state === 'guard') this.attack('riposte', 0.5, 0, 0); }
+      if (me.t >= me.dur + HOLD) { const touched = me.bladeT < 0.3; this.reason ||= touched ? 'pare' : 'court'; this.tire(me, 0.22); this.go(me, 'recover', 0.4); this.emit('missed', { parried: touched }); if (!this.calm && this.chance(this.foe.punish) && him.state === 'guard') this.attack('riposte', 0.5, 0, 0); }
       return;
     }
     if (me.early > 0) { const e = me.early; me.early = 0; if (this.lunge()) return; me.early = Math.max(0, e - dt); }
     if (me.charge > 0 && (me.charge -= dt) > 0 && this.gap < REACH + 0.65 && me.state === 'guard') { me.charge = 0; if (this.lunge()) return; }
+    if (this.bind) { if (input.walk < -0.3) { if ((this.bind.away += dt) > 0.12) this.unbind('rompu'); } else { const d = (this.gap - 2.4) * Math.min(1, 6 * dt); me.z += d * 0.5; him.z -= d * 0.5; } return; }
     if (me.state === 'dash') {
       const d = me.way > 0 ? DASH.fwd : -DASH.back; me.z = Math.min(me.z + d * (ease(me.t / me.dur) - ease((me.t - dt) / me.dur)), Math.max(me.z, him.z - NEAR)); if (me.t >= me.dur) this.go(me, 'guard'); return;
     }
@@ -183,11 +191,12 @@ export class Duel {
     if (him.plan && (him.plan.t -= dt) <= 0 && !him.plan.on) { him.plan.on = true; him.plan.k = 0.3; if (him.state === 'prep') this.go(him, 'guard'); const w = him.plan.again ? me.line : this.side(him.sword, me.sword) || me.line; him.want = w; him.hiW = him.plan.again ? Math.min(-0.6, me.hi) : me.hi * him.plan.read; him.fast = true; this.emit('guarding', { line: w }); }
     if (him.plan?.on && (me.state !== 'lunge' || (him.plan.k -= dt) < 0)) him.plan = null;
     him.hi = toward(him.hi, him.hiW, (him.fast ? 7 + foe.hand * 0.35 : 2.5) * dt);
-    him.b = toward(him.b, him.want, (him.fast ? (11 + foe.hand * 0.6) * (him.plan?.again ? 1.5 : 1) : 3) * dt); if (him.b === him.want) him.fast = false;
+    him.b = toward(him.b, him.want, (him.fast ? (11 + foe.hand * 0.6) * (him.plan?.on ? 1.6 : 1) : 3) * dt); if (him.b === him.want) him.fast = false;
     if (s === 'guard') { this.think(dt); if (him.state === 'guard') him.z = Math.max(him.z + him.v * dt, Math.min(him.z, me.z + NEAR)); return; }
     if (s === 'dash') { const d = him.way * (him.way > 0 ? 0.95 : 0.85); him.z = Math.max(him.z + d * (ease(him.t / him.dur) - ease((him.t - dt) / him.dur)), Math.min(him.z, me.z + NEAR + 0.1)); him.v = d * 2; if (him.t >= him.dur) this.go(him, 'guard'); return; }
     if (s === 'prep') {
       const far = this.gap - foe.reach; if (far > 0.1) him.z -= Math.min(far, (him.kind === 'fleche' ? 2.2 : 1.5) * dt);
+      if (him.fake && him.t > him.dur * 0.8) { him.fake = false; this.fakes++; this.go(him, 'guard'); this.next = 0.1 + this.rng() * 0.3; him.want = -him.line * 0.55; this.emit('feinte', {}); return; }    // il a levé le bras pour te faire bouger
       if (him.t < him.dur) return;
       if (this.gap > foe.reach + (him.kind === 'fleche' ? 2.4 : 0.95)) { this.go(him, 'guard'); this.next = 0.2 + this.rng() * 0.4; return; }
       if (Math.sign(me.b) === him.line && Math.abs(me.b) > 0.3 && this.chance(foe.follow * 0.3)) { him.line = -him.line; him.want = him.line * 0.75; him.fast = true; him.dip = 1; }      // ta lame l'attend : il change de ligne
@@ -208,15 +217,50 @@ export class Duel {
   /** Sa lame est sortie de la ligne : parade acquise. */
   parried() {
     const { him, me, foe } = this, late = Math.min(...this.bodies[0].parts.map(([, p, q, r]) => len(closest(him.sword.h, him.sword.t, p, q)[2]) - r)) < 0.2, more = him.chain > 0 && !late;
-    this.stats.parades++; if (late) this.stats.eclairs++; Object.assign(me, { hot: 1.3, bonus: this.phrase > 4 ? 'contreRiposte' : late ? 'parfaite' : 'riposte' });
+    this.stats.parades++; this.tire(me, -0.3); this.tire(him, 0.1); if (late) this.stats.eclairs++; Object.assign(me, { hot: 1.3, bonus: this.phrase > 4 ? 'contreRiposte' : late ? 'parfaite' : 'riposte' });
     this.emit('parade', { line: Math.sign(him.sword.t[0]) || 1, late, n: this.phrase });
     if (more) { him.chain--; this.attack('suite', 0.85, 0, him.chain); } else this.go(him, 'parried', foe.recover * 0.95);
+  }
+
+  // --- Le fer contre fer -------------------------------------------------------------
+  /** Les lames se collent. k : -1 il t'écarte, +1 tu l'écartes ; s : le côté vers lequel tu pousses. */
+  engage(s, mine, k = mine ? (this.him.state === 'parried' ? 0.35 : 0.1) : -0.15) {
+    this.bind = { s, k, t: 0, v: 0, wind: 0, heave: 0, next: 0.25 + this.rng() * 0.4, away: 0, hush: 0 }; const { me, him } = this;
+    if (him.state !== 'guard') this.go(him, 'guard'); me.gx = s; him.push = 0; him.plan = null; me.v = him.v = 0; this.clash(); this.emit('lien', { line: s, mine });
+  }
+  /** Rester appuyé sur sa lame, ou qu'il s'appuie sur la tienne : les fers se lient. */
+  lier(dt) {
+    const { me, him } = this; him.push = Math.max(0, him.push - dt); if (this.pressT < 0) this.pressT = Math.min(0, this.pressT + dt); if (this.time - (this.leaned ?? -9) > 0.14) { this.pressT = Math.min(0, this.pressT); return; }
+    const s = this.side(me.sword, him.sword), mine = me.held && me.gx === s && this.input.held;
+    if (s && (mine || him.push > 0) && me.state === 'guard' && (him.state === 'guard' || him.state === 'parried' && !him.ouvert && him.t > 0.16) && this.gap < K.lien && this.pressT >= 0 && (this.pressT += dt) > 0.11) this.engage(s, mine);
+  }
+  lutte(dt) {
+    const { me, him, foe, bind: b, input } = this, x = input.hand * b.s; b.t += dt; b.hush -= dt; this.quiet = 0;
+    if (me.state !== 'guard' || him.state !== 'guard' || this.gap > K.lien + 0.25) return this.unbind('rompu');
+    // Il prend son élan (il se redresse), puis il pousse de tout son poids : c'est là qu'il faut se dérober
+    if (b.wind > 0) { if ((b.wind -= dt) <= 0) { b.heave = 0.55; this.emit('pousse', { line: -b.s }); } } else if (b.heave > 0) { if ((b.heave -= dt) <= 0) b.next = 0.35 + this.rng() * 0.45; } else if ((b.next -= dt) <= 0) b.wind = 0.26;
+    const his = (b.heave > 0 ? foe.fer[1] : b.wind > 0 ? foe.fer[0] * 0.4 : foe.fer[0]) * (0.6 + 0.4 * him.stam), mine = (input.held && x > 0.36 ? 0.55 + 0.45 * Math.min(1, x) : 0.22) * (0.6 + 0.4 * me.stam);
+    b.v = (mine - his) * 1.5; b.k = clamp(b.k + b.v * dt, -1, 1); this.tire(him, dt * 0.06); him.b = toward(him.b, b.s * (0.55 * b.k - 0.28), 9 * dt); him.hi = toward(him.hi, 0.1, 6 * dt);
+    if (b.t > 0.12 && x < -0.36) return this.unbind(b.heave > 0 ? 'derobe' : 'lache');
+    if (b.k >= 1) return this.unbind('gagne'); if (b.k <= -1) return this.unbind('perdu');
+    if (mine > 0.5 && b.heave <= 0 && b.t > 0.5 && this.chance(foe.ruse * dt)) return this.unbind('ruse');
+    if (b.t > 4) this.unbind('rompu');
+  }
+  unbind(how) {
+    const { me, him, foe } = this, { s } = this.bind; this.bind = null; this.pressT = -0.35; this.next = Math.max(this.next, 0.35);
+    if (how === 'gagne' || how === 'derobe') {
+      this.go(him, 'parried', how === 'gagne' ? 0.95 : 1.05, { ouvert: true, want: how === 'gagne' ? s : -s, hiW: -0.6, fast: true, plan: null }); him.sword.grip = 0.2; this.tire(him, 0.25); this.tire(me, -0.15);
+      add(him.sword.vt, [(how === 'gagne' ? s : -s) * 5, -1.5, 0]); Object.assign(me, { hot: 1.2, bonus: how === 'gagne' ? 'fer' : 'derobe' }); if (how === 'derobe') { me.dip = 1; me.gx = -s; me.gT = 9; }
+    } else if (how === 'perdu') { me.sword.grip = 0.25; add(me.sword.vt, [-s * 4, -1, 0]); this.tire(me, 0.25); me.gx = -s; me.gT = 9; this.go(me, 'parried', 0.55); if (!this.calm) this.attack('fente', 0.8, s, 0); }
+    else if (how === 'ruse') { him.dip = 1; if (!this.calm) this.attack('fente', 0.85, -s, 0); }
+    else if (how === 'lache') { me.dip = 0.7; if (!this.calm && this.chance(foe.punish * 0.6)) this.attack('fente', 0.9, 0, 0); }
+    this.emit('delie', { how, line: s });
   }
 
   // --- L'acier --------------------------------------------------------------------
   /** Où la main et la pointe veulent aller. */
   intent(p, i) {
-    const { sh, arm } = this.bodies[i], other = this.bodies[1 - i].parts, { dir, b, dip, lx: line, A, W, hi } = p, trunk = other[0];
+    const { sh, arm } = this.bodies[i], other = this.bodies[1 - i].parts, { dir, b, dip, lx: line, A, W } = p, hi = p.hi - 0.35 * (1 - p.stam) * (1 - A), trunk = other[0];
     const x0 = dir * 0.1 * (1 - Math.abs(b)) + K.hand * b, h0 = [x0, sh[1] - 0.16 + K.low * hi, sh[2] + dir * (0.36 - 0.1 * W)], d0 = unit([K.tip * b - x0, 0.3 - (p === this.me && this.threat ? K.flat : 0) + 0.1 * W + K.tilt * hi * (hi < 0 ? 1.25 : 0.8), dir * 0.94]);
     const aim = mix(trunk[1], trunk[2], 0.7 - 0.35 * Math.max(0, -hi)); if (hi > 0.25) aim.splice(0, 3, ...mix(aim, other[1][1], smooth(0.25, 0.8, hi))); else if (hi < -0.6) aim.splice(0, 3, ...mix(aim, mix(other[2][1], other[2][2], 0.3), smooth(0.6, 0.95, -hi))); const near = clamp((len(sub(aim, sh)) - 1.15) / 0.4, 0, 1); aim[0] += line * (K.aim * near * (1 - smooth(0.25, 0.7, Math.abs(hi))) + 0.15 * near * (1 - smooth(0.1, 0.65, A)));
     const u = sub(aim, sh), l = len(u), k = clamp(l - BLADE, 0.28, arm - 0.02) / l, h1 = [sh[0] + u[0] * k + K.opp * line * (0.4 + 0.6 * near), sh[1] + u[1] * k + 0.03, sh[2] + u[2] * k];
@@ -252,15 +296,23 @@ export class Duel {
   contact(c, h) {
     if (!c) return;
     const { me, him } = this, k = c.hit;
-    if (k > 1.1) {
+    if (k > 1.1 && !this.bind) {
       // Un choc desserre les doigts : surtout ceux qui tiennent la lame par son faible
       const cut = (p, share, solid) => { const loss = clamp(0.11 * k * share / solid, 0, 0.75); p.sword.grip = Math.max(0.08, p.sword.grip - loss); return loss; };
       const la = cut(me, c.la, 1.5), lb = cut(him, c.lb, this.foe.solid); him.stam = Math.max(0, him.stam - lb * 0.16);
       if (me.bladeT > 0.12) this.clash(); me.beatT = 0.6; if (him.state === 'prep' && him.sword.grip < 0.45 && !this.calm) this.go(him, 'guard');
+      if (this.time - this.rang < 0.08 && k < this.rangK * 1.3) return this.press(c, k, h); this.rang = this.time; this.rangK = k;      // un choc, un son : pas un crépitement
       this.emit('clash', { p: c.p, n: c.n, k, la, lb, line: Math.sign(c.n[0]) || 1 });
     } else if (c.slide > 2 && (this.scrapeT -= h) < 0) { this.scrapeT = 0.05; this.emit('scrape', { p: c.p, k: c.slide }); }
+    this.press(c, k, h);
+  }
+  press(c, k, h) {
+    const { me, him } = this;
     // Pression continue : le fort domine le faible
     if (c.lb > 0.5 && him.A > 0.4) him.sword.grip = Math.max(0.1, him.sword.grip - (c.lb - 0.5) * K.press * h); if (c.la > 0.5 && me.A > 0.4) me.sword.grip = Math.max(0.1, me.sword.grip - (c.la - 0.5) * K.press * h);
+    // Rester appuyé sur sa lame, ou qu'il s'appuie sur la tienne : les fers se lient
+    this.leaned = this.time;
+    if (this.bind && this.bind.hush <= 0) { this.bind.hush = 0.09; this.emit('frotte', { p: c.p, k: Math.abs(this.bind.v) }); }
     me.bladeT = him.bladeT = 0; if (him.state === 'lunge') him.met = true;
   }
   /** Regarde ce qui s'est passé : la pointe est-elle encore en ligne ? */
@@ -269,12 +321,14 @@ export class Duel {
     if (him.state === 'lunge' && him.met && !him.trick && him.dip < 0.3 && him.t > him.dur * 0.3 && !aimed(him.sword, this.bodies[0].parts)) { this.offT = (this.offT || 0) + 1; if (this.offT > 1) { this.offT = 0; this.parried(); } } else this.offT = 0;
     if (me.state === 'lunge' && me.bladeT < 0.05 && me.dip < 0.3 && me.t > me.dur * 0.45 && !aimed(me.sword, this.bodies[1].parts) && him.plan?.on) this.off = (this.off || 0) + 1; else this.off = 0;
     if (this.off > 3) {
-      this.off = 0; this.reason = 'pare'; this.go(me, 'parried', 0.7); him.plan = null; this.emit('parried', { line: Math.sign(me.sword.t[0]) || 1 });
+      this.off = 0; this.reason = 'pare'; const s = this.side(me.sword, him.sword);
+      if (s && !this.calm && this.gap < K.lien && this.chance(0.25 + foe.lien)) { this.go(me, 'guard'); this.engage(s, false, -0.2); return; }       // ta pointe est chassée, les lames restent collées
+      this.go(me, 'parried', 0.7); him.plan = null; this.emit('parried', { line: Math.sign(me.sword.t[0]) || 1 });
       if (!this.calm && this.chance(foe.riposte)) this.attack('riposte', 0.7, 0, 0);
     }
     // Ta lame vient chercher la sienne : il peut la dérober, et partir de l'autre côté
-    const sweep = me.state === 'guard' && Math.abs(me.sword.vt[0]) > 2.6 && this.gap < REACH + 0.7;
-    if (sweep && !this.swept) { this.spam = Math.min(5, this.spam + 1); this.actT = 0; if (!this.calm && ['guard', 'prep'].includes(him.state) && this.chance(foe.evade * (0.45 + 0.5 * this.spam))) { him.dip = 1; him.want = -Math.sign(me.sword.vt[0]) * 0.7; him.fast = true; this.emit('evade', {}); if (him.state === 'guard') this.attack('fente', 0.8, Math.sign(-me.sword.vt[0])); } }
+    const sweep = !this.bind && me.state === 'guard' && Math.abs(me.sword.vt[0]) > 2.6 && this.gap < REACH + 0.7;
+    if (sweep && !this.swept) { this.tire(me, 0.03); this.spam = Math.min(5, this.spam + 1); this.actT = 0; if (!this.calm && ['guard', 'prep'].includes(him.state) && this.chance(foe.evade * (0.1 + 0.42 * (this.spam - 1)))) { him.dip = 1; him.want = -Math.sign(me.sword.vt[0]) * 0.7; him.fast = true; this.emit('evade', {}); if (him.state === 'guard') this.attack('fente', 0.8, Math.sign(-me.sword.vt[0])); } }
     this.swept = sweep;
   }
   touch(me = this.hits.some((h) => !h.who), him = this.hits.some((h) => h.who)) {

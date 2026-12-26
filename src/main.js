@@ -90,6 +90,13 @@ function clang({ p, k, line, la, lb }) {
 function events(type, x = {}) {
   if (type === 'clash') clang(x);
   else if (type === 'scrape') { const f = clamp(x.k / 8, 0.15, 1); sfx.scrape(f); if (Math.random() < 0.6) burst(spot(x.p), 1, ['#fff0a0'], 0.006, 1.2, 0.16); }
+  else if (type === 'garde') { sfx.garde(x.line, x.high); buzz(6); hero.springs.yaw.v -= x.line * 0.9; }
+  else if (type === 'lien') { sfx.lien(); buzz([12, 20, 12]); punch = Math.max(punch, 0.3); }
+  else if (type === 'frotte') { sfx.scrape(clamp(0.2 + x.k * 0.4, 0.2, 1)); burst(spot(x.p), 1 + Math.round(x.k * 2), ['#fff0a0', '#ffd23a'], 0.007, 1.5, 0.2); buzz(5); shake = Math.max(shake, 0.12 + 0.1 * x.k); }
+  else if (type === 'pousse') { sfx.stomp(); buzz(22); foe.springs.lean.v += 3.2; shake = Math.max(shake, 0.4); }
+  else if (type === 'feinte') { sfx.whoosh(0.08); sfx.step(1.2); foe.springs.lean.v -= 1; }
+  else if (type === 'delie') { const w = x.how; if (w === 'rompu' || w === 'lache') { sfx.whoosh(0.15); return; } const mine = w === 'gagne' || w === 'derobe'; sfx.clash(x.line, 1.3, 3); sfx.whoosh(0.3); punch = Math.max(punch, mine ? 0.9 : 0.3); shake = Math.max(shake, 0.7); buzz(mine ? [20, 20, 40] : 30);
+    if (w === 'derobe') foe.springs.lean.v += 5; else if (mine) { foe.springs.lean.v -= 4; foe.springs.yaw.v -= x.line * 9; } else hero.springs.lean.v -= 3; if (mine) call(w === 'gagne' ? 'Ouvert !' : 'Dans le vide !', 0.6); }
   else if (type === 'lunge') { sfx.stomp(); sfx.whoosh(0.25); buzz(12); info(''); }
   else if (type === 'dash' || type === 'foeDash') { const f = type === 'dash' ? hero : foe; f.leap(x.dir); sfx.whoosh(type === 'dash' ? 0.2 : 0.1); sfx.step(1.3); after(0.2, () => sfx.step(1.6)); if (type === 'dash') buzz(10); }
   else if (type === 'prepare') { sfx.whoosh(0.1); sfx.step(1.4); }
@@ -134,7 +141,7 @@ function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
   if (smooth) [hero, foe].forEach((f, i) => { f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } cutSteel = !smooth; overT = 0;
   if (Math.max(...duel.score) === 4) { sfx.heart(); after(0.7, () => sfx.heart()); }
-  call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton épée suit ton pouce. Tape pour attaquer.'); after(4, () => info('')); } });
+  call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
 }
 function start(i) {
   timers.clear(); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; index = i; showFoe(i); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = FOES[i].name;
@@ -212,7 +219,7 @@ function pose(f, z, st, dt, time) {
   const base = z + f.glide - dir * f.kick;
   f.lunge = st.lunge; f.arm = st.arm; f.wind = st.prep || 0; f.fleche = ease(f.fleche, st.fleche || 0, 16, dt); f.stun = ease(f.stun, st.stun || 0, 9, dt);
   f.parry = ease(f.parry, st.guard || 0, 9, dt); f.hurt = ease(f.hurt, 0, over ? 1.6 : 5, dt); f.side = ease(f.side, st.side, 14, dt);
-  f.cheer = ease(f.cheer, st.cheer || 0, 7, dt); f.sag = ease(f.sag, st.sag || 0, 4, dt); f.salute = ease(f.salute, st.salute || 0, 9, dt); f.stand = ease(f.stand, st.stand || 0, 7, dt);
+  f.cheer = ease(f.cheer, st.cheer || 0, 7, dt); f.sag = ease(f.sag, Math.max(st.sag || 0, 0.4 * Math.max(0, (st.tired || 0) - 0.25)), 4, dt); f.salute = ease(f.salute, st.salute || 0, 9, dt); f.stand = ease(f.stand, st.stand || 0, 7, dt);
   f.steel = clamp(f.steel + (st.free ? -3.2 : 4) * dt, 0, 1);
   const was = f.gz ?? base; f.gz = base; if (dt > 1e-5) f.vz = ease(f.vz, clamp((base - was) * dir / dt, -3.5, 3.5), 14, dt);
   f.root.rotation.y = dir > 0 ? 0 : Math.PI; f.root.position.set(0, FLOOR, base); f.s = f.base = dir * base; f.fwd = 0;
@@ -231,7 +238,7 @@ function animate(dt, time) {
   // Le corps d'abord, puis l'acier entre ces deux corps, puis les bras qui tiennent l'acier
   [[hero, me], [foe, him]].forEach(([f, p], i) => pose(f, p.z, hail ? { lunge: 0, arm: 0, side: 0, stand: 1, free: true, salute: saluteT > 0.3 && saluteT < 1.4 ? 1 : 0 } : {
     arm: p.A, lunge: p.L, prep: p.W, side: (i ? 1 : -1) * p.b * 0.6, guard: p.A < 0.2 ? Math.min(1, Math.abs(p.sword.vh[0]) * 0.35) : 0, stun: (1 - p.sword.grip) * 0.7, fleche: p.kind === 'fleche' && (p.state === 'lunge' || p.state === 'recover') ? 1 : 0,
-    cheer: wins[i] ? joy * 0.85 : 0, sag: wins[1 - i] ? joy * 0.7 : 0, free: joy && T && (wins[0] || wins[1]) }, dt, time));
+    cheer: wins[i] ? joy * 0.85 : 0, sag: wins[1 - i] ? joy * 0.7 : 0, tired: 1 - p.stam, free: joy && T && (wins[0] || wins[1]) }, dt, time));
   const bodies = [hero.body(), foe.body()];
   if (cutSteel || hail) { duel.bodies = bodies; for (const [i, p] of [me, him].entries()) p.sword.set(...duel.intent(p, i)); duel.mem = {}; cutSteel = false; } else duel.steel(dt, bodies);
   for (const [f, p] of [[hero, me], [foe, him]]) { f.wield(p.sword); f.arms(time, dt); f.root.updateMatrixWorld(true); }
@@ -241,7 +248,7 @@ function playback() {
   const t = Math.min(reel.to, reel.from + reel.t * (reel.to - reel.from) / 2.3); let i = tape.findIndex((x) => x.t >= t); if (i < 1) i = i < 0 ? tape.length - 1 : 1;
   const a = tape[i - 1], b = tape[i], k = clamp((t - a.t) / (b.t - a.t || 1), 0, 1); hero.replay(a.h, b.h, k); foe.replay(a.f, b.f, k); hero.root.updateMatrixWorld(true); foe.root.updateMatrixWorld(true);
 }
-let lean = 0;
+let lean = 0, tight = 0;
 function shoot(dt, time) {
   const tall = innerHeight > innerWidth, e = V(), l = V(); let fov = tall ? 50 : 40, k = 7;
   if (reel) {
@@ -256,7 +263,7 @@ function shoot(dt, time) {
     const hz = hero.gz ?? duel.me.z, fz = foe.gz ?? duel.him.z, m = hz * 0.35 + fz * 0.65, p = hero.lunge;
     // Par-dessus la main armée : le croisement des lames est au centre de l'image
     lean += (Math.max(0, -duel.me.b) - lean) * Math.min(1, dt * 5); e.set((tall ? -1.3 : -1.5) - 0.42 * lean, 2 - 0.08 * p, hz - (tall ? 1.7 : 1.95) + 0.25 * p); l.set(tall ? 0.02 + 0.2 * clamp(fz - hz - 2.5, 0, 1.2) : -0.1, tall ? 1.08 : 1, m); fov = (tall ? 54 : 42) + clamp(hero.vz, -2.8, 2.5) * 1.3 - 3 * p; k = 11;
-    fov -= 9 * veil;
+    fov -= 9 * veil; tight = ease(tight, duel.bind ? 1 : duel.face && mode === 'fight' ? 0.55 : 0, 6, dt); fov -= 8 * tight; if (duel.bind) e.x += duel.bind.s * duel.bind.k * 0.12;
     if (duel.over && lastTouch && mode === 'fight') { e.x -= 0.5 * smooth(0.1, 0.9, overT); fov -= 4; }
   }
   const cut0 = cut;
@@ -307,7 +314,6 @@ function advance(real, now) {
   for (const t of [...timers]) if ((t.t -= real) <= 0 && timers.delete(t)) t.f();
   if (duel && mode === 'fight') {
     if (keys.size) { const i = duel.input; const [x, y] = arrows(); if (x) aimKeys(); else i.walk = y; }
-    const e = $('#garde'); e.firstChild.style.transform = `scaleX(${duel.him.stam})`; e.classList.toggle('low', duel.him.stam < 0.35);
   }
   for (const m of bits) if (m.visible) { const u = m.userData; u.t += Math.max(dt, real * 0.35); u.v.y -= 6 * dt; m.position.addScaledVector(u.v, Math.max(dt, real * 0.35)); m.scale.setScalar(u.r * Math.max(0.01, 1 - (u.t / u.life) ** 3)); if (u.t > u.life) m.visible = false; }
   for (const m of rings) if (m.visible) { const q = m.userData; q.t += real * 3.2; m.scale.setScalar((0.05 + 0.32 * (1 - (1 - q.t) ** 3)) * q.k); m.material.opacity = (1 - q.t) * 0.95; m.quaternion.copy(camera.quaternion); if (q.t >= 1) m.visible = false; }
