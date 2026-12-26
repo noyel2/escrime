@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { V, vinyl, mesh, lathe } from './shapes.js';
+import { BLADE } from './steel.js';
 import { limb, ball, melt, smin, smax, skin, weigh } from './sculpt.js';
 
 const { lerp, clamp } = THREE.MathUtils;
 const CREAM = '#fbf6ec';
-export const BLADE = 1.06;      // de la main à la pointe
+export { BLADE };
 
 /** Matière dont les motifs sont peints à partir de la pose de repos (vRest) : nets à toute distance. */
 function painted(color, paint, uniforms = {}, o = {}) {
@@ -28,15 +29,20 @@ export function epee(color) {
   const steel = new THREE.MeshStandardMaterial({ color: '#eef3f7', metalness: 0.55, roughness: 0.2, side: THREE.DoubleSide });
   mesh(lathe([[0.012, 0.03], [0.05, 0.026], [0.075, 0], [0.081, -0.028]]), steel, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]);
   mesh(new THREE.TorusGeometry(0.081, 0.004, 8, 40), vinyl(color), g, V(0, 0, 0.057));
-  const geo = new THREE.CylinderGeometry(0.0065, 0.013, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
+  const geo = new THREE.CylinderGeometry(0.008, 0.015, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
   const blade = mesh(geo, steel, g); blade.frustumCulled = false;
-  const tip = mesh(new THREE.SphereGeometry(0.016, 14, 10), vinyl(color), g);
+  // Un liseré sombre : la lame se lit sur une veste blanche comme sur la piste
+  const rim = mesh(new THREE.CylinderGeometry(0.0135, 0.0205, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b2140', side: THREE.BackSide }), g), edge = rim.geometry.attributes.position.clone(); rim.frustumCulled = rim.castShadow = false;
+  const tip = mesh(new THREE.SphereGeometry(0.021, 14, 10), vinyl(color), g);
   mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl('#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
   const L = BLADE - 0.1;
-  g.setBend = (h, squash = 0) => {
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const t = Math.max(0, rest.getZ(i)); p.setXYZ(i, rest.getX(i), rest.getY(i) + h * Math.sin(Math.PI * t ** 1.25), 0.1 + t * (L - squash)); }
-    p.needsUpdate = true; tip.position.set(0, 0, 0.1 + L - squash);
+  // Deux courbes : la lame plie quand elle touche (arc), et fouette sous les chocs (la pointe traîne)
+  g.setBend = (h, squash = 0, side = 0) => {
+    for (const [p, r] of [[geo.attributes.position, rest], [rim.geometry.attributes.position, edge]]) {
+      for (let i = 0; i < p.count; i++) { const t = Math.max(0, r.getZ(i)), k = Math.sin(Math.PI * t ** 1.15); p.setXYZ(i, r.getX(i) + side * k, r.getY(i) + h * k, 0.1 + t * (L - squash)); }
+      p.needsUpdate = true;
+    }
+    tip.position.set(0, 0, 0.1 + L - squash);
   };
   g.setBend(0);
   return g;
@@ -151,7 +157,7 @@ function rig(b) {
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, lock: 0, shove: 0, dip: 0, flex: 0, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, steel: 0, bow: [0, 0, 0], s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     this.chestY = (b.leg * 0.86 + b.tor * 0.62);
@@ -262,9 +268,11 @@ export class Fencer {
     return goal;
   }
 
-  /** Pose complète. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
-  update(time, dt = 1 / 60) {
-    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D, lock: X } = this, b = o.build, sp = this.springs;
+  /** Pose complète, sans combat. */
+  update(time, dt = 1 / 60) { this.trunk(time, dt); this.arms(time, dt); }
+  /** Jambes, bassin, buste, tête. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
+  trunk(time, dt = 1 / 60) {
+    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D } = this, X = 0, b = o.build, sp = this.springs;
     this.plant(dt);
     const up = Math.max(T, G), rest = 1 - T, act = Math.max(L, AR), free = rest * (1 - act) * (1 - W * 0.7) * (1 - G) * (1 - S) * (1 - X);
     // Sautillement irrégulier : personne ne rebondit comme un métronome
@@ -283,7 +291,7 @@ export class Fencer {
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
     const stepTwist = clamp((rs - ls - 0.52 - 0.8 * L) * 0.35, -0.2, 0.2);
     const yaw = lerp(0.74 + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.16 * sd * Q - 0.12 * B * S;
-    const lean = (0.07 + 0.2 * L + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.2 * X * (1 + this.shove) + 0.02 * bounce * pep * free) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
+    const lean = (0.07 + 0.2 * L + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
     const roll = (0.05 * sd * Q + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
     const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.4, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel);
     const tip = new THREE.Matrix4().makeRotationX(lean).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, yaw * 0.84 - stepTwist * 0.8 + sp.yaw.x * 0.5 + 0.12 * AR, roll, 'YXZ'))), waist = P(R.waist);
@@ -300,26 +308,47 @@ export class Fencer {
       this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(toe + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0), turn, k === 'L' ? -0.22 * L * (1 - F) : 0, 'YXZ')).setPosition(end);
     }
 
+    // Tête : le regard reste sur l'autre pendant que le corps travaille
+    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.15 + 0.1 * b.head, 0.012 + 0.03 * L + 0.02 * D));
+    hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
+    this.now = { K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: K(R.shR) };
+  }
+  /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
+  body() {
+    const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, at = (v) => [s * v.x, v.y, z0 - s * v.z];
+    const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92;
+    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.165 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
+  }
+  /** Reçoit l'épée simulée et la traduit dans le repère du tireur. */
+  wield(w) {
+    const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, h = V(s * w.h[0], w.h[1], s * (z0 - w.h[2])), t = V(s * w.t[0], w.t[1], s * (z0 - w.t[2])), d = t.sub(h), l = d.length(); d.normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(Z, d).invert(), f = V(s * w.flex[0], w.flex[1], -s * w.flex[2]).applyQuaternion(q), squash = Math.max(0, BLADE - l);
+    this.sword = { h, d, squash, up: 0.637 * Math.sqrt(squash * BLADE) + f.y, side: f.x };
+  }
+  /** Les bras, une fois les lames calculées. */
+  arms(time, dt = 1 / 60) {
+    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, salute: G, stand: T, sag: D } = this, b = o.build, { K, hip, free, bounce, sway, breathe, pep } = this.now;
     // Main armée : elle part avant le corps, vit en garde, pare large
     const sh = hip.y + b.tor * 0.84, wa = free * 0.02;
     const hr = V(-0.1 + 0.17 * sd + wa * Math.sin(time * 2.7 + this.seed), sh - 0.17 + wa * Math.sin(time * 3.4), 0.5 + 0.035 * sway * free + 0.03 * bounce * pep * free);
     hr.lerp(V(0.2 * sd - 0.05, sh - 0.06, 0.36), W); hr.lerp(V(-0.06 + 0.1 * sd, sh + (this.target.y - sh) * 0.3, 0.48 + 0.72 * this.reach), AR);
-    hr.lerp(V(-0.08 + 0.43 * sd, sh - 0.03, 0.5), Q * (1 - AR)); hr.lerp(V(-0.08 + 0.5 * B, sh + 0.12, 0.26), Math.max(S * 0.95, h * 0.7) * (1 - AR * AR));
-    hr.lerp(V(0.02 + 0.03 * Math.sin(time * 31) + 0.05 * this.shove, sh + 0.05, 0.44), X); hr.y -= 0.06 * this.dip; hr.lerp(V(-0.28, sh - 0.52, 0.3), D);
+    hr.lerp(V(-0.28, sh - 0.52, 0.3), D);
     hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(V(-b.sw - 0.06, sh + 0.52, 0.14), C);
     const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
     dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
-    dir.y -= 0.75 * this.dip; dir.normalize().lerp(V(0.62 * sd, 0.62, 0.62), Q * (1 - AR) * 0.9).lerp(V(0.9 * B, 0.55, 0.15), Math.max(S, h * 0.7) * (1 - AR * AR)).lerp(V(0.16, 0.95, 0.24), X).lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(V(-0.12, 1, 0.12), C).normalize();
-    const exact = clamp(AR * 2 - 1, 0, 1) * (1 - S) * (1 - Math.min(1, this.dip * 1.4)), stiff = AR > 0.02 ? 1500 : Q > 0.3 ? 1100 : 420;
+    dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(V(-0.12, 1, 0.12), C).normalize();
+    const exact = 0, stiff = 420;
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
+    // En combat, la main et la lame sont celles de la simulation, au millimètre
+    if (this.steel > 0 && this.sword) { const { h, d } = this.sword; hand.lerp(h, this.steel); point.lerp(d, this.steel).normalize(); if (this.steel > 0.99) { this.soft.hand.x.copy(h); this.soft.dir.x.copy(d); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); } }
     const sR = K(R.shR), grip = hand.clone().addScaledVector(point, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
     this.put('armR', sR, eR, pR); this.put('foreR', eR, wR, pR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
-    this.handR.quaternion.setFromUnitVectors(Z, point); const flex = this.soft.dir.v; this.flex = clamp(flex.y * -0.004, -0.07, 0.07) * (1 - this.bend); this.weapon.setBend(this.bend * 0.09 + this.flex, this.bend * 0.04);
+    this.handR.quaternion.setFromUnitVectors(Z, point); const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente
     const hl = V(0.34, sh - 0.02 + 0.03 * sway * free, -0.33).lerp(V(0.3, sh - 0.3, -0.62), Math.max(L, AR * 0.6)); hl.y += 0.18 * h + 0.16 * S - 0.03 * bounce * pep * free; hl.x += 0.12 * S; hl.z += 0.05 * this.vz * free;
-    hl.lerp(V(0.4, sh - 0.2, -0.24), Math.max(Q * 0.7, X)); hl.lerp(V(0.3, sh - 0.55, 0.12), D);
+    hl.lerp(V(0.4, sh - 0.2, -0.24), Q * 0.7); hl.lerp(V(0.3, sh - 0.55, 0.12), D);
     hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(V(b.sw + 0.12, sh + 0.46, 0.04), C);
     const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
     const sL = K(R.shL), [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
@@ -327,18 +356,15 @@ export class Fencer {
     const fo = wL.clone().sub(eL).normalize(), curl = V(0, 1, 0).lerp(fo, 0.75 + 0.25 * Math.max(L, C, T, D)).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(frame(V(), curl.negate(), V(0.3, 0.2, 1), new THREE.Matrix4()));
 
-    // Tête : le regard reste sur l'autre pendant que le corps travaille
-    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.15 + 0.1 * b.head, 0.012 + 0.03 * L + 0.02 * D));
-    hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
   }
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {
-    const a = new Float32Array(232); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, this.bend * 0.09 + this.flex, this.bend * 0.04], i); return a;
+    const a = new Float32Array(236); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
+    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow], i); return a;
   }
   replay(a, b, k) {
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2]);
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]);
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1);
