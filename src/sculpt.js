@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+
+// Sculpture : on additionne des volumes en les fondant (champ de distance), puis on en tire une peau lisse.
+const { sqrt, min, max, abs, exp, ceil, floor } = Math;
+export const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+export const smax = (a, b, k) => -smin(-a, -b, k);
+
+/** Membre : rayon r1 -> r2, avec un muscle (bulge) à hauteur `at`. */
+export function limb(a, b, r1, r2 = r1, bulge = 0, at = 0.4) {
+  const [ax, ay, az] = a, dx = b[0] - ax, dy = b[1] - ay, dz = b[2] - az, dd = dx * dx + dy * dy + dz * dz;
+  return (x, y, z) => {
+    const px = x - ax, py = y - ay, pz = z - az, t = max(0, min(1, (px * dx + py * dy + pz * dz) / dd));
+    const X = px - dx * t, Y = py - dy * t, Z = pz - dz * t, s = t * t * (3 - 2 * t);
+    return sqrt(X * X + Y * Y + Z * Z) - (r1 + (r2 - r1) * s) - (bulge ? bulge * exp(-((t - at) ** 2) / 0.045) : 0);
+  };
+}
+export function ball([cx, cy, cz], rx, ry = rx, rz = rx) {
+  return (x, y, z) => {
+    x -= cx; y -= cy; z -= cz;
+    const a = sqrt((x / rx) ** 2 + (y / ry) ** 2 + (z / rz) ** 2), b = sqrt((x / rx / rx) ** 2 + (y / ry / ry) ** 2 + (z / rz / rz) ** 2);
+    return b < 1e-9 ? -min(rx, ry, rz) : a * (a - 1) / b;
+  };
+}
+/** Fond une liste de [volume, douceur du raccord]. */
+export const melt = (parts) => (x, y, z) => { let d = 1e3; for (const [f, k] of parts) d = smin(d, f(x, y, z), k); return d; };
+
+/** Peau du volume : « surface nets », puis projection exacte et normales du champ. */
+export function skin(f, lo, hi, h) {
+  const B = 4, nx = ceil((hi[0] - lo[0]) / h / B) * B + 1, ny = ceil((hi[1] - lo[1]) / h / B) * B + 1, nz = ceil((hi[2] - lo[2]) / h / B) * B + 1;
+  const F = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k), reach = h * B * 1.5;
+  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+    const d = f(lo[0] + (i + 1.5) * h, lo[1] + (j + 1.5) * h, lo[2] + (k + 1.5) * h), far = abs(d) > reach;
+    for (let c = k; c < min(k + B, nz); c++) for (let b = j; b < min(j + B, ny); b++) for (let a = i; a < min(i + B, nx); a++) F[id(a, b, c)] = far ? d : f(lo[0] + a * h, lo[1] + b * h, lo[2] + c * h);
+  }
+  const pos = [], map = new Int32Array(nx * ny * nz).fill(-1), idx = [];
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], g = new Float32Array(8);
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let m = 0; for (let c = 0; c < 8; c++) { g[c] = F[id(i + (c & 1), j + (c >> 1 & 1), k + (c >> 2))]; if (g[c] < 0) m |= 1 << c; }
+    if (!m || m === 255) continue;
+    let x = 0, y = 0, z = 0, n = 0;
+    for (const [a, b] of E) if ((m >> a & 1) !== (m >> b & 1)) { const t = g[a] / (g[a] - g[b]); x += (a & 1) + ((b & 1) - (a & 1)) * t; y += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * t; z += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++; }
+    map[id(i, j, k)] = pos.length / 3; pos.push(lo[0] + (i + x / n) * h, lo[1] + (j + y / n) * h, lo[2] + (k + z / n) * h);
+  }
+  const quad = (a, b, c, d, flip) => { if (flip) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); };
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const s = F[id(i, j, k)] < 0;
+    if (s !== F[id(i + 1, j, k)] < 0) quad(map[id(i, j - 1, k - 1)], map[id(i, j, k - 1)], map[id(i, j - 1, k)], map[id(i, j, k)], !s);
+    if (s !== F[id(i, j + 1, k)] < 0) quad(map[id(i - 1, j, k - 1)], map[id(i, j, k - 1)], map[id(i - 1, j, k)], map[id(i, j, k)], s);
+    if (s !== F[id(i, j, k + 1)] < 0) quad(map[id(i - 1, j - 1, k)], map[id(i, j - 1, k)], map[id(i - 1, j, k)], map[id(i, j, k)], !s);
+  }
+  const p = new Float32Array(pos), nrm = new Float32Array(p.length), e = 0.003;
+  for (let i = 0; i < p.length; i += 3) for (let r = 0; r < 3; r++) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    const X = f(x + e, y, z) - f(x - e, y, z), Y = f(x, y + e, z) - f(x, y - e, z), Z = f(x, y, z + e) - f(x, y, z - e), l = sqrt(X * X + Y * Y + Z * Z) || 1;
+    if (r < 2) { const d = max(-h, min(h, f(x, y, z))) * 0.9; p[i] -= X / l * d; p[i + 1] -= Y / l * d; p[i + 2] -= Z / l * d; }
+    else { nrm[i] = X / l; nrm[i + 1] = Y / l; nrm[i + 2] = Z / l; }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setIndex(idx);
+  return geo;
+}
+
+/** Attache chaque point aux os voisins. bones : { nom: [[a, b], …] }, dans l'ordre du squelette. */
+export function weigh(geo, order, segs) {
+  const p = geo.attributes.position, I = new Uint16Array(p.count * 4), W = new Float32Array(p.count * 4), names = Object.keys(segs);
+  const dist = (x, y, z, [a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz))); return sqrt((x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2 + (z - a[2] - dz * t) ** 2); };
+  for (let i = 0; i < p.count; i++) {
+    const w = names.map((n) => { let d = 9; for (const s of segs[n]) d = min(d, dist(p.getX(i), p.getY(i), p.getZ(i), s)); return [order.indexOf(n), (d + 0.012) ** -7]; }).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const sum = w.reduce((s, x) => s + x[1], 0);
+    w.forEach(([b, v], k) => { I[i * 4 + k] = b; W[i * 4 + k] = v / sum; });
+  }
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+  return geo;
+}

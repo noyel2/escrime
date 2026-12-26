@@ -3,14 +3,15 @@
 export const REACH = 2.35, PISTE = 7, TOUCHES = 5;
 const NEAR = 1.9;                       // on ne se rapproche pas davantage
 const COVER = 0.25;                     // lame assez engagée d'un côté pour fermer la ligne
-const ME = { travel: 0.17, recover: 0.5, bound: 0.2, forward: 1.45, back: 1.55, hand: 10 };
+const ME = { travel: 0.17, recover: 0.5, forward: 1.6, back: 2.05, hand: 12 };
+export const FAR = 0.8;                 // au-delà de l'allonge, la fente part avec un pas : plus lente, mais elle arrive
 const FOE_TRAVEL = 0.15, DOUBLE = 0.045;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const toward = (v, to, d) => v + clamp(to - v, -d, d);
 
 export class Duel {
   constructor(foe, emit = () => {}, rng = Math.random) {
-    Object.assign(this, { foe, emit, rng, score: [0, 0], calm: false, stats: { parades: 0, ripostes: 0, contres: 0 } });
+    Object.assign(this, { foe, emit, rng, score: [0, 0], calm: false, stats: { parades: 0, ripostes: 0, contres: 0, battements: 0 } });
     this.enGarde();
   }
   enGarde() {
@@ -18,7 +19,7 @@ export class Duel {
     this.input = { walk: 0, hand: 0.6 };             // ce que demande le pouce
     this.me = { z: -1.8, b: 0.6, state: 'guard', t: 0, line: 1, riposte: 0 };
     this.him = { z: 1.8, g: -0.7, want: -0.7, state: 'guard', t: 0, line: 1, dur: 0, open: false, close: false };
-    this.seen = 1; this.notice = null; this.next = this.pause() + 0.6; this.shift = 1; this.sway = this.rng() * 6;
+    this.seen = 1; this.notice = null; this.next = this.pause() + 0.6; this.shift = 1; this.beats = 0; this.beatWait = 0; this.hold = null; this.sway = this.rng() * 6;
   }
   get gap() { return this.him.z - this.me.z; }
   get inReach() { return this.gap <= REACH; }
@@ -32,37 +33,45 @@ export class Duel {
   // --- Joueur ---
   lunge(line = this.side) {
     const { me, him, foe } = this;
-    if (this.over || me.state === 'lunge' || me.state === 'bound' || (me.state === 'recover' && me.t < 0.3 && !(me.riposte > 0))) return false;
-    const kind = me.riposte > 0 ? 'riposte' : him.state === 'prep' || him.state === 'lunge' ? 'contre' : 'attaque';
-    Object.assign(me, { state: 'lunge', t: 0, line, done: false, kind, riposte: 0 });
+    if (this.over || me.state === 'lunge' || (me.state === 'recover' && me.t < 0.3 && !(me.riposte > 0))) return false;
+    const extra = clamp(this.gap - REACH + 0.04, 0, FAR), far = extra > 0.05;
+    const kind = me.riposte > 0 ? 'riposte' : him.state === 'beaten' ? 'battement' : him.state === 'prep' || him.state === 'lunge' ? 'contre' : 'attaque';
+    Object.assign(me, { state: 'lunge', t: 0, line, done: false, kind, riposte: 0, extra, travel: ME.travel + extra / 3.6 });
     this.input.hand = line * Math.max(0.6, Math.abs(this.input.hand));
     this.log.push(['moi', kind, line]);
-    this.emit('lunge', { line, kind });
+    this.emit('lunge', { line, kind, far });
     // Réflexe : il ferme parfois la ligne au dernier moment
-    if (him.state === 'guard' && this.gap < REACH + 0.2 && him.g * line < COVER && this.chance(foe.reflex)) { him.want = line; him.fast = true; }
-    if (him.state === 'parried' && this.chance(foe.counter)) { him.want = line; him.fast = true; him.open = false; }
+    if (him.state === 'guard' && this.gap < REACH + FAR && him.g * line < COVER && this.chance(foe.reflex + (far ? 0.25 : 0))) { him.want = line; him.fast = true; }
+    if ((him.state === 'parried' || him.state === 'beaten') && this.chance(foe.counter)) { him.want = line; him.fast = true; him.open = false; }
     return true;
   }
-  retreat() {
-    const { me } = this;
-    if (this.over || me.state === 'lunge' || me.state === 'bound' || (me.state === 'recover' && me.t < 0.15)) return false;
-    Object.assign(me, { state: 'bound', t: 0, from: me.z }); this.emit('bound'); return true;
+  /** Balayer sa lame : si elle est de ce côté, elle est chassée et la garde s'ouvre. */
+  sweep(dir) {
+    const { me, him, foe } = this;
+    this.input.hand = dir;
+    if (this.over || me.state === 'lunge' || this.beatWait > 0 || him.state !== 'guard' || him.g * dir < COVER || this.gap > REACH + 0.45) return false;
+    this.beatWait = 0.7;
+    if (this.chance(foe.evade + this.beats * 0.45)) {      // il dérobe : ta lame passe dans le vide
+      this.beats++; him.want = -dir; him.fast = true; this.log.push(['lui', 'derobe']); this.emit('evade', { line: dir });
+      if (!this.calm && this.chance(0.7)) this.prepare(0.75, 'attaque', -dir);
+      return false;
+    }
+    this.beats++; this.stats.battements++; this.log.push(['moi', 'battement', dir]);
+    this.setHim('beaten', foe.assist ? 0.95 : 0.7, { open: true, close: false, want: dir, g: dir }); this.emit('beat', { line: dir });
+    return true;
   }
 
   stepMe(dt) {
     const { me, him, input } = this;
     me.t += dt; me.riposte = Math.max(0, me.riposte - dt);
+    this.beatWait -= dt; this.beats = Math.max(0, this.beats - dt * 0.14);
     if (me.state === 'lunge') {
       me.b = toward(me.b, me.line * 0.8, 14 * dt);
-      if (me.t >= ME.travel) this.landMe();
+      me.z += Math.min(me.extra / me.travel * dt, Math.max(0, this.gap - NEAR));
+      if (me.t >= me.travel) this.landMe();
       return;
     }
     me.b = toward(me.b, clamp(input.hand, -1, 1), ME.hand * dt);
-    if (me.state === 'bound') {
-      me.z = me.from - 0.62 * (1 - (1 - Math.min(1, me.t / ME.bound)) ** 2);
-      if (me.t > ME.bound + 0.08) { me.state = 'guard'; me.t = 0; }
-      return;
-    }
     if (me.state === 'recover') { if (me.t > me.dur) { me.state = 'guard'; me.t = 0; } else if (me.t < 0.22) return; }
     me.z = Math.min(me.z + input.walk * (input.walk > 0 ? ME.forward : ME.back) * dt * (me.state === 'recover' ? 0.5 : 1), Math.max(me.z, him.z - NEAR));
   }
@@ -104,6 +113,8 @@ export class Duel {
   }
   stepHim(dt) {
     const { him, foe, me } = this;
+    // Leçon : il attend que tu aies fait le geste
+    if (this.hold && him.state === 'prep' && him.t > him.dur * 0.7) { if (this.hold()) this.hold = null; else return; }
     him.t += dt;
     him.g = toward(him.g, him.want, (him.fast ? 17 : foe.hand) * dt);
     if (him.g === him.want) him.fast = false;
@@ -118,10 +129,11 @@ export class Duel {
         }
       }
       if (him.t >= him.dur) {
-        if (this.gap > foe.reach + 0.55) { this.log.pop(); this.setHim('guard'); this.next = this.pause() * 0.6; }
+        if (this.gap > foe.reach + 1.1) { this.log.pop(); this.setHim('guard'); this.next = this.pause() * 0.6; }
         else { this.setHim('lunge', FOE_TRAVEL); this.emit('foeLunge', { line: him.line }); }
       }
     } else if (him.state === 'lunge') {
+      him.z -= Math.min(3.2 * dt, Math.max(0, this.gap - foe.reach - 0.12));   // il s'engage : s'il rate, il est à ta portée
       if (him.t >= him.dur) this.landHim();
     } else {                             // fendu ou lame écartée : à découvert
       if (him.t > him.dur * 0.55) him.z = Math.min(him.z + 0.9 * dt, Math.max(him.z, me.z + foe.reach + 0.3));
@@ -130,10 +142,10 @@ export class Duel {
   }
   landHim() {
     const { him, foe, me } = this;
-    if (this.gap > foe.reach) { this.log.push(['lui', 'court']); this.setHim('recover', foe.recover, { open: true }); me.riposte = foe.recover * 0.9; this.emit('foeShort'); }
+    if (this.gap > foe.reach) { this.log.push(['lui', 'court']); this.setHim('recover', foe.recover, { open: true }); me.riposte = foe.recover; this.emit('foeShort'); }
     else if (me.state !== 'lunge' && me.b * him.line > COVER) {
       this.stats.parades++; this.log.push(['moi', 'parade', him.line]);
-      me.riposte = 0.9; if (me.state === 'recover') me.state = 'guard';
+      me.riposte = 1.1; if (me.state === 'recover') me.state = 'guard';
       this.setHim('parried', foe.recover, { open: true }); this.emit('parade', { line: him.line });
     } else { this.setHim('recover', 0.5, { open: true }); this.hits.push({ who: 1, t: this.time, kind: him.kind }); }
   }
@@ -163,20 +175,21 @@ export class Duel {
     if (has('lui', 'sortie')) return 'Tu l’as poussé dehors. La pression paie aussi.';
     if (me && him) return 'Vous êtes partis ensemble. Pare d’abord, ou pars plus tôt.';
     if (me) {
+      if (has('moi', 'battement')) return 'Tu as chassé sa lame, puis touché.';
       if (has('moi', 'parade')) return 'Parade puis riposte : il était à découvert.';
       if (has('lui', 'court')) return 'Tu l’as fait tomber court, puis tu l’as puni.';
       return this.me.kind === 'contre' ? 'Tu es parti pendant qu’il se préparait.' : 'Bonne distance, ligne ouverte.';
     }
-    if (has('lui', 'parade')) return 'Ta ligne était fermée. Montre un côté, attaque l’autre.';
-    if (has('moi', 'court')) return 'Tu es parti de trop loin. Attends que la ligne au sol le touche.';
+    if (has('lui', 'parade')) return 'Sa lame couvrait ce côté. Balaie-la, ou change de côté.';
+    if (has('lui', 'derobe')) return 'Il a esquivé ton balayage. Varie tes attaques.';
+    if (has('moi', 'court')) return 'Tu es parti de trop loin. Rapproche-toi avant de taper.';
     if (has('lui', 'degage')) return 'Tu as paré trop tôt : il est passé sous ta lame.';
-    return `Ta lame était à ${side}, la sienne est venue à ${other}. Pare, ou romps.`;
+    return `Ta lame était à ${side}, la sienne est venue à ${other}. Suis sa lame, ou recule.`;
   }
   /** La phrase d'armes, comme l'arbitre la raconte. */
   phrase(name) {
     const de = /^[AEIOUYHÉ]/.test(name) ? `d’${name}` : `de ${name}`;
-    const line = (l) => (l < 0 ? 'quarte' : 'sixte');
-    const say = { attaque: (w) => (w === 'moi' ? 'ton attaque' : `attaque ${de}`), riposte: (w) => (w === 'moi' ? 'ta riposte' : `riposte ${de}`), contre: () => 'ta contre-attaque', parade: (w, l) => (w === 'moi' ? `ta parade de ${line(l)}` : `parade ${de}`), degage: () => 'dégagement', court: () => 'trop court', sortie: (w) => (w === 'moi' ? 'tu sors de la piste' : `${name} sort de la piste`) };
+    const say = { battement: () => 'tu chasses sa lame', derobe: () => 'esquive', attaque: (w) => (w === 'moi' ? 'ton attaque' : `attaque ${de}`), riposte: (w) => (w === 'moi' ? 'ta riposte' : `riposte ${de}`), contre: () => 'ta contre-attaque', parade: (w) => (w === 'moi' ? `ta parade` : `parade ${de}`), degage: () => 'il change de côté', court: () => 'trop court', sortie: (w) => (w === 'moi' ? 'tu sors de la piste' : `${name} sort de la piste`) };
     const t = this.log.slice(-4).map(([w, k, l]) => say[k](w, l)).join(', ');
     return t.charAt(0).toUpperCase() + t.slice(1) + '.';
   }

@@ -1,36 +1,36 @@
 // Le tournoi. « look » pilote le modèle 3D, le reste pilote l'assaut :
 // tell = durée de préparation visible, react / track = retard et constance à suivre ta lame, hand = vitesse de la main,
-// counter = contre-riposte, reflex = parade de dernière seconde, change = dégagement, dist = marge gardée, nerve = attaque si tu avances,
+// evade = esquive ton balayage, counter = contre-riposte, reflex = parade de dernière seconde, change = dégagement, dist = marge gardée, nerve = attaque si tu avances,
 // punish = profite d'une fente trop courte, recover = temps à découvert après une attaque manquée.
 export const FOES = [
   {
-    name: 'Gaston', round: 'Poule', style: 'Puissant, mais prévisible', tip: 'Il montre longtemps où il va. Ferme cette ligne, puis riposte.',
+    name: 'Gaston', round: 'Poule', style: 'Puissant, mais prévisible', tip: 'Il montre longtemps d’où il attaque. Suis sa lame, puis tape.',
     win: 'Bien vu. Tu as pris ton temps.', lose: 'Regarde ma lame, pas mon masque.', assist: true,
-    tell: 0.62, reach: 2.4, speed: 0.95, dist: 0.18, dance: 1.1, tempo: [1.8, 3.2], react: 0.5, track: 0.3, hand: 5, counter: 0, reflex: 0.05, riposte: 0.4, change: 0, nerve: 0.2, punish: 0.25, recover: 0.95,
-    look: { w: 1.0, h: 1.12, leg: 1.22, arm: 1.02, head: 0.66, skin: '#eab094', hair: '#54301d', brow: 0.12, moustache: true, color: '#c23a26', shoes: '#e9e4da' }, light: '#c23a26',
+    tell: 0.62, reach: 2.4, speed: 0.95, dist: 0.18, dance: 1.1, tempo: [1.8, 3.2], react: 0.5, track: 0.3, hand: 5, evade: 0.05, counter: 0, reflex: 0.05, riposte: 0.4, change: 0, nerve: 0.2, punish: 0.25, recover: 0.95,
+    look: { build: { leg: 0.86, tor: 0.57, sw: 0.232, cw: 0.232, cd: 0.17, ww: 0.198, wd: 0.162, hw: 0.178, hd: 0.15, arm: 0.082, fore: 0.064, thigh: 0.106, calf: 0.073, neck: 0.08, pec: 0.075, head: 1.02, jaw: 0.1 }, skin: '#f0b090', hair: '#5a2f1a', style: 'court', moustache: true, brow: 1.3, color: '#e23d28', trim: '#7d1712', eye: '#4a7a9a' }, light: '#f4694c',
   },
   {
-    name: 'Philippine', round: 'Huitième de finale', style: 'Une allonge immense', tip: 'Elle touche de loin. Romps au bon moment : elle reste fendue.',
+    name: 'Philippine', round: 'Huitième de finale', style: 'Une allonge immense', tip: 'Elle touche de loin. Recule au bon moment, puis punis-la.',
     win: 'Tu es entré dans ma distance.', lose: 'Tu étais à portée depuis longtemps.', assist: true,
-    tell: 0.5, reach: 2.68, speed: 1.1, dist: 0.2, dance: 1.4, tempo: [1.5, 2.8], react: 0.42, track: 0.5, hand: 6, counter: 0.1, reflex: 0.1, riposte: 0.5, change: 0.1, nerve: 0.5, punish: 0.45, recover: 0.95,
-    look: { w: 0.74, h: 1.24, leg: 1.48, arm: 0.8, head: 0.59, skin: '#e3a487', hair: '#a53d1a', brow: 0.15, lashes: true, bun: true, color: '#1f8a78', shoes: '#e9e4da' }, light: '#1f8a78',
+    tell: 0.5, reach: 2.68, speed: 1.1, dist: 0.2, dance: 1.4, tempo: [1.5, 2.8], react: 0.42, track: 0.5, hand: 6, evade: 0.4, counter: 0.1, reflex: 0.1, riposte: 0.5, change: 0.1, nerve: 0.5, punish: 0.45, recover: 0.95,
+    look: { build: { leg: 1.0, tor: 0.53, sw: 0.16, cw: 0.15, cd: 0.112, ww: 0.112, wd: 0.09, hw: 0.146, hd: 0.115, arm: 0.049, fore: 0.042, thigh: 0.084, calf: 0.054, neck: 0.046, pec: 0.05, head: 0.92, jaw: 0.074 }, skin: '#f2b79a', hair: '#c4501f', style: 'queue', femme: true, brow: 0.75, color: '#0d9c86', trim: '#075a50', eye: '#3a7d52' }, light: '#1fae9b',
   },
   {
-    name: 'Momo', round: 'Quart de finale', style: 'Vif, change de ligne', tip: 'Ne pare pas trop tôt : il passe sous ta lame.',
+    name: 'Momo', round: 'Quart de finale', style: 'Vif et rusé', tip: 'Si tu bloques trop tôt, il passe de l’autre côté.',
     win: 'Tu as attendu. C’est rare.', lose: 'Tu pars toujours trop tôt.',
-    tell: 0.44, reach: 2.35, speed: 1.45, dist: 0.24, dance: 2.2, tempo: [1.1, 2.2], react: 0.34, track: 0.65, hand: 8, counter: 0.18, reflex: 0.15, riposte: 0.6, change: 0.55, nerve: 0.8, punish: 0.5, recover: 0.7,
-    look: { w: 0.8, h: 1.0, leg: 1.16, arm: 0.84, head: 0.64, skin: '#7f4c31', hair: '#1d1410', brow: 0.1, color: '#d99a1c', shoes: '#e9e4da' }, light: '#d99a1c',
+    tell: 0.44, reach: 2.35, speed: 1.45, dist: 0.24, dance: 2.2, tempo: [1.1, 2.2], react: 0.34, track: 0.65, hand: 8, evade: 0.52, counter: 0.18, reflex: 0.15, riposte: 0.6, change: 0.55, nerve: 0.8, punish: 0.5, recover: 0.7,
+    look: { build: { leg: 0.85, tor: 0.51, sw: 0.196, cw: 0.186, cd: 0.132, ww: 0.14, wd: 0.108, hw: 0.148, hd: 0.125, arm: 0.069, fore: 0.055, thigh: 0.097, calf: 0.066, neck: 0.063, pec: 0.062, head: 0.97, jaw: 0.086 }, skin: '#8d5433', hair: '#231712', style: 'boucles', brow: 1, color: '#f0a412', trim: '#2b2b38', eye: '#3a2214' }, light: '#f7b733',
   },
   {
-    name: 'Odile', round: 'Demi-finale', style: 'Une défense de fer', tip: 'Elle suit ta lame. Montre un côté, attaque de l’autre.',
+    name: 'Odile', round: 'Demi-finale', style: 'Une défense de fer', tip: 'Elle suit ta lame. Change vite de côté et tape.',
     win: 'Une vraie feinte. Enfin.', lose: 'Je savais où tu allais.',
-    tell: 0.39, reach: 2.42, speed: 1.1, dist: 0.12, dance: 1, tempo: [2.2, 3.8], react: 0.24, track: 0.97, hand: 11, counter: 0.4, reflex: 0.42, riposte: 0.9, change: 0.2, nerve: 0.4, punish: 0.7, recover: 0.7,
-    look: { w: 0.88, h: 1.14, leg: 1.3, arm: 0.92, head: 0.62, skin: '#e6b09a', hair: '#8a8791', brow: 0.15, lashes: true, glasses: true, bun: true, color: '#7a3a8c', shoes: '#e9e4da' }, light: '#7a4a9c',
+    tell: 0.39, reach: 2.42, speed: 1.1, dist: 0.12, dance: 1, tempo: [2.2, 3.8], react: 0.24, track: 0.97, hand: 11, evade: 0.55, counter: 0.4, reflex: 0.42, riposte: 0.9, change: 0.2, nerve: 0.4, punish: 0.7, recover: 0.7,
+    look: { build: { leg: 0.91, tor: 0.53, sw: 0.184, cw: 0.174, cd: 0.13, ww: 0.138, wd: 0.112, hw: 0.17, hd: 0.14, arm: 0.06, fore: 0.049, thigh: 0.102, calf: 0.066, neck: 0.052, pec: 0.058, head: 0.95, jaw: 0.08 }, skin: '#e9ab8d', hair: '#2f3040', style: 'carre', femme: true, brow: 0.85, color: '#8447c6', trim: '#3f1d6b', eye: '#5b4a8a' }, light: '#9b6be0',
   },
   {
     name: 'Anselme', round: 'Finale', style: 'Maître d’armes', tip: 'Il n’a pas de défaut. Crée-lui-en un.',
     win: 'Il n’y a plus rien à t’apprendre.', lose: 'Patience. L’escrime est une conversation.',
-    tell: 0.33, reach: 2.45, speed: 1.4, dist: 0.18, dance: 1.6, tempo: [1.3, 2.8], react: 0.2, track: 0.94, hand: 12, counter: 0.5, reflex: 0.5, riposte: 0.9, change: 0.42, nerve: 1.2, punish: 0.8, recover: 0.6,
-    look: { w: 0.84, h: 1.16, leg: 1.34, arm: 0.88, head: 0.62, skin: '#dfa98d', hair: '#ece8df', brow: 0.2, moustache: true, beard: true, color: '#23262e', shoes: '#23262e' }, light: '#d8d2c4',
+    tell: 0.33, reach: 2.45, speed: 1.4, dist: 0.18, dance: 1.6, tempo: [1.3, 2.8], react: 0.2, track: 0.94, hand: 12, evade: 0.6, counter: 0.5, reflex: 0.5, riposte: 0.9, change: 0.42, nerve: 1.2, punish: 0.8, recover: 0.6,
+    look: { build: { leg: 0.97, tor: 0.57, sw: 0.208, cw: 0.19, cd: 0.13, ww: 0.144, wd: 0.112, hw: 0.15, hd: 0.122, arm: 0.06, fore: 0.05, thigh: 0.086, calf: 0.058, neck: 0.058, pec: 0.055, head: 0.97, jaw: 0.084 }, skin: '#e2a585', hair: '#eeeae2', style: 'arriere', barbe: true, moustache: true, brow: 1.2, color: '#20283f', trim: '#c79a3b', eye: '#56788a' }, light: '#3d5a94',
   },
 ];
