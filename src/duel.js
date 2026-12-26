@@ -156,10 +156,27 @@ export class Duel {
     if (!void_ && !this.calm) { this.score[0] += me; this.score[1] += him; }
     this.emit('touch', { me, him, annulled: void_, end: !this.calm && Math.max(...this.score) >= TOUCHES, won: this.score[0] > this.score[1] });
   }
+  /** Pourquoi cette touche : la leçon à en tirer. */
+  why({ me, him }) {
+    const { log } = this, has = (w, k) => log.slice(-5).some((e) => e[0] === w && e[1] === k), side = this.side < 0 ? 'gauche' : 'droite', other = this.side < 0 ? 'droite' : 'gauche';
+    if (has('moi', 'sortie')) return 'Garde de la place derrière toi : avance dès qu’il recule.';
+    if (has('lui', 'sortie')) return 'Tu l’as poussé dehors. La pression paie aussi.';
+    if (me && him) return 'Vous êtes partis ensemble. Pare d’abord, ou pars plus tôt.';
+    if (me) {
+      if (has('moi', 'parade')) return 'Parade puis riposte : il était à découvert.';
+      if (has('lui', 'court')) return 'Tu l’as fait tomber court, puis tu l’as puni.';
+      return this.me.kind === 'contre' ? 'Tu es parti pendant qu’il se préparait.' : 'Bonne distance, ligne ouverte.';
+    }
+    if (has('lui', 'parade')) return 'Ta ligne était fermée. Montre un côté, attaque l’autre.';
+    if (has('moi', 'court')) return 'Tu es parti de trop loin. Attends que la ligne au sol le touche.';
+    if (has('lui', 'degage')) return 'Tu as paré trop tôt : il est passé sous ta lame.';
+    return `Ta lame était à ${side}, la sienne est venue à ${other}. Pare, ou romps.`;
+  }
   /** La phrase d'armes, comme l'arbitre la raconte. */
   phrase(name) {
+    const de = /^[AEIOUYHÉ]/.test(name) ? `d’${name}` : `de ${name}`;
     const line = (l) => (l < 0 ? 'quarte' : 'sixte');
-    const say = { attaque: (w) => (w === 'moi' ? 'ton attaque' : `attaque de ${name}`), riposte: (w) => (w === 'moi' ? 'ta riposte' : `riposte de ${name}`), contre: () => 'ta contre-attaque', parade: (w, l) => (w === 'moi' ? `ta parade de ${line(l)}` : `parade de ${name}`), degage: () => 'dégagement', court: () => 'trop court', sortie: (w) => (w === 'moi' ? 'tu sors de la piste' : `${name} sort de la piste`) };
+    const say = { attaque: (w) => (w === 'moi' ? 'ton attaque' : `attaque ${de}`), riposte: (w) => (w === 'moi' ? 'ta riposte' : `riposte ${de}`), contre: () => 'ta contre-attaque', parade: (w, l) => (w === 'moi' ? `ta parade de ${line(l)}` : `parade ${de}`), degage: () => 'dégagement', court: () => 'trop court', sortie: (w) => (w === 'moi' ? 'tu sors de la piste' : `${name} sort de la piste`) };
     const t = this.log.slice(-4).map(([w, k, l]) => say[k](w, l)).join(', ');
     return t.charAt(0).toUpperCase() + t.slice(1) + '.';
   }

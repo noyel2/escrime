@@ -23,9 +23,9 @@ function banner() {
 export function buildWorld(scene, small) {
   scene.background = new THREE.Color('#0b1214');
   scene.fog = new THREE.Fog('#0b1214', 9, 30);
-  scene.add(new THREE.HemisphereLight('#b9d2d8', '#2a1c16', 0.55));
-  const key = new THREE.SpotLight('#fff0d8', 340, 26, 0.72, 0.7, 2), rim = new THREE.DirectionalLight('#9fd0ff', 1.1);
-  key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1024 : 2048); key.shadow.radius = 2; key.shadow.normalBias = 0.05; key.shadow.bias = -0.0005;
+  scene.add(new THREE.HemisphereLight('#b9d2d8', '#3a2a22', 0.6));
+  const key = new THREE.SpotLight('#ffecd0', 400, 26, 0.72, 0.7, 2), rim = new THREE.DirectionalLight('#9fd0ff', 1.1);
+  key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1024 : 2048); key.shadow.radius = 1.6; key.shadow.normalBias = 0.09; key.shadow.bias = -0.0005;
   key.shadow.camera.near = 3; key.shadow.camera.far = 16;
   rim.position.set(5, 6, 9);
   scene.add(key, key.target, rim, rim.target);
@@ -59,7 +59,11 @@ export function buildWorld(scene, small) {
   for (let i = 1; i < 8; i++) { const a = i / 8 * Math.PI; mesh(new THREE.BoxGeometry(0.06, 0.06, 26), steel, scene, V(Math.cos(a) * 11, 0.6 + Math.sin(a) * 11, 6)).castShadow = false; }
 
   // Faisceaux
-  const beam = new THREE.MeshBasicMaterial({ color: '#fff0d8', transparent: true, opacity: 0.028, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const beam = new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'varying float h;varying vec3 n,v;void main(){h=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
+    fragmentShader: 'varying float h;varying vec3 n,v;void main(){float f=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(vec3(1.,.9,.74)*f*f*f*h*h*.13,1.);}',
+  });
   for (const [x, z] of [[-3, -1], [3, 1], [-3, 5], [3, 7]]) { const b = mesh(new THREE.ConeGeometry(1.5, 9, 28, 1, true), beam, scene, V(x * 0.55, 4.3, z), [0, 0, x * 0.075]); b.castShadow = b.receiveShadow = false; }
 
   // Gradins : silhouettes dans l'ombre. Le côté droit de la scène (-x) reste libre pour la caméra de profil

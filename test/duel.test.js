@@ -27,6 +27,9 @@ test('dégagement : parer trop tôt laisse passer', () => {
 });
 test('sortir de la piste donne la touche', () => { const [d, ev] = make({}, false); d.input.walk = -1; d.foe.tempo = [99, 99]; run(d, 9); assert.deepEqual(d.score, [0, 1]); });
 
+test('élision du nom', () => { const [d] = make(); d.log = [['lui', 'attaque', 1]]; assert.equal(d.phrase('Odile'), 'Attaque d’Odile.'); assert.equal(d.phrase('Momo'), 'Attaque de Momo.'); });
+test('chaque touche a son explication', () => { const [d, ev] = make(); at(d, 2.3, 0); d.input.hand = 1; d.prepare(1, 'attaque', -1); run(d, 1); assert.match(d.why(last(ev)[1]), /à droite, la sienne est venue à gauche/); });
+
 function bout(foe, k) {
   let q = [], n = 0, time = 0;
   const later = (w, f) => q.push([w, f]), r = () => k.react + (Math.random() - 0.5) * k.jit;
