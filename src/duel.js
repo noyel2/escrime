@@ -36,7 +36,7 @@ export class Duel {
     if (me.state === 'bind') return { type: 'bind' };
     if (him.state === 'lunge' && !me.wrong && !(me.dodge > 0) && me.state !== 'lunge') return { type: 'parade', dir: him.line, q: him.t / him.dur, feint: him.trick, fleche: him.kind === 'fleche' };
     if (me.state === 'lunge' && me.trap) return { type: 'degage', dir: -me.line, q: clamp((me.t - me.trapT) / (me.dur - me.trapT), 0, 1) };
-    if (him.open && this.gap < REACH + FAR && me.state !== 'lunge') return { type: 'touche' };
+    if (him.open && !this.hits.length && this.gap < REACH + FAR && me.state !== 'lunge') return { type: 'touche' };
     return null;
   }
   chance(p) { return this.rng() < p; }
@@ -58,6 +58,11 @@ export class Duel {
     if (this.over || me.state === 'lunge' || me.state === 'bind') return false;
     if (me.state === 'recover' && me.t < 0.16 && !me.hot) { me.early = 0.2; return false; }       // tape un poil trop tôt : elle part dès que possible
     const danger = him.state === 'prep' || him.state === 'lunge', jump = me.state === 'dash' && me.dir > 0 || me.jumpT > 0;
+    // Sur son attaque, seul un départ très tôt passe ; sinon la tape est ignorée et la parade reste possible
+    if (danger && (him.state === 'lunge' || him.t > him.dur * 0.55 || !this.chance(foe.stop))) { this.emit('hold'); return false; }
+    // Trop loin : il va chercher la distance tout seul, puis part
+    if (this.gap > REACH + FAR + (jump ? 0.35 : 0) && !him.open) { if (me.charge > 0) return false; me.charge = 1.1; if (this.gap > REACH + 1) this.dash(1); return true; }
+    me.charge = 0;
     const kind = me.hot > 0 && him.open ? me.bonus || 'riposte' : him.open ? me.bonus || 'riposte' : danger ? 'contre' : jump ? 'bond' : me.beatT > 0 ? 'battement' : 'fente';
     const extra = clamp(this.gap - REACH + 0.06, 0, FAR + (jump ? 0.35 : 0)), side = Math.sign(him.g) || 1, line = him.open ? (this.chance(0.5) ? 1 : -1) : -side;
     this.habit = [kind, this.habit[0] === kind ? Math.min(4, this.habit[1] + 1) : 0];
@@ -67,8 +72,7 @@ export class Duel {
     else if (him.state === 'guard' || him.state === 'dash') p = foe.guard * (0.45 + 0.55 * this.balance) * (jump ? 0.7 : 1) * (him.v < -0.4 ? 0.75 : 1) + this.habit[1] * 0.1 + (extra > 0.4 ? 0.12 : 0);
     else if (him.state === 'beaten') p = foe.guard * 0.75 + this.habit[1] * 0.13;
     const slip = !him.open && him.state === 'guard' && this.force.guard === undefined && this.chance(foe.slip + (extra > 0.3 ? 0.12 : 0));
-    this.setMe('lunge', ME.travel + extra / 4.2, { line, kind, extra, feints: 0, will: !slip && this.chance(Math.min(0.94, p)), slip, zone: kind === 'contre' ? 'main' : this.chance(0.2) ? 'tete' : this.chance(0.12) ? 'jambe' : 'corps', hot: 0, jumpT: 0, bonus: '', fail: false, solved: false, v: 0 });
-    if (danger) me.fail = him.state === 'lunge' || him.t > him.dur * 0.55 || !this.chance(foe.stop);     // partir sur sa préparation : tôt, ou jamais
+    this.setMe('lunge', ME.travel + extra / 4.2, { line, kind, extra, feints: 0, will: !slip && this.chance(Math.min(0.94, p)), slip, zone: kind === 'contre' ? 'main' : this.chance(0.2) ? 'tete' : this.chance(0.12) ? 'jambe' : 'corps', hot: 0, jumpT: 0, bonus: '', solved: false, v: 0 });
     if (slip) { this.setHim('dash', DASH.time, { dir: 1 }); this.emit('foeDash', { dir: -1 }); }
     this.input.hand = line * 0.7; this.emit('lunge', { line, kind, far: extra > 0.15, zone: me.zone });
     return true;
@@ -100,9 +104,9 @@ export class Duel {
     if (this.gap > REACH + 0.65) { this.emit('swish', { line: dir }); return false; }
     if (him.open) { him.g = dir; this.emit('clack', { line: dir }); return true; }
     this.spam = Math.min(5, (this.spam || 0) + 1);
-    if (this.chance(foe.evade * (0.5 + this.spam * 0.22))) {                          // il dérobe et part dans le vide que tu laisses
+    if (this.chance(foe.evade * (0.45 + this.spam * (foe.assist ? 0.2 : 0.6)))) {                          // il dérobe et part dans le vide que tu laisses
       this.emit('evade', { line: dir }); him.want = -dir; him.fast = true;
-      if (him.state !== 'prep' && !this.calm) this.prepare('fente', 0.8, -dir); else him.line = -dir;
+      if (him.state !== 'prep' && !this.calm) this.prepare('fente', 0.55, -dir); else him.line = -dir;
       return false;
     }
     this.clash(); him.g = him.want = dir; me.beatT = 0.55;
@@ -147,7 +151,8 @@ export class Duel {
     if ((this.moodT -= dt) <= 0) { this.moodT = 0.35 + this.rng() * 0.9; this.mood = (this.rng() - 0.42) * 0.95; if (this.chance(0.5)) him.want = (this.chance(0.5) ? 1 : -1) * (0.45 + 0.4 * this.rng()); }
     if (this.calm) { him.v = toward(him.v, 0, 12 * dt); return; }
     const d = this.gap - (target + this.mood * foe.dance), max = foe.speed * 1.7;
-    him.v = toward(him.v, clamp(-d * 5, -max, max * 0.9), 13 * dt);
+    // Il se laisse rejoindre quand tu pars, et ne recule pas indéfiniment
+    him.v = toward(him.v, me.charge > 0 || me.state === 'lunge' ? 0 : clamp(-d * 5, -max, max * 0.9 * clamp((4.2 - him.z) / 1.5, 0, 1)), 13 * dt);
     if ((this.next -= dt) <= 0) {
       this.next = this.pause();
       const r = this.rng();
@@ -207,6 +212,7 @@ export class Duel {
       return;
     }
     if (me.early > 0 && (me.early -= dt) > 0 && me.t >= 0.16) { me.early = 0; if (this.lunge()) return; }
+    if (me.charge > 0 && (me.charge -= dt) > 0 && this.gap < REACH + 0.5) { me.charge = 0; if (this.lunge()) return; }
     if (me.push > 0) me.b = toward(me.b, me.shove, 16 * dt); else me.b = toward(me.b, clamp(input.hand, -1, 1), ME.hand * dt);
     if (me.state === 'bind') { me.v = 0; return; }
     if (me.state === 'dash') {
@@ -214,7 +220,9 @@ export class Duel {
       me.z = Math.min(me.z + d * (now - was), Math.max(me.z, him.z - NEAR)); if (me.t >= me.dur) this.setMe('guard');
       return;
     }
-    me.v = toward(me.v, input.walk * (input.walk > 0 ? ME.forward : ME.back), ME.accel * dt);
+    // Pouce au repos : il tient sa distance tout seul
+    const idle = this.auto && !input.walk, near = him.state === 'prep' || him.state === 'lunge' ? 0 : this.gap > 2.95 ? Math.min(0.75, (this.gap - 2.7) * 1.4) : this.gap < 2.3 && me.z > -4.5 ? -0.3 : 0, walk = me.charge > 0 ? 1 : idle ? near : input.walk;
+    me.v = toward(me.v, walk * (walk > 0 ? ME.forward : ME.back), ME.accel * dt);
     if (me.state === 'recover') { if (me.t >= me.dur) this.setMe('guard'); else if (me.t < 0.12) { me.v = 0; return; } }
     me.z = Math.min(me.z + me.v * dt * (me.state === 'recover' ? 0.55 : 1), Math.max(me.z, him.z - NEAR));
     // Coller à lui et pousser encore : corps à corps
@@ -223,15 +231,12 @@ export class Duel {
   }
   landMe() {
     const { me, him, foe } = this, trapped = me.trap;
-    if (this.gap > REACH + 0.08) {
+    if (this.gap > REACH + (me.slip ? 0.08 : 0.32)) {
       this.setMe('recover', 0.42); this.reason = 'court'; this.emit('short', { slip: me.slip });
       if (!this.calm && this.chance(foe.punish)) this.prepare('fente', 0.7);
     } else if (trapped) {
       this.setMe('recover', 0.34); this.clash(); this.reason = 'pare'; this.emit('parried', { line: me.line, n: this.phrase });
       if (!this.calm && this.chance(foe.riposte)) this.prepare('riposte', 0.5); else this.setHim('guard');
-    } else if (me.fail) {
-      if (him.state === 'prep') { this.setHim('lunge', FOE_TRAVEL * 0.4, { trick: false, kind: 'contre' }); }
-      this.setMe('recover', 0.4); me.wrong = true; this.reason = 'contre'; this.emit('failed');
     } else { this.setMe('recover', 0.42); this.hits.push({ who: 0, t: this.time }); }
   }
   stepHim(dt) {
@@ -272,7 +277,7 @@ export class Duel {
     if (slipped || this.gap > foe.reach + 0.12) {
       if (him.chain > 0 && !slipped) { him.chain--; this.prepare('suite', 0.55, 0, him.chain); return; }
       this.setHim('recover', foe.recover * 1.1, { open: true }); me.hot = 1.4; me.bonus = 'esquive'; this.riposteT = 0.6; this.emit('foeShort', { perfect: slipped });
-    } else if (me.state === 'lunge' && !me.fail && this.hits.length === 0 && me.t > me.dur * 0.75 && me.solved) { this.setHim('recover', 0.4, { open: true }); }
+    } else if (me.state === 'lunge' && this.hits.length === 0 && me.t > me.dur * 0.75 && me.solved) { this.setHim('recover', 0.4, { open: true }); }
     else { if (!this.reason || him.kind === 'fleche') this.reason = him.kind === 'fleche' && me.dodge > 0 ? 'fleche' : this.reason || 'pris'; this.setHim('recover', 0.5, { open: true }); this.hits.push({ who: 1, t: this.time }); }
   }
   touch(me, him) {
@@ -288,6 +293,6 @@ export class Duel {
     if (this.reason === 'sortie') return me ? 'Tu l’as poussé hors de la piste.' : 'Tu es sorti de la piste. Garde de la place derrière toi.';
     if (me && him) return 'Vous êtes partis ensemble. Pare d’abord.';
     if (me) return { fente: 'Partie au bon moment.', battement: 'Sa lame écartée, la voie était libre.', bond: 'Bond et fente enchaînés : il n’a pas suivi.', riposte: 'Parée, rendue.', parfaite: 'Parée au tout dernier moment.', contreRiposte: 'Un échange complet, et le dernier mot.', uneDeux: 'Il a fermé d’un côté, tu es passé de l’autre.', uneDeuxTrois: 'Deux changements de côté : il était perdu.', contre: 'Partie pendant qu’il se préparait.', esquive: 'Il a frappé dans le vide.', corps: 'Repoussé, puis touché.', garde: 'Sa garde a cédé.' }[this.botte];
-    return { cote: 'Tu as glissé du mauvais côté. Suis la flèche.', pare: 'Il a paré ton attaque, puis riposté. Quand il ferme, passe de l’autre côté.', court: 'Tu es parti de trop loin. Un bond avant t’aurait rapproché.', contre: 'Tu as attaqué dans son attaque. Pare d’abord.', corps: 'Il t’a repoussé. Alterne gauche et droite plus vite.', fleche: 'La flèche rattrape celui qui recule. Celle-là se pare.', pris: 'Glisse du côté de la flèche, ou bondis en arrière.' }[this.reason] || 'Glisse du côté de la flèche, ou bondis en arrière.';
+    return { cote: 'Suis le sens de la flèche.', pare: 'Quand il bloque, glisse de l’autre côté.', court: 'Il a reculé, puis contré.', corps: 'Alterne gauche et droite plus vite.', fleche: 'Celle-là, il faut la parer.', pris: 'Glisse dans le sens de la flèche.' }[this.reason] || 'Glisse dans le sens de la flèche.';
   }
 }

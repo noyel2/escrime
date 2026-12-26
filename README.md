@@ -2,17 +2,16 @@
 
 Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Premier à cinq touches.
 
-Un seul pouce, le contexte fait le reste :
+Deux gestes suffisent :
 
-- **Monter, descendre** (doigt posé) : avancer, reculer. Ne frappe jamais.
-- **Coup sec vers le haut ou le bas** : bond avant, bond arrière.
-- **Taper n'importe où** : attaquer. Fente, riposte, contre-attaque ou attaque bondie selon le moment.
-- **Glisser à gauche ou à droite** : parer son attaque, battre sa lame, ou passer de l'autre côté en pleine
-  fente quand il ferme la ligne.
+- **Taper n'importe où** : attaquer. Le tireur va chercher la distance tout seul.
+- **Glisser dans le sens de la flèche** : parer son attaque, ou passer de l'autre côté quand il bloque.
 
-Le jeu file, et le temps s'étire quand un geste est attendu : une flèche dit de quel côté glisser. Parer au
-dernier moment (flèche dorée) donne une parade parfaite. Flèche creuse : c'est une feinte, attends. La jauge
-sous son nom est sa garde ; vide, il perd l'équilibre. Collé à lui, c'est le corps à corps : alterne vite.
+Le temps s'étire quand un geste est attendu. Les trois premières touches montrent les gestes, sans leçon à part.
+
+Pour aller plus loin : monter ou descendre le pouce pour avancer ou reculer, coup sec pour bondir en avant ou
+esquiver en arrière, glisser hors attaque pour battre sa lame et user sa garde (la jauge sous son nom), parer au
+dernier moment (flèche dorée) pour une parade parfaite. Une feinte ne montre pas de flèche : attends-la.
 
 Au clavier : flèches et Espace.
 

@@ -63,23 +63,9 @@ function makeHead(o) {
     c = mix(c, uWarm, .55 * exp(-(pow(ax-.06,2.)+pow(p.y+.028,2.))/.0009) * step(0.,p.z) + .5*exp(-(p.x*p.x+pow(p.y+.016,2.))/.0005)*step(.1,p.z) + .4*smoothstep(.108,.125,ax));
     c = mix(c, uLip, (1.-smoothstep(.75,1.05,length(vec2(p.x/.034,(p.y+.067-ax*ax*9.)/.0075))))*step(.07,p.z)); c *= 1.-.55*line(p.y+.066-ax*ax*9.,.0011)*(1.-edge(ax-.036))*step(.07,p.z);`, { uWarm: { value: warm }, uLip: { value: lip } }, { roughness: 0.55 }), g);
 
-  const white = new THREE.MeshPhysicalMaterial({ color: '#fffdf8', roughness: 0.18, clearcoat: 1 }), iris = vinyl(o.eye, { roughness: 0.25, sheen: 0 }), black = new THREE.MeshStandardMaterial({ color: '#0d0a0a', roughness: 0.1 }), shine = new THREE.MeshBasicMaterial({ color: '#fff' });
-  const hair = vinyl(o.hair, { roughness: 0.7 }), lidm = vinyl(tone.clone().lerp(warm, 0.25));
-  for (const s of [-1, 1]) {
-    const e = new THREE.Group(); e.position.set(s * 0.044, 0.021, 0.0885); e.scale.setScalar(1.24); g.add(e);
-    const look = new THREE.Group(); look.rotation.y = s * 0.05; e.add(look); parts.eyes.push(look);
-    mesh(new THREE.SphereGeometry(0.0225, 26, 20), white, e);
-    mesh(new THREE.SphereGeometry(0.0225, 24, 12, 0, 7, 0, 0.66), iris, look, V(0, 0, 0.0007), [Math.PI / 2, 0, 0]);
-    mesh(new THREE.SphereGeometry(0.0225, 20, 10, 0, 7, 0, 0.36), black, look, V(0, 0, 0.0013), [Math.PI / 2, 0, 0]);
-    mesh(new THREE.SphereGeometry(0.0032, 10, 8), shine, look, V(0.0065, 0.0075, 0.0215));
-    const lid = mesh(new THREE.SphereGeometry(0.0243, 26, 14, 0, 7, 0, 1.32), lidm, e); parts.lids.push(lid);
-    if (F) mesh(new THREE.TorusGeometry(0.0243, 0.0019, 6, 24, Math.PI * 0.9), black, lid, V(0, 0.006, 0), [Math.PI / 2, 0, 0.16]);
-    const br = new THREE.CatmullRomCurve3([V(-0.026, -0.004, 0), V(-0.006, 0.004, 0.006), V(0.014, 0.003, 0.002), V(0.028, -0.006, -0.012)].map((q) => { q.x *= s; return q; }));
-    const bw = mesh(new THREE.TubeGeometry(br, 18, 0.0068 * o.brow, 10), hair, g, V(s * 0.047, 0.066, 0.108), null, [1, 1, 0.75]); bw.userData.s = s; parts.brows.push(bw);
-    for (const t of [0, 1]) mesh(new THREE.SphereGeometry(0.0067 * o.brow, 10, 8), hair, bw, br.getPoint(t));
-  }
+  const hair = vinyl(o.hair, { roughness: 0.7 });
 
-  // Cheveux, moustache, barbe
+  // Cheveux tassés sous le masque ; le visage, lui, ne se voit jamais
   const crown = ball([0, 0.052, -0.018], 0.124, 0.123, 0.137), top = [];
   const line = (x, y, z) => { const ax = Math.abs(x); return 0.075 - 0.012 * F + 0.25 * ax - y + Math.max(0, z + 0.02) * 0.55 - Math.max(0, -z) * 1.7; };   // implantation
   const S = o.style;
@@ -89,43 +75,34 @@ function makeHead(o) {
   if (S === 'boucles') for (let i = 0; i < 46; i++) { const y = 1 - i / 45 * 1.0, a = i * 2.4, r = Math.sqrt(1 - y * y), q = [Math.cos(a) * r * 0.112, 0.062 + y * 0.115, -0.018 + Math.sin(a) * r * 0.122]; if (!(q[2] > 0.055 && q[1] < 0.115)) top.push([ball(q, 0.03), 0.009]); }
   if (S === 'queue') top.push([limb([0, 0.12, -0.12], [0, 0.13, -0.175], 0.034, 0.03), 0.02], [limb([0, 0.13, -0.18], [0, -0.08, -0.225], 0.042, 0.016, 0.012, 0.4), 0.02], [limb([0.03, 0.15, 0.06], [-0.1, 0.085, 0.062], 0.022, 0.017), 0.03], [limb([-0.1, 0.085, 0.062], [-0.115, -0.02, 0.045], 0.016, 0.008), 0.02], [limb([0.03, 0.15, 0.06], [0.104, 0.08, 0.058], 0.022, 0.014), 0.03], [limb([0.104, 0.08, 0.058], [0.115, -0.02, 0.045], 0.014, 0.007), 0.02]);
   if (S === 'carre') for (const s of [-1, 1]) top.push([limb([s * 0.1, 0.07, 0.0], [s * 0.112, -0.075, 0.018], 0.036, 0.032), 0.04], [limb([s * 0.05, 0.05, -0.1], [s * 0.055, -0.085, -0.085], 0.05, 0.04), 0.05], [limb([-0.045, 0.145, 0.055], [s * 0.088, 0.09, 0.066], 0.022, 0.02), 0.03]);
-  const locks = top.length ? melt(top) : () => 9, cap = S === 'boucles' ? 0.004 : 0;
-  const wig = (l) => mesh(skin((x, y, z) => smin(smax(crown(x, y, z) - cap, line(x, y, z), 0.014), l(x, y, z), 0.022), [-0.18, -0.16, -0.29], [0.18, 0.24, 0.14], HR), hair, g);
-  parts.free = wig(locks); parts.under = wig(S === 'queue' ? melt(top.slice(0, 2)) : S === 'carre' ? melt([top[1], top[4]]) : S === 'boucles' ? melt(top.filter((_, i) => i > 12)) : () => 9);   // tassés sous le masque
-  if (o.barbe) {
-    const chin = melt([[ball([0, -0.06, 0.03], J + 0.012, 0.074, 0.088), 0.02], [ball([0, -0.125, 0.07], 0.042, 0.05, 0.036), 0.05]]);
-    mesh(skin((x, y, z) => { const mouth = ball([0, -0.062, 0.115], 0.031, 0.0145, 0.03)(x, y, z); return smax(smax(chin(x, y, z), y + 0.034 - Math.max(0, Math.abs(x) - 0.052) * 1.6, 0.012), -mouth, 0.008); }, [-0.13, -0.2, -0.03], [0.13, 0.06, 0.15], HR), hair, g);
-  }
-  if (o.moustache) mesh(skin(melt([-1, 1].flatMap((s) => [[limb([s * 0.006, -0.043, 0.127], [s * 0.043, -0.052, 0.112], 0.0135, 0.0105), 0.01], [limb([s * 0.043, -0.052, 0.112], [s * 0.071, -0.036, 0.091], 0.0105, 0.004), 0.008]])), [-0.09, -0.08, 0.07], [0.09, -0.01, 0.155], 0.006), hair, g);
+  const cap = S === 'boucles' ? 0.004 : 0;
+  const wig = (l) => mesh(skin((x, y, z) => smax(smin(smax(crown(x, y, z) - cap, line(x, y, z), 0.014), l(x, y, z), 0.022), z + 0.035 + y * 0.2, 0.01), [-0.18, -0.16, -0.29], [0.18, 0.24, 0.14], HR), hair, g);
+  parts.under = wig(S === 'queue' ? melt(top.slice(0, 2)) : S === 'carre' ? melt([top[1], top[4]]) : S === 'boucles' ? melt(top.filter((_, i) => i > 12)) : () => 9);   // tassés sous le masque
   const mask = makeMask(o); g.add(mask); parts.mask = mask;
   g.scale.setScalar(b.head * 1.06); g.userData = parts;
   return g;
 }
 
 // ---------------------------------------------------------------- Masque
-let wire;
-function wireTexture() {
-  if (wire) return wire;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  x.fillStyle = 'rgba(20,23,32,.2)'; x.fillRect(0, 0, 64, 64);
-  x.fillStyle = '#20232d'; x.fillRect(0, 0, 64, 15); x.fillRect(0, 0, 15, 64); x.fillStyle = '#939cb0'; x.fillRect(15, 4, 49, 5); x.fillRect(4, 15, 5, 49);
-  wire = new THREE.CanvasTexture(c); wire.wrapS = wire.wrapT = THREE.RepeatWrapping; wire.colorSpace = THREE.SRGBColorSpace; wire.anisotropy = 8;
-  return wire;
-}
-/** Masque : dôme grillagé, bourrelet, bavette matelassée, sangle. */
+/** Un vrai masque : treillis d'acier bombé et opaque, bourrelet, grande bavette blanche, languette et sangle à l'arrière. */
 function makeMask(o) {
-  const m = new THREE.Group(), T = 1.62, tilt = -0.2, up = new THREE.Matrix4().makeRotationX(Math.PI / 2 + tilt);
-  const shape = (v) => { v.set(v.x * 0.147, v.y * (v.y > 0 ? 0.172 : 0.165), v.z * (v.z > 0 ? 0.192 : 0.16)); v.z -= Math.abs(v.x) * 0.1; v.y += 0.012; v.z += 0.004; return v; };
-  const geo = new THREE.SphereGeometry(1, 56, 36, 0, Math.PI * 2, 0, T), p = geo.attributes.position, uv = geo.attributes.uv, v = V();
-  for (let i = 0; i < p.count; i++) { shape(v.fromBufferAttribute(p, i).applyMatrix4(up)); p.setXYZ(i, v.x, v.y, v.z); uv.setXY(i, Math.atan2(v.x, v.z + 0.06) * 13, v.y * 74); }
-  geo.computeVertexNormals();
-  mesh(geo, new THREE.MeshStandardMaterial({ map: wireTexture(), transparent: true, roughness: 0.35, metalness: 0.4, side: THREE.FrontSide }), m).castShadow = true;
-  const ring = (k, dz) => new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2; shape(v.set(Math.sin(T) * Math.cos(a), Math.cos(T), Math.sin(T) * Math.sin(a)).applyMatrix4(up)); return V(v.x * k, (v.y - 0.012) * k + 0.012, v.z + dz); }), true);
-  mesh(new THREE.TubeGeometry(ring(1, 0), 90, 0.0145, 12, true), vinyl(o.color), m);
-  mesh(new THREE.TubeGeometry(ring(1.0, 0.024), 90, 0.007, 10, true), vinyl(CREAM), m);
-  const outer = melt([[ball([0, -0.135, 0.062], 0.13, 0.075, 0.115), 0.01], [ball([0, -0.205, 0.07], 0.095, 0.075, 0.075), 0.05]]);
-  mesh(skin((x, y, z) => smax(smax(outer(x, y, z), y + 0.098 + z * 0.12, 0.016), -z - 0.015, 0.02), [-0.16, -0.31, -0.05], [0.16, -0.07, 0.21], 0.009), painted(CREAM, 'float q = length(vec2(p.x/.105,(p.y+.13)/.142)); c = mix(c, uA, edge(q-.86)*(1.-edge(p.y+.128))); c *= 1.-.18*line(q-.7,.012)*(1.-edge(p.y+.128));', { uA: col(o.color) }), m);
-  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.7, 0, 0.7, 1].map((t) => V(t * 0.134, 0.03, -0.01 - Math.sqrt(1 - t * t) * 0.152))), 40, 0.0085, 8), vinyl('#2b2f3a'), m, null, null, [1, 1, 1]);
+  const m = new THREE.Group(), egg = (k) => { const f = ball([0, 0.004, 0.002], 0.148 + k, 0.178 + k, 0.212 + k); return (x, y, z) => f(x * (1 + Math.max(0, -y) * 1.3), y, z + Math.abs(x) * 0.34 * Math.max(0, Math.min(1, z * 8))); };
+  const slant = (y, z) => z + y * 0.2, cage = egg(0), pad = egg(0.011);
+  // Treillis : acier sombre, mailles fines, arête centrale
+  mesh(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.118 - y, 0.01), [-0.17, -0.14, -0.08], [0.17, 0.2, 0.22], 0.0085), painted('#8a92a0', `
+      vec2 q = vec2(atan(p.x, p.z+.06)*21., (p.y-abs(p.x)*.1)*150.), w = fwidth(q); float far = 1.-smoothstep(.25,.9,max(w.x,w.y));
+      vec2 g = abs(fract(q)-.5)*2.; float hole = smoothstep(.2,.5,1.-g.x)*smoothstep(.2,.5,1.-g.y);
+      c = mix(c*.62, mix(c*1.3, c*.13, hole), far);`, {}, { roughness: 0.62, metalness: 0.45, sheen: 0 }), m);
+  // Bourrelet et côtés matelassés, d'une pièce avec la bavette
+  const bib = melt([[ball([0, -0.142, 0.062], 0.138, 0.062, 0.13), 0.01], [ball([0, -0.215, 0.092], 0.112, 0.085, 0.07), 0.07], [ball([0, -0.29, 0.1], 0.052, 0.06, 0.036), 0.07]]);
+  const cloth = (x, y, z) => { const band = smax(smax(pad(x, y, z), slant(y, z) - 0.026, 0.012), -0.062 - slant(y, z), 0.012); return smax(smin(band, smax(bib(x, y, z), y + 0.1 + z * 0.12, 0.014), 0.03), -0.075 - z, 0.012); };
+  mesh(skin(cloth, [-0.18, -0.37, -0.11], [0.18, 0.21, 0.23], 0.009), painted(CREAM, `
+      float s = p.z + p.y*.2, b = step(-.1, p.y); c = mix(c, uA, edge(.008-s)*smoothstep(-.125,-.115,p.y)); c = mix(c, uB, line(s-.008,.003)*b);
+      float k = length(vec2(p.x/.12,(p.y+.12)/.2)); c = mix(c, uA, edge(k-.93)*(1.-b)); c *= 1.-.16*(line(k-.72,.012)+line(k-.42,.012))*(1.-b);`, { uA: col(o.color), uB: col(o.trim) }), m);
+  // Languette souple qui tient la nuque, sangle
+  const dark = vinyl('#2b2f3a'), tongue = melt([[limb([0, 0.178, -0.04], [0, 0.14, -0.118], 0.007), 0.02], [limb([0, 0.14, -0.118], [0, 0.062, -0.156], 0.007), 0.03], [limb([0, 0.062, -0.156], [0, -0.012, -0.155], 0.007), 0.03]]);
+  mesh(skin((x, y, z) => tongue(Math.sign(x) * Math.max(0, Math.abs(x) - 0.018), y, z), [-0.06, -0.07, -0.21], [0.06, 0.21, 0.0], 0.008), dark, m);
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.7, 0, 0.7, 1].map((t) => V(t * 0.14, 0.012, -0.03 - Math.sqrt(1 - t * t) * 0.13))), 40, 0.012, 8), dark, m, null, null, [1, 1, 1]);
   return m;
 }
 
@@ -174,7 +151,7 @@ function rig(b) {
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, stand: 0, masked: true, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, lock: 0, shove: 0, dip: 0, flex: 0, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, lock: 0, shove: 0, dip: 0, flex: 0, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     this.chestY = (b.leg * 0.86 + b.tor * 0.62);
@@ -239,7 +216,6 @@ export class Fencer {
     mesh(lathe([[f * 0.98, -0.125], [f * 1.0, -0.12], [f * 0.86, -0.05], [f * 0.76, 0.015]]), vinyl(o.color, { side: THREE.DoubleSide }), this.cuff);
     mesh(new THREE.TorusGeometry(f * 0.985, 0.005, 8, 36), vinyl(o.trim), this.cuff, V(0, -0.121, 0), [Math.PI / 2, 0, 0]);
     root.add(this.handR, this.handL, this.cuff);
-    this.held = makeMask(o); this.held.scale.setScalar(b.head * 1.06); root.add(this.held);
   }
   back(o) {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 220;
@@ -354,11 +330,6 @@ export class Fencer {
     // Tête : le regard reste sur l'autre pendant que le corps travaille
     const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.15 + 0.1 * b.head, 0.012 + 0.03 * L + 0.02 * D));
     hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
-    const blink = (time + this.seed) % 3.6 < 0.11 ? 1 : 0, effort = Math.max(W, act, X, 0.35 * rest), joy = C;
-    u.lids.forEach((l) => { l.rotation.x = lerp(lerp(-0.42, -0.2, effort), 0.6, Math.max(blink, joy * 0.3, h, D * 0.8)); });
-    u.brows.forEach((q) => { const s = q.userData.s; q.rotation.z = s * (0.3 * effort - 0.14 * joy - 0.3 * h); q.position.y = 0.066 - 0.006 * effort + 0.008 * joy; });
-    u.mask.visible = u.under.visible = this.masked; u.free.visible = !this.masked; this.held.visible = !this.masked && T > 0.5 && C < 0.3;
-    if (this.held.visible) { this.held.position.set(b.sw + 0.045, R.H + 0.17, 0.09); this.held.rotation.set(0.15, 0.75, 0.12); }
   }
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {
