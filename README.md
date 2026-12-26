@@ -2,25 +2,20 @@
 
 Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Premier à cinq touches.
 
-| Geste | Action |
-|---|---|
-| Balayer vers le haut | Fente |
-| Balayer à gauche ou à droite | Parade de quarte ou de sixte |
-| Balayer vers le bas | Bond en arrière |
-| Taper à gauche ou à droite | Feinte |
-| Glisser et maintenir | Avancer, reculer, choisir le côté visé |
+L'épée suit le pouce. Deux gestes suffisent :
 
-Au clavier : flèches (fente, parades, bond), espace (feinte), W/S (marcher), A/D (viser).
+1. **Balayer la lame adverse** pour l'écarter, au repos ou quand elle brille.
+2. **Toucher la cible dorée** pour piquer.
 
 ```bash
 npm install
 npm run dev     # développement
-npm test        # règles, gestes, équilibrage
+npm test        # règles et équilibrage
 npm run build   # dist/index.html, un seul fichier
 ```
 
 - `src/duel.js` : règles du duel, sans rendu
 - `src/foes.js` : caractère, difficulté et allure des adversaires
-- `src/thumb.js` : lecture des gestes
+- `src/audio.js` : sons et musique, entièrement synthétisés
 - `src/fencer.js`, `src/world.js` : personnages et décor
-- `src/main.js` : caméra, bras du joueur, leçon, menus
+- `src/main.js` : caméra, pouce, bras du joueur, prise en main, menus

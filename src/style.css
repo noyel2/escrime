@@ -4,7 +4,7 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;backgrou
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;min-height:48px;touch-action:manipulation}
 button:focus-visible{outline:3px solid #2456c9;outline-offset:3px}
-h1,h2,p,dl,dd{margin:0}
+h1,h2,p{margin:0}
 h1{font-weight:800;font-size:clamp(60px,19vw,104px);line-height:1;color:#fff;-webkit-text-stroke:12px #d8452a;paint-order:stroke fill;text-align:center;rotate:-4deg}
 #board{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:64px;pointer-events:none;max-width:640px;margin:auto}
 .side{flex:1;min-width:0;background:#fff8ea;border-radius:16px;padding:5px 12px 9px;box-shadow:0 4px 0 #0003}
@@ -19,25 +19,15 @@ h1{font-weight:800;font-size:clamp(60px,19vw,104px);line-height:1;color:#fff;-we
 #call.good{-webkit-text-stroke-color:#d8452a}#call.bad{-webkit-text-stroke-color:#1f7a4c}#call.small{font-size:clamp(26px,7.5vw,42px);-webkit-text-stroke-width:7px}
 #call.on{animation:pop var(--d,1s) ease-out}
 @keyframes pop{0%{opacity:0;transform:scale(.5) rotate(-6deg)}14%{opacity:1;transform:scale(1.1) rotate(-3deg)}24%,75%{opacity:1;transform:scale(1) rotate(-3deg)}100%{opacity:0;transform:scale(1) rotate(-3deg)}}
-.edge{position:fixed;top:0;bottom:0;width:34%;opacity:0;pointer-events:none}
-#edgeL{left:0;background:linear-gradient(90deg,#ffcf3f,#ffcf3f00)}#edgeR{right:0;background:linear-gradient(-90deg,#ffcf3f,#ffcf3f00)}
 #hurt{position:fixed;inset:0;opacity:0;pointer-events:none;box-shadow:inset 0 0 120px 40px #d8261a}
-#aim{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px;border-radius:50%;border:4px solid #fff9;pointer-events:none}
-#aim.near{border-color:#fff}#aim.open{border-color:#ffcf3f;background:#ffcf3f40;box-shadow:0 0 0 4px #3a241855}
-#dot{position:fixed;left:0;top:0;width:76px;height:76px;margin:-38px;border-radius:50%;background:#ffffff3d;border:3px solid #ffffff8c;pointer-events:none}
-#lesson{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:440px;margin:auto;pointer-events:none;text-align:center}
-#card{display:flex;align-items:center;gap:14px;background:#fff8ea;border-radius:22px;padding:12px 18px;box-shadow:0 5px 0 #0003;text-align:left}
-#ltext{flex:1;font-size:18px}
-#ghost{flex:none;width:74px;height:74px;border-radius:18px;background:#3a241814;position:relative}
-#ghost i{position:absolute;left:23px;top:23px;width:28px;height:28px;border-radius:50%;background:#d8452a;animation:1.4s ease-in-out infinite}
-#ghost.up i{animation-name:gu}#ghost.down i{animation-name:gd}#ghost.left i{animation-name:gl}#ghost.right i{animation-name:gr}#ghost.hold i{animation-name:gh;animation-duration:2.2s}#ghost.tap i{animation-name:gt;animation-duration:.9s}
-@keyframes gu{0%,30%{transform:translateY(20px)}55%,85%{transform:translateY(-20px)}100%{opacity:0;transform:translateY(-20px)}}
-@keyframes gd{0%,30%{transform:translateY(-20px)}55%,85%{transform:translateY(20px)}100%{opacity:0;transform:translateY(20px)}}
-@keyframes gl{0%,30%{transform:translateX(20px)}55%,85%{transform:translateX(-20px)}100%{opacity:0;transform:translateX(-20px)}}
-@keyframes gr{0%,30%{transform:translateX(-20px)}55%,85%{transform:translateX(20px)}100%{opacity:0;transform:translateX(20px)}}
-@keyframes gh{0%{transform:translateY(16px)}45%,90%{transform:translateY(-14px)}100%{transform:translateY(16px)}}
-@keyframes gt{0%,50%,100%{transform:scale(1)}25%{transform:scale(.6)}}
-#skip{pointer-events:auto;color:#fff;text-shadow:0 1px 4px #000a;padding:0 20px}
+#fx{pointer-events:none}
+#hint{position:fixed;left:16px;right:16px;bottom:calc(9% + env(safe-area-inset-bottom));text-align:center;font-weight:800;font-size:clamp(30px,9vw,52px);line-height:1;color:#ffcf3f;-webkit-text-stroke:9px #3a2418;paint-order:stroke fill;pointer-events:none;opacity:0;transition:opacity .15s}
+#hint.on{opacity:1}
+#rally{position:fixed;top:calc(84px + env(safe-area-inset-top));right:18px;font-weight:800;font-size:46px;line-height:1;color:#ffcf3f;-webkit-text-stroke:8px #3a2418;paint-order:stroke fill;pointer-events:none;opacity:0;transform-origin:right}
+#rally.on{opacity:1;animation:bump .25s}
+@keyframes bump{0%{transform:scale(1.8)}100%{transform:scale(1)}}
+.stars{height:34px;font-size:30px;line-height:34px;color:#e8a30c;letter-spacing:3px}.stars span{color:#3a241826}
+#estars{height:60px;font-size:56px;line-height:60px}#record{margin-bottom:12px}
 main{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(76px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));pointer-events:none}
 main section{pointer-events:auto;width:100%;max-width:440px;background:#fff8ea;border-radius:28px;padding:14px 16px 8px;box-shadow:0 6px 0 #0003;text-align:center}
 #pick{display:flex;align-items:center}
@@ -51,7 +41,4 @@ h2{font-weight:800;font-size:30px;line-height:1.05}
 .big:disabled{background:#b9aa98;box-shadow:0 5px 0 #96887a}
 .plain{width:100%}
 #quote{font-size:20px;margin-bottom:8px}
-dl{display:flex;margin-bottom:12px}dl div{flex:1;display:flex;flex-direction:column}
-dd{font-weight:800;font-size:38px;line-height:1;color:#2456c9}dt{font-size:15px}
-@media(max-height:560px){main{align-items:flex-start;justify-content:center;gap:14px}main section{width:46%}main h1{width:46%;max-width:440px}#lesson{margin:0;width:44%}main h1{font-size:44px}#tip{min-height:0}main{padding-top:12px}}
-@media(prefers-reduced-motion:reduce){#ghost i{animation-duration:3s}}
+@media(max-height:560px){main{align-items:flex-start;justify-content:center;gap:14px}main section{width:46%}main h1{width:46%;max-width:440px}main h1{font-size:44px}#tip{min-height:0}main{padding-top:12px}}

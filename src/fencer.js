@@ -118,6 +118,10 @@ export function epee(color = '#2456c9') {
     tip.position.set(0, 0, 0.12 + L - squash);
   };
   g.setBend(0);
+  const own = steel.clone(); blade.material = own;
+  own.emissive.set('#ffb300');
+  g.shine = (k) => { own.emissiveIntensity = k * 2.2; blade.scale.x = blade.scale.y = 1 + k * 0.9; };
+  g.shine(0);
   return g;
 }
 
@@ -126,7 +130,7 @@ export class Fencer {
   constructor(o) {
     this.o = o;
     this.root = new THREE.Group();
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, seed: Math.random() * 9 });
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, fall: 0, squash: 0, glow: 0, seed: Math.random() * 9 });
     this.target = V(0, 1.2, 2.5);    // ce que vise la pointe, en coordonnées locales
     const cloth = vinyl(CREAM), accent = vinyl(o.color), shoes = vinyl(o.shoes);
     const t = this.torso = new THREE.Group(), b = new THREE.Group();
@@ -163,7 +167,7 @@ export class Fencer {
 
   /** Pose complète. L'escrimeur regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
   update(time) {
-    const { o, lunge: L, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q } = this;
+    const { beat: B, fall: K, o, lunge: L, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q } = this;
     const w = time * 4.6 + this.seed, calm = (1 - L) * (1 - W);
     const bob = Math.sin(w) * 0.014 * calm, hop = Math.abs(Math.sin(this.step * Math.PI)) * 0.06 + C * Math.abs(Math.sin(time * 8)) * 0.2;
     const hip = 0.53 * o.leg, t = this.torso, sh = hip + 0.42 * o.h;
@@ -187,7 +191,7 @@ export class Fencer {
     hr.lerp(V(0.26 * sd - 0.06, sh + 0.1, 0.3), W);
     hr.lerp(V(-0.08 + 0.1 * sd, sh + 0.04, 1.08), L);
     hr.lerp(V(-0.1 + 0.32 * sd, sh, 0.55), Q * (1 - L));
-    hr.lerp(V(-0.62, sh + 0.12, 0.2), Math.max(S * 0.9, h * 0.8) * (1 - L));
+    hr.lerp(V(-0.08 + 0.52 * B, sh + 0.16, 0.26), Math.max(S * 0.95, h * 0.8) * (1 - L));
     hr.lerp(V(-0.4, sh + 0.75, 0.15), C);
     hr.x += Math.sin(w * 0.5) * 0.012; hr.y += bob;
     this.armR.set(pt(-0.25, 0.42, 0.02), hr, V(-0.7, -0.7, 0).normalize());
@@ -195,7 +199,7 @@ export class Fencer {
     const dir = this.target.clone().sub(hr);
     if (W < 1 && L < 1) dir.lerp(V(0.15 - 0.1 * sd, 0.85, 1.5), (1 - Math.max(W, L)) * 0.45);
     dir.normalize();
-    dir.lerp(V(0.55 * sd, 0.75, 0.75), Q * (1 - L) * 0.85).lerp(V(-0.75, 0.5, 0.4), Math.max(S, h) * (1 - L)).lerp(V(0, 1, 0.1), C).normalize();
+    dir.lerp(V(0.55 * sd, 0.75, 0.75), Q * (1 - L) * 0.85).lerp(V(0.85 * B, 0.55, 0.3), Math.max(S, h) * (1 - L)).lerp(V(0, 1, 0.1), C).normalize();
     this.handR.quaternion.setFromUnitVectors(Z, dir);
     this.weapon.setBend(this.bend * 0.16, this.bend * 0.07);
 
@@ -204,6 +208,12 @@ export class Fencer {
     this.armL.set(pt(0.25, 0.42, -0.02), hl, V(0.6, -0.7, -0.3).normalize());
     this.handL.position.copy(hl);
     this.handL.rotation.set(-0.8, 0.6, 0.4);
+
+    // Choc élastique et chute en arrière
+    const q = this.squash * Math.cos(time * 26);
+    this.root.scale.set(1 + 0.09 * q, 1 - 0.11 * q, 1 + 0.09 * q);
+    this.root.rotation.x = 1.35 * K;
+    this.weapon.shine(this.glow);
 
     // Visage
     const u = this.head.userData, blink = (time + this.seed) % 3.4 < 0.12 ? 0.12 : 1, sq = Math.max(h, C * 0.9) > 0.3 ? 0.22 : blink * (1 + 0.15 * W);
@@ -215,5 +225,14 @@ export class Fencer {
     });
     const m = u.mouth.scale;
     if (o.moustache) m.y = 0.5 + 1.1 * Math.max(h, L, C);
+  }
+
+  /** Centre d'une cible, en coordonnées monde. */
+  spot(i) {
+    const { w, h } = this.o;
+    const p = [V(-0.15 * w, 0.4 * h, 0.23 * w), V(0.16 * w, 0.38 * h, 0.22 * w), V(-0.02, 0.13 * h, 0.29 * w)][i];
+    if (p) return this.torso.localToWorld(p);
+    if (i === 3) return this.head.localToWorld(V(0, 0.03, 0.31));
+    return this.root.localToWorld(this.legR.j.position.clone().add(V(0, 0, 0.1)));
   }
 }

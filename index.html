@@ -3,37 +3,34 @@
 <head>
 <meta charset="utf-8">
 <title>Touché ! Jeu d'escrime</title>
-<meta name="claude:search" content="Jeu d'escrime mobile en 3D qui se joue avec un seul pouce. Vue à la première personne, épée en main, face à cinq escrimeurs cartoon tout ronds. On pousse vers le haut pour la fente, on balaye pour parer, on tape pour feinter, premier à cinq touches. Une leçon apprend l'escrime en jouant.">
+<meta name="claude:search" content="Jeu d'escrime mobile en 3D qui se joue avec un seul pouce. L'épée suit le doigt : on balaye la lame adverse pour l'écarter, puis on pique la cible dorée. Cinq escrimeurs cartoon tout ronds à battre en cinq touches, avec des étoiles à gagner.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<canvas id="c" aria-label="Duel d'escrime en 3D. Balaye vers le haut pour attaquer, à gauche ou à droite pour parer, vers le bas pour reculer, tape pour feinter."></canvas>
-<div id="edgeL" class="edge"></div><div id="edgeR" class="edge"></div><div id="hurt"></div>
-<div id="aim" hidden></div>
+<canvas id="c" aria-label="Duel d'escrime en 3D. Balaye la lame adverse, puis touche la cible dorée."></canvas>
+<canvas id="fx"></canvas><div id="hurt"></div>
 <header id="board" hidden>
 <div class="side"><b>Toi</b><i id="s0"></i></div>
 <div class="side foe"><b id="foeName"></b><i id="s1"></i></div>
 </header>
 <button id="mute" aria-label="Couper le son" aria-pressed="false"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5m0-5l-5 5"/></svg></button>
 <div id="call" role="status"></div>
-<div id="lesson" hidden><div id="card"><p id="ltext"></p><div id="ghost" aria-hidden="true"><i></i></div></div><button id="skip">Passer la leçon</button></div>
-<div id="dot" hidden></div>
+<div id="hint" role="status"></div><div id="rally"></div>
 <main id="menu" hidden>
 <h1>Touché !</h1>
 <section>
-<div id="pick"><button id="prev" aria-label="Adversaire précédent">‹</button><div id="who"><h2></h2><p id="kind"></p></div><button id="next" aria-label="Adversaire suivant">›</button></div>
+<div id="pick"><button id="prev" aria-label="Adversaire précédent">‹</button><div id="who"><h2></h2><p id="kind"></p><p id="stars" class="stars"></p></div><button id="next" aria-label="Adversaire suivant">›</button></div>
 <p id="tip"></p>
 <button id="go" class="big">En garde !</button>
-<button id="learn" class="plain">Refaire la leçon</button>
 </section>
 </main>
 <main id="end" hidden>
 <h1 id="etitle"></h1>
 <section>
 <p id="quote"></p>
-<dl><div><dd id="e1"></dd><dt>parades</dt></div><div><dd id="e2"></dd><dt>ripostes</dt></div><div><dd id="e3"></dd><dt>coups d'arrêt</dt></div></dl>
+<p id="estars" class="stars"></p><p id="record"></p>
 <button id="again" class="big"></button>
 <button id="home" class="plain">Choisir un adversaire</button>
 </section>

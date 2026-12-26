@@ -36,8 +36,9 @@ function hiss(f, v, a, d, to = f, q = 1.2, t = 0, pan = 0) {
   s.connect(b).connect(g); s.start(n, Math.random()); s.stop(e);
 }
 export const sfx = {
-  clash(pan = 0, big = 1) {
-    const k = 0.92 + Math.random() * 0.16;
+  /** up : rang dans l'échange, le son monte à chaque choc. */
+  clash(pan = 0, big = 1, up = 0) {
+    const k = 0.9 * 1.075 ** Math.min(up, 8);
     [[2130, 0.2, 0.5], [3370, 0.15, 0.38], [4710, 0.1, 0.28], [6250, 0.07, 0.18], [1240, 0.09, 0.2]].forEach(([f, v, d]) => tone(f * k, v * big, 0.001, d * big, 'sine', f * k * 0.995, 0, pan));
     hiss(5200, 0.45 * big, 0.001, 0.05, 3000, 0.7, 0, pan);
   },
@@ -53,3 +54,20 @@ export const sfx = {
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 0.01, 0.35, 'triangle', f, i * 0.12)); },
   lose() { [440, 370, 311].forEach((f, i) => tone(f, 0.14, 0.01, 0.35, 'triangle', f, i * 0.16)); },
 };
+
+// Petite boucle rythmée : les couches s'ajoutent quand l'échange s'intensifie.
+let beat = 0, next = 0;
+const BASS = [110, 0, 110, 131, 0, 98, 0, 147], LEAD = [440, 523, 587, 659, 587, 523, 659, 784];
+export function music(level) {
+  if (!ctx || muted || ctx.state !== 'running') { next = 0; return; }
+  if (!next || next < ctx.currentTime - 0.3) next = ctx.currentTime + 0.05;
+  while (next < ctx.currentTime + 0.12) {
+    const t = Math.max(0, next - ctx.currentTime), i = beat % 8;
+    if (i % 4 === 0) tone(130, 0.3, 0.002, 0.13, 'sine', 45, t);
+    if (i % 4 === 2) hiss(1900, 0.13, 0.001, 0.09, 1500, 0.8, t);
+    if (BASS[i]) tone(BASS[i], 0.1, 0.004, 0.16, 'triangle', BASS[i], t);
+    if (level > 0) hiss(7500, 0.06, 0.001, 0.035, 7000, 1, t);
+    if (level > 1) tone(LEAD[(beat * 3) % 8], 0.045, 0.004, 0.12, 'square', LEAD[(beat * 3) % 8], t);
+    beat++; next += 0.235 - 0.012 * Math.min(level, 4);
+  }
+}
