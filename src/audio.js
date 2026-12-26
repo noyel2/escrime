@@ -36,6 +36,15 @@ function hiss(f, v, a, d, to = f, q = 1.2, t = 0, pan = 0) {
   s.connect(b).connect(g); s.start(n, Math.random()); s.stop(e);
 }
 export const sfx = {
+  /** Le coup qui porte : grave, sec, avec une note qui monte au fil de la combinaison. */
+  punch(k = 1, up = 0) {
+    tone(210, 0.9 * k, 0.001, 0.2, 'sine', 38); hiss(1500, 0.6 * k, 0.001, 0.07, 300, 0.6); hiss(300, 0.5 * k, 0.001, 0.14, 90, 0.8);
+    tone(523 * 1.1225 ** Math.min(up, 12), 0.12, 0.003, 0.22, 'square');
+  },
+  grind() { hiss(3600 + Math.random() * 1800, 0.12, 0.004, 0.06, 2600, 6); tone(1700 + Math.random() * 500, 0.03, 0.002, 0.07); },
+  rise() { tone(160, 0.25, 0.05, 0.5, 'sawtooth', 900); hiss(500, 0.3, 0.2, 0.35, 6000, 1); },
+  ko() { tone(140, 1, 0.001, 0.7, 'sine', 28); hiss(900, 0.8, 0.001, 0.35, 90, 0.5); tone(1046, 0.16, 0.005, 0.7, 'square'); },
+
   /** up : rang dans l'échange, le son monte à chaque choc. */
   clash(pan = 0, big = 1, up = 0) {
     const k = 0.9 * 1.075 ** Math.min(up, 8);

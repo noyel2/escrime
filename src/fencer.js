@@ -3,7 +3,7 @@ import { V, vinyl, mesh, blob, lathe, Limb } from './shapes.js';
 
 const pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 const CREAM = '#f7efdf';
-const lerp = THREE.MathUtils.lerp;
+const { lerp, clamp } = THREE.MathUtils;
 
 /** Tête large et tassée, avec de grosses joues. */
 function headShape(v) {
@@ -13,6 +13,53 @@ function headShape(v) {
   return v.set(v.x * (0.3 + 0.07 * low), v.y * 0.265, v.z * (0.265 + 0.05 * low));
 }
 const at = (x, y, z) => headShape(V(x, y, z).normalize());
+
+/** Grillage : une maille sombre dont les trous laissent deviner le visage. */
+let wire;
+function wireTexture() {
+  if (wire) return wire;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(24,26,34,.30)'; x.fillRect(0, 0, 64, 64);
+  x.fillStyle = '#23262f'; x.fillRect(0, 0, 64, 17); x.fillRect(0, 0, 17, 64);
+  x.fillStyle = '#7d8596'; x.fillRect(17, 4, 47, 6); x.fillRect(4, 17, 6, 47);
+  wire = new THREE.CanvasTexture(c);
+  wire.wrapS = wire.wrapT = THREE.RepeatWrapping; wire.colorSpace = THREE.SRGBColorSpace; wire.anisotropy = 8;
+  return wire;
+}
+
+/** Vrai masque d'escrime : grille bombée, bourrelet, bavette et sangle. */
+function makeMask(o) {
+  const m = new THREE.Group(), CUT = -0.03;
+  const shell = (d) => {
+    const z = d.z; headShape(d); d.x *= 1.2; d.y = d.y * 1.2 + 0.015;
+    d.z *= z > 0 ? 1.42 - 0.28 * Math.abs(d.x) / 0.4 : 1.15;     // légère arête au milieu
+    return d;
+  };
+  const geo = blob(shell, 72), p = geo.attributes.position, ix = geo.index.array, keep = [], uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < ix.length; i += 3) if (p.getZ(ix[i]) + p.getZ(ix[i + 1]) + p.getZ(ix[i + 2]) > CUT * 3) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  geo.setIndex(keep);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = Math.atan2(p.getX(i), p.getZ(i) + 0.12) * 13; uv[i * 2 + 1] = p.getY(i) * 39; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  mesh(geo, new THREE.MeshStandardMaterial({ map: wireTexture(), transparent: true, roughness: 0.4, metalness: 0.35, side: THREE.FrontSide }), m);
+  const rim = [], d = V();
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2; let lo = -0.6, hi = 0.4;
+    for (let k = 0; k < 16; k++) { const z = (lo + hi) / 2; shell(d.set(Math.cos(a), Math.sin(a), z).normalize()); if (d.z < CUT) lo = z; else hi = z; }
+    rim.push(d.clone());
+  }
+  const loop = new THREE.CatmullRomCurve3(rim, true);
+  mesh(new THREE.TubeGeometry(loop, 80, 0.036, 12, true), vinyl(CREAM), m);
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim.map((q) => V(q.x * 0.985, q.y * 0.985, q.z + 0.042)), true), 80, 0.017, 10, true), vinyl(o.color), m);
+  // Bavette matelassée
+  const bib = (pts, mat) => mesh(lathe(pts, 0.98, -1.65, 3.3), mat, m, V(0, -0.2, 0.045));
+  bib([[0.3, 0.07], [0.335, 0.0], [0.325, -0.09], [0.27, -0.17], [0.2, -0.2]], vinyl(CREAM, { side: THREE.DoubleSide }));
+  bib([[0.283, -0.155], [0.275, -0.172], [0.255, -0.185]], vinyl(o.color, { side: THREE.DoubleSide }));
+  // Sangle derrière la tête
+  const strap = [-1, -0.6, 0, 0.6, 1].map((t) => V(t * 0.36, 0.03, -0.03 - Math.sqrt(1 - t * t) * 0.29));
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(strap), 30, 0.022, 8), vinyl('#2b2f3a'), m);
+  return m;
+}
 
 function makeHead(o) {
   const g = new THREE.Group(), parts = { eyes: [], brows: [] };
@@ -51,35 +98,11 @@ function makeHead(o) {
     : mesh(new THREE.TorusGeometry(0.052, 0.009, 8, 22, 2), vinyl('#7a3328'), g, at(0, -0.45, 1).add(V(0, 0.055, 0.003)), [-0.1, 0, -Math.PI / 2 - 1]);
   if (o.smile) mesh(new THREE.BoxGeometry(0.03, 0.02, 0.01), vinyl('#fff'), g, at(0, -0.45, 1).add(V(0, 0.002, 0.004)));
 
-  // Masque : coque grillagée ouverte devant, bordure épaisse, visière claire
-  const open = (x, y) => (x / 0.285) ** 2 + ((y + 0.01) / 0.205) ** 2;
-  const shellPt = (d) => { headShape(d).multiplyScalar(1.13); if (d.z > 0) d.z *= 1.09; d.y += 0.012; return d; };
-  const cut = (inside) => {
-    const s = blob(shellPt, 64), q = s.attributes.position, ix = s.index.array, keep = [];
-    for (let i = 0; i < ix.length; i += 3) {
-      const x = (q.getX(ix[i]) + q.getX(ix[i + 1]) + q.getX(ix[i + 2])) / 3, y = (q.getY(ix[i]) + q.getY(ix[i + 1]) + q.getY(ix[i + 2])) / 3;
-      if ((q.getZ(ix[i]) > 0 && open(x, y) < 1) === inside) keep.push(ix[i], ix[i + 1], ix[i + 2]);
-    }
-    s.setIndex(keep);
-    return s;
-  };
-  mesh(cut(false), vinyl('#4a505e', { roughness: 0.45, side: THREE.DoubleSide }), g);
-  const rim = [];
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2, X = Math.cos(a) * 0.285, Y = Math.sin(a) * 0.205 - 0.01;
-    let lo = 0, hi = 1; const d = V();
-    for (let k = 0; k < 18; k++) {           // direction dont le point tombe sur le bord
-      const m = (lo + hi) / 2;
-      shellPt(d.set(X * m * 4, Y * m * 4, 0.35).normalize());
-      if (open(d.x, d.y) < 1) lo = m; else hi = m;
-    }
-    rim.push(d.clone());
-  }
-  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 72, 0.024, 10, true), vinyl(o.color), g);
-  const visor = mesh(cut(true), new THREE.MeshStandardMaterial({ color: '#dff1ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.09, depthWrite: false }), g);
-  visor.castShadow = visor.receiveShadow = false;
-  // Bavette
-  mesh(lathe([[0.27, 0.02], [0.262, -0.04], [0.22, -0.1], [0.15, -0.13]], 0.92), vinyl(CREAM, { side: THREE.DoubleSide }), g, V(0, -0.2, 0.02));
+  // Cheveux
+  mesh(blob((d) => { const y = d.y, z = d.z; headShape(d).multiplyScalar(1.05); if (y < 0.12 + z * 0.35) d.multiplyScalar(0.86); return d; }, 56), hair, g, V(0, 0.004, -0.012));
+  const mask = makeMask(o);
+  g.add(mask);
+  parts.mask = mask;
   if (o.bun) mesh(new THREE.SphereGeometry(0.115, 28, 20), hair, g, V(0, 0.33, -0.12));
   g.userData = parts;
   return g;
@@ -130,8 +153,9 @@ export class Fencer {
   constructor(o) {
     this.o = o;
     this.root = new THREE.Group();
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, fall: 0, squash: 0, glow: 0, seed: Math.random() * 9 });
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, fall: 0, squash: 0, glow: 0, up: 0, fly: 0, seed: Math.random() * 9 });
     this.target = V(0, 1.2, 2.5);    // ce que vise la pointe, en coordonnées locales
+    this.springs = Object.fromEntries(Object.entries({ squash: [420, 13], lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], mask: [330, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     const cloth = vinyl(CREAM), accent = vinyl(o.color), shoes = vinyl(o.shoes);
     const t = this.torso = new THREE.Group(), b = new THREE.Group();
     b.scale.set(o.w, o.h, o.w);
@@ -165,16 +189,30 @@ export class Fencer {
     this.footL = mesh(shoe, shoes, this.root);
   }
 
+  /** Impact : le corps part comme un ressort, selon l'endroit touché. */
+  jolt(spot, k = 1) {
+    const s = this.springs, r = Math.random() < 0.5 ? -1 : 1;
+    s.squash.v += 9 * k; s.lean.v += (spot === 2 ? 7 : -7) * k; s.yaw.v += (spot === 0 ? -9 : spot === 1 ? 9 : 3 * r) * k;
+    s.nod.v += (spot === 3 ? -15 : spot === 2 ? 9 : -5) * k; s.tilt.v += (spot === 3 ? 7 : 5) * r * k; s.hop.v += (spot === 4 ? 3.4 : 1.1) * k; s.mask.v += (spot === 3 ? 16 : 5) * k;
+  }
+  swing(dt) {
+    for (let n = 2; n--;) for (const s of Object.values(this.springs)) { s.v += (-s.k * s.x - s.d * s.v) * dt / 2; s.x += s.v * dt / 2; }
+    this.springs.hop.x = Math.max(0, this.springs.hop.x);
+    if (this.fly) this.fly += dt;
+  }
+
   /** Pose complète. L'escrimeur regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
   update(time) {
     const { beat: B, fall: K, o, lunge: L, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q } = this;
-    const w = time * 4.6 + this.seed, calm = (1 - L) * (1 - W);
-    const bob = Math.sin(w) * 0.014 * calm, hop = Math.abs(Math.sin(this.step * Math.PI)) * 0.06 + C * Math.abs(Math.sin(time * 8)) * 0.2;
+    const sp = this.springs, w = time * 4.6 + this.seed, calm = (1 - L) * (1 - W);
+    const bob = Math.sin(w) * 0.014 * calm, hop = Math.abs(Math.sin(this.step * Math.PI)) * 0.06 + C * Math.abs(Math.sin(time * 8)) * 0.2 + sp.hop.x;
     const hip = 0.53 * o.leg, t = this.torso, sh = hip + 0.42 * o.h;
     t.position.set(0, hip - 0.1 * L - 0.05 * W + bob + hop * (0.3 + C), 0.36 * L - 0.1 * W - 0.14 * h);
     t.rotation.set(0.05 + 0.24 * L - 0.06 * W - 0.42 * h - 0.12 * S, 0.5 + 0.2 * L - 0.12 * W, -0.05 * sd * Q);
+    t.rotation.x += sp.lean.x; t.rotation.y += sp.yaw.x;
     this.head.position.set(0, 0.6 * o.h + 0.2 * o.head, 0.01);
     this.head.rotation.set(-0.04 - 0.22 * L + 0.05 * W + 0.3 * h, -0.46 - 0.2 * L + 0.12 * W, Math.sin(w * 0.5) * 0.025 + 0.22 * h + 0.12 * S * Math.sin(time * 9));
+    this.head.rotation.x += sp.nod.x + 0.75 * K; this.head.rotation.z += sp.tilt.x;
     t.updateMatrix();
     const pt = (x, y, z) => V(x * o.w, y * o.h, z).applyMatrix4(t.matrix);
 
@@ -210,9 +248,9 @@ export class Fencer {
     this.handL.rotation.set(-0.8, 0.6, 0.4);
 
     // Choc élastique et chute en arrière
-    const q = this.squash * Math.cos(time * 26);
+    const q = clamp(sp.squash.x * 3, -1.3, 1.3);
     this.root.scale.set(1 + 0.09 * q, 1 - 0.11 * q, 1 + 0.09 * q);
-    this.root.rotation.x = 1.35 * K;
+    this.root.rotation.x = 0; this.root.rotation.z = 1.25 * K;
     this.weapon.shine(this.glow);
 
     // Visage
@@ -223,6 +261,10 @@ export class Fencer {
       b.rotation.z = Math.PI / 2 + s * lerp(angry, -0.5, Math.max(h, S));
       b.position.y = y + 0.03 * Math.max(h, S) - 0.012 * W;
     });
+    // Masque : baissé au combat, relevé au menu, envolé au KO
+    const mk = u.mask, f = this.fly, a = this.up;
+    mk.position.set(-1.1 * f, 0.13 * a + (f ? 3.2 * f - 2.6 * f * f : 0), -0.06 * a + 0.9 * f);
+    mk.rotation.set(-1.05 * a + sp.mask.x * 0.12 - 7 * f, 3 * f, sp.mask.x * 0.05 + 4 * f);
     const m = u.mouth.scale;
     if (o.moustache) m.y = 0.5 + 1.1 * Math.max(h, L, C);
   }
