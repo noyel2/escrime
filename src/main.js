@@ -205,7 +205,7 @@ addEventListener('keyup', (e) => { keys.delete(e.code); if (duel && e.code.start
 addEventListener('blur', () => { keys.clear(); if (duel) duel.input.walk = 0; });
 for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, unlock, true);
 $('#mute').onclick = () => { setMuted(!muted); $('#mute').setAttribute('aria-pressed', muted); store.set({ muted }); };
-const helpLabel = () => { const on = store.get().aide !== false; $('#help').textContent = `Aides en combat : ${on ? 'oui' : 'non'}`; $('#help').setAttribute('aria-pressed', on); }; helpLabel();
+const helpLabel = () => { const on = store.get().aide !== false; $('#help').setAttribute('aria-checked', on); }; helpLabel();
 $('#help').onclick = () => { sfx.tap(); store.set({ aide: aided = !aided }); helpLabel(); };
 $('#prev').onclick = () => { sfx.tap(); menu(index - 1); }; $('#next').onclick = () => { sfx.tap(); menu(index + 1); };
 $('#go').onclick = () => { sfx.tap(); start(index); };
@@ -288,16 +288,25 @@ let aided = store.get().aide !== false; const ghost = { t: 0, k: 0, key: '', sid
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
-  if (duel.slowT > 0) return duel.him.line;
+  const h = duel.him; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && h.t > h.dur * 0.25) return h.line;
   return duel.open && duel.me.hot > 0 && duel.him.state === 'parried' ? 'tape' : 0;
 }
 /** Un doigt fantôme : il glisse du bon côté, ou bat sur place quand il faut taper. */
 function helper(dt, u) {
   const want = aided && duel && mode === 'fight' && !duel.over ? gesture() : 0;
   if (want && String(want) !== ghost.key) Object.assign(ghost, { key: String(want), side: want, t: 0 }); ghost.t += dt; ghost.k = ease(ghost.k, want ? 1 : 0, want ? 22 : 12, dt); if (!want && ghost.k < 0.02) { ghost.k = 0; ghost.key = ''; return; }
-  const [x, y] = stick || [innerWidth / 2, innerHeight * 0.74], q = still ? 0.8 : (ghost.t / 0.62) % 1, dot = (px, r, a) => { g.beginPath(); g.arc(px, y, r, 0, 7); g.globalAlpha = a * ghost.k; g.fill(); }; g.fillStyle = '#fff';
-  if (ghost.side === 'tape') { dot(x, (still ? 13 : 11 + 4 * Math.sin(q * 6.283)) * u, 0.8); g.globalAlpha = (1 - q) * 0.7 * ghost.k; g.beginPath(); g.arc(x, y, (16 + 30 * q) * u, 0, 7); stroke('#fff', 2.5 * u); }
-  else { const e = 1 - (1 - Math.min(1, q * 1.35)) ** 3, from = stick ? 34 : 0, run = 84, fade = Math.min(1, (1 - q) * 4); for (let i = 9; i >= 0; i--) dot(x + ghost.side * (from + run * Math.max(0, e - i * 0.05 * Math.min(1, q * 4))) * u, (12 - i * 0.8) * u, (i ? 0.09 : 0.92) * fade); }
+  // Au-dessus du pouce, jamais dessous ; le contour sombre le détache du blanc des tenues comme de la piste
+  const run = 104 * u, m = run / 2 + 40 * u, x = Math.max(m, Math.min(innerWidth - m, stick ? stick[0] : innerWidth / 2)), y = stick ? Math.max(innerHeight * 0.45, stick[1] - 104 * u) : innerHeight * 0.72, tape = ghost.side === 'tape', per = tape ? 0.5 : 0.7, q = still ? 0.6 : (ghost.t / per) % 1;
+  const ring = (px, r, a, w, c = '#fff') => { g.beginPath(); g.arc(px, y, r, 0, 7); g.globalAlpha = a * ghost.k; stroke(c, w); };
+  const ball = (px, r, a) => { g.beginPath(); g.arc(px, y, r, 0, 7); g.globalAlpha = a * ghost.k; g.shadowColor = 'rgba(255,214,90,.9)'; g.shadowBlur = 22 * u; g.fillStyle = '#ffe08a'; g.fill(); g.shadowBlur = 0; stroke('rgba(12,14,30,.75)', 2.5 * u); };
+  if (tape) { ring(x, (20 + 34 * q) * u, 1 - q, 5 * u, '#ffe08a'); ball(x, (still ? 19 : 18 + 5 * Math.cos(q * 6.283)) * u, 1); }
+  else {
+    const s = ghost.side, x0 = x - s * run / 2, x1 = x + s * run / 2, e = 1 - (1 - Math.min(1, q * 1.45)) ** 3, there = duel.me.gx === s;
+    g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.globalAlpha = 0.5 * ghost.k; stroke('#0c0e1e', 40 * u);
+    ring(x1, 24 * u, there ? 1 : 0.8, 3 * u, there ? '#ffe08a' : '#fff');
+    if (there) ball(x1, 17 * u, 1);                                    // la lame y est : le point se pose dans son cercle
+    else { const px = x0 + (x1 - x0) * e, gr = g.createLinearGradient(x0, y, px, y); gr.addColorStop(0, 'rgba(255,224,138,0)'); gr.addColorStop(1, 'rgba(255,224,138,.75)'); g.beginPath(); g.moveTo(x0, y); g.lineTo(px, y); g.globalAlpha = ghost.k; stroke(gr, 22 * u); ball(px, 17 * u, Math.min(1, (1 - q) * 6)); }
+  }
   g.globalAlpha = 1;
 }
 const fx = $('#fx'), g = fx.getContext('2d'); let fxr = 1;
