@@ -129,11 +129,12 @@ function makeMask(o) {
 }
 
 // ---------------------------------------------------------------- Mains
+/** Main fermée sur la poignée (le long de z), pouce dessus (+y). Le dos de la main est du côté `side`, les doigts passent dessous et remontent en face. */
 function glove(mat, side) {
-  const f = [[ball([0, 0.002, -0.006], 0.034, 0.038, 0.044), 0.01]];
-  for (let i = 0; i < 4; i++) { const z = 0.036 - i * 0.0225, r = 0.0125 - (i === 3 ? 0.0015 : 0); f.push([limb([side * 0.03, 0.014, z], [side * 0.036, -0.02, z + 0.002], r, r), 0.006], [limb([side * 0.036, -0.02, z + 0.002], [side * 0.002, -0.036, z + 0.004], r, r * 0.9), 0.008]); }
-  f.push([limb([-side * 0.026, 0.012, -0.012], [-side * 0.012, 0.031, 0.045], 0.0165, 0.012), 0.012]);
-  return new THREE.Mesh(skin(melt(f), [-0.07, -0.07, -0.07], [0.07, 0.07, 0.08], 0.0062), mat);
+  const f = [[limb([side * 0.008, 0, -0.056], [side * 0.022, 0.004, 0.012], 0.029, 0.029), 0.012], [ball([side * 0.006, 0.002, -0.012], 0.031, 0.034, 0.042), 0.02]];
+  for (let i = 0; i < 4; i++) { const z = 0.04 - i * 0.0235, q = 0.0128 - (i === 3 ? 0.0016 : 0), a = [side * 0.034, -0.006, z - 0.004], b = [side * 0.016, -0.036, z + 0.002], c = [-side * 0.017, -0.031, z + 0.002], d = [-side * 0.027, -0.006, z - 0.003]; f.push([limb(a, b, q * 1.05, q), 0.01], [limb(b, c, q, q), 0.005], [limb(c, d, q, q * 0.88), 0.005]); }
+  f.push([limb([side * 0.012, 0.018, -0.03], [-side * 0.004, 0.032, 0.012], 0.0185, 0.015), 0.014], [limb([-side * 0.004, 0.032, 0.012], [-side * 0.003, 0.0265, 0.05], 0.0145, 0.0118), 0.006]);
+  return new THREE.Mesh(skin(melt(f), [-0.075, -0.07, -0.1], [0.075, 0.07, 0.08], 0.0058), mat);
 }
 function openHand(mat, side) {
   const f = [[ball([0, -0.042, 0], 0.034, 0.046, 0.0185), 0.01], [limb([0, 0.03, 0], [0, -0.03, 0], 0.024, 0.027), 0.025]];
@@ -141,6 +142,16 @@ function openHand(mat, side) {
   f.push([limb([side * 0.024, -0.022, 0.006], [side * 0.045, -0.058, 0.024], 0.0145, 0.012), 0.016], [limb([side * 0.045, -0.058, 0.024], [side * 0.043, -0.088, 0.034], 0.0115, 0.0092), 0.006]);
   return new THREE.Mesh(skin(melt(f), [-0.08, -0.18, -0.05], [0.08, 0.06, 0.07], 0.0055), mat);
 }
+
+/** Poing fermé, mêmes repères que la main ouverte : doigts vers -y, paume vers +z, pouce du côté `side`. */
+function fist(mat, side) {
+  const f = [[ball([0, -0.042, 0.002], 0.035, 0.044, 0.023), 0.01], [limb([0, 0.03, 0], [0, -0.03, 0], 0.024, 0.027), 0.025]];
+  for (let i = 0; i < 4; i++) { const x = side * (0.0265 - i * 0.0175), k = [0, 0.003, 0.002, -0.003][i]; f.push([limb([x, -0.066, 0.002], [x, -0.09 - k, 0.026], 0.0125, 0.012), 0.008], [limb([x, -0.09 - k, 0.026], [x, -0.066, 0.05], 0.012, 0.0112), 0.005], [limb([x, -0.066, 0.05], [x, -0.044, 0.036], 0.0112, 0.01), 0.005]); }
+  f.push([limb([side * 0.026, -0.022, 0.012], [side * 0.036, -0.054, 0.042], 0.0145, 0.0125), 0.014], [limb([side * 0.036, -0.054, 0.042], [side * 0.004, -0.066, 0.064], 0.0125, 0.0105), 0.006]);
+  return new THREE.Mesh(skin(melt(f), [-0.08, -0.15, -0.05], [0.08, 0.06, 0.1], 0.0055), mat);
+}
+/** Le poignet d'un vrai bras. `pole` : où pointe le coude ; roll : 0 pouce vers l'épaule, + pronation, - supination, jamais plus d'un quart de tour. Rend l'axe du pouce. */
+const TURN = 1.4, thumbOf = (fo, pole, roll, left) => pole.clone().negate().addScaledVector(fo, pole.dot(fo)).normalize().applyAxisAngle(fo, clamp(roll, -TURN, TURN) * (left ? 1 : -1));
 
 // ---------------------------------------------------------------- Corps
 const BONES = ['pelvis', 'chest', 'armR', 'foreR', 'armL', 'foreL', 'thighR', 'shinR', 'thighL', 'shinL', 'footR', 'footL', 'belly', 'clavR', 'clavL'];
@@ -179,7 +190,7 @@ const CUTS = {
   chevrons: 'float v = p.y-uD.y+uE.y*.16-ax*.55; c = mix(c, uA, edge(v)*(1.-arm)); c = mix(c, uB, line(v+.022,.006)*(1.-arm)); c = mix(c, uA, line(v+.052,.014)*(1.-arm)); gHgt -= .004*fold(v,.005)*(1.-arm); c = mix(c, uA, arm*(1.-edge(al-uD.z*.8))); c = mix(c, uB, arm*line(al-uD.z*.8-.02,.006));',
 };
 /** L'allure : comment chacun se tient. low : assise, lean : buste, curl : dos rond, wide : écart des pieds, turn : profil, beat : tempo du sautillement, heel : talon arrière levé, hand : main arrière. */
-const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2, heel: 1, hand: [0.35, -0.1, -0.32] };
+const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2, heel: 1, hand: [0.35, -0.1, -0.32], wrist: [0.45, -0.3] }, HIP = [1.25, 0.5];
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
@@ -195,7 +206,8 @@ export class Fencer {
     for (const k of ['R', 'L']) { this.rest['arm' + k] = frame(R['sh' + k], R['el' + k], bk); this.rest['fore' + k] = frame(R['el' + k], R['wr' + k], bk); this.rest['thigh' + k] = frame(R['hp' + k], R['kn' + k], fw); this.rest['shin' + k] = frame(R['kn' + k], R['an' + k], fw); this.rest['foot' + k] = new THREE.Matrix4().setPosition(R['an' + k]); }
     this.bones = BONES.map(() => { const q = new THREE.Bone(); q.matrixAutoUpdate = false; root.add(q); return q; });
     this.skeleton = new THREE.Skeleton(this.bones, BONES.map((n) => this.rest[n].clone().invert()));
-    const wear = (geo, mat, segs) => { const m = new THREE.SkinnedMesh(weigh(geo, BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1))), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
+    const ss = (v, a, c) => { const t = clamp((v - y(a)) / (y(c) - y(a)), 0, 1); return t * t * (3 - 2 * t); }, floor3 = (yy) => { const lo = 1 - ss(yy, 0.02, 0.4), hi = ss(yy, 0.36, 0.78); return [[lo, 'pelvis'], [Math.max(0, 1 - lo - hi), 'belly'], [hi, 'chest']]; };
+    const wear = (geo, mat, segs) => { const m = new THREE.SkinnedMesh(weigh(geo, BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1)), segs.chest && floor3), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
     const S = {}; for (const k of ['R', 'L']) Object.assign(S, { ['arm' + k]: [[A(R['sh' + k]), A(R['el' + k])]], ['fore' + k]: [[A(R['el' + k]), A(R['wr' + k])]], ['thigh' + k]: [[A(R['hp' + k]), A(R['kn' + k])]], ['shin' + k]: [[A(R['kn' + k]), A(R['an' + k])]] });
     const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.1), 0]]], belly: [[[0, y(0.28), 0], [0, y(0.48), 0]], [[-b.ww * 0.5, y(0.34), 0], [b.ww * 0.5, y(0.34), 0]]], chest: [[[0, y(0.66), 0], [0, y(1), 0]], [[-b.cw * 0.5, y(0.68), 0], [b.cw * 0.5, y(0.68), 0]]],
       clavR: [[[-b.sw * 0.5, y(0.9), 0], [-b.sw * 0.92, y(0.86), 0]]], clavL: [[[b.sw * 0.5, y(0.9), 0], [b.sw * 0.92, y(0.86), 0]]] };
@@ -241,7 +253,7 @@ export class Fencer {
     const U = { uA: col(o.color), uB: col(o.trim), uW: col(CREAM), uD: { value: new THREE.Vector4(b.sw, y(0.86), R.up, L) }, uE: { value: new THREE.Vector4(y(0), y(1) - y(0), b.cw, b.hw) }, uBack: { value: this.back(o) }, uG: col(dress.glove || CREAM) };
     const body4 = { ...trunk, armR: S.armR, foreR: S.foreR, armL: S.armL, foreL: S.foreL, thighR: S.thighR, thighL: S.thighL }, trunk3 = { ...trunk, thighR: S.thighR, thighL: S.thighL }, shins = { thighR: S.thighR, shinR: S.shinR, thighL: S.thighL, shinL: S.shinL };
     garb(jacket, [-X, y(-0.32), -0.3], [X, y(1.2), 0.34], G, dress.jacket || CREAM, `
-        float ax = abs(p.x), k = (p.y-uE.x)/uE.y, al = (ax-uD.x)*.72-(p.y-uD.y)*.69, arm = step(uD.x,ax)*step(-.03,al), hem = p.y-(uE.x-${dress.gilet ? '9.' : '.21*uE.y'}+min(ax*ax,.05)*.9), front = step(0.,p.z);
+        float ax = abs(p.x), k = (p.y-uE.x)/uE.y, al = (ax-uD.x)*.72-(p.y-uD.y)*.69, arm = step(uD.x,ax)*step(-.03,al)*step(-.2,(ax-uD.x)*.69+(p.y-uD.y)*.72), hem = p.y-(uE.x-${dress.gilet ? '9.' : '.21*uE.y'}+min(ax*ax,.05)*.9), front = step(0.,p.z);
         // Coutures : emmanchure, côtés, ourlet, poignet
         c = mix(c, uG, arm*step(p.x,0.)*edge(al-uD.w*.8)); float s1 = ax-uD.x*.97+(p.y-uD.y)*.12, s2 = p.z+.004; gHgt -= .004*fold(s1,.005)*step(.62,k); c *= 1.-.25*line(s1,.0013)*step(.62,k);
         gHgt -= .003*fold(s2,.004)*(1.-arm)*(1.-step(.62,k)); c *= 1.-.18*line(s2,.0012)*(1.-arm)*(1.-step(.62,k));
@@ -254,7 +266,7 @@ export class Fencer {
       garb(vest, [-b.sw - 0.12, y(-0.2), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color, `
         float ax = abs(p.x), k = (p.y-uE.x)/uE.y; ${V0.paint}`, U, trunk3, { roughness: V0.rough || 0.8 });
       // Boutons : ils vivent sur la cage
-      for (const [bx, bk] of V0.buttons || []) { let z = 0.35; while (z > 0 && vest(bx, y(bk), z) > 0) z -= 0.002; const q = new THREE.SphereGeometry(0.0125, 16, 10).scale(1, 1, 0.55).translate(bx, y(bk), z + 0.002); wear(q, new THREE.MeshStandardMaterial({ color: V0.metal || o.trim, metalness: 0.5, roughness: 0.35 }), trunk); }
+      for (const [bx, bk] of V0.buttons || []) { let z = 0.35; while (z > 0 && vest(bx, y(bk), z) > 0) z -= 0.002; const q = new THREE.SphereGeometry(0.0125, 16, 10).scale(1, 1, 0.55).translate(bx, y(bk), z + 0.002); wear(q, new THREE.MeshStandardMaterial({ color: V0.metal || o.trim, metalness: 0.5, roughness: 0.35 }), trunk3); }
     }
     const W = b.hw + 0.17;
     garb(breech, [-W, cuffY - 0.03, -0.27], [W, y(0.12), 0.26], G, dress.breeches || CREAM, `
@@ -269,8 +281,8 @@ export class Fencer {
 
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
-    this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), 1), wp = this.weapon = epee(o.color); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
-    this.handL = openHand(vinyl(o.skin), 1); this.handL.scale.setScalar(hs); this.handL.castShadow = true;
+    this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), -1), wp = this.weapon = epee(o.color); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
+    this.handL = new THREE.Group(); this.palm = openHand(vinyl(o.skin), 1); this.fist = fist(vinyl(o.skin), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true;
     // Crispin du gant, aligné sur l'avant-bras
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
@@ -308,7 +320,7 @@ export class Fencer {
     return q.x.clone().lerp(goal, snap);
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.soft = {}; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.soft = {}; this.swiv = {}; this.wrist = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -387,7 +399,7 @@ export class Fencer {
     // Tête : le regard reste sur l'autre pendant que le corps travaille
     const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.12 + 0.122 * b.head, 0.02 + 0.03 * L + 0.02 * D)).add(V(0, 0, 0.14).multiplyScalar(Math.sin(curl + lean) * 0.55));
     hd.rotation.set(0.02 + 0.03 * L + 0.2 * h - 0.14 * E - 0.22 * roar + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.32 * D * Math.sin(time * 5.2) * Math.exp(-Math.max(0, this.winT - 0.3) * 0.9) + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
-    this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: SH.R, SH, midp };
+    this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: SH.R, SH, midp, hipL: P(V(b.hw * 0.62 + b.ww * 0.42 + 0.09 + 0.12 * Math.max(0, b.ww - 0.17), R.H + b.tor * 0.16, -0.035)) };
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
   body() {
@@ -402,6 +414,12 @@ export class Fencer {
     this.sword = { h, d, squash, up: 0.637 * Math.sqrt(squash * BLADE) + f.y, side: f.x };
   }
   /** Les bras, une fois les lames calculées. */
+  /** Le coude tourne autour du bras à vitesse humaine : il ne se retourne jamais d'un coup. */
+  elbow(k, a, c, pole, dt) {
+    const d = c.clone().sub(a).normalize(), flat = (v) => v.clone().addScaledVector(d, -v.dot(d)), want = flat(pole), was = this.swiv[k + 'd'], old = this.swiv[k] && flat(this.swiv[k].clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(was, d))); this.swiv[k + 'd'] = d; let out = want.length() > 1e-3 ? want.normalize() : null;
+    if (old && old.length() > 1e-3) { old.normalize(); if (!out) out = old; else { const an = Math.atan2(old.clone().cross(out).dot(d), old.dot(out)), lim = 16 * dt; if (Math.abs(an) > lim) out = old.applyAxisAngle(d, Math.sign(an) * lim); } }
+    return this.swiv[k] = out || V(k === 'R' ? -1 : 1, 0, 0);
+  }
   arms(time, dt = 1 / 60) {
     const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, salute: G, stand: T, sag: D, brace: N, open: E, win: Wi } = this, b = o.build, wt = this.winT, { K, hip, free, bounce, sway, breathe, pep } = this.now;
     // Main armée : elle part avant le corps, vit en garde, pare large
@@ -409,38 +427,48 @@ export class Fencer {
     const hr = V(-0.1 + 0.17 * sd + wa * Math.sin(time * 2.7 + this.seed), sh - 0.17 + wa * Math.sin(time * 3.4), 0.5 + 0.035 * sway * free + 0.03 * bounce * pep * free);
     hr.lerp(V(0.2 * sd - 0.05, sh - 0.06, 0.36), W); hr.lerp(V(-0.06 + 0.1 * sd, sh + (this.target.y - sh) * 0.3, 0.48 + 0.72 * this.reach), AR);
     hr.lerp(V(-0.28, sh - 0.52, 0.3), D);
-    hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(Wi === 1 ? V(-b.sw - 0.16, R.H + 0.06, 0.2) : Wi === 2 ? V(-0.06, sh + 0.34, 0.34) : V(-b.sw - 0.06, sh + 0.52 + 0.05 * Math.sin(wt * 7) * Math.exp(-wt), 0.14), C);
+    hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(Wi === 1 ? V(-b.sw - 0.16, R.H + 0.06, 0.2) : Wi === 2 ? V(-b.sw - 0.04, sh + 0.46, 0.2) : V(-b.sw - 0.06, sh + 0.52 + 0.05 * Math.sin(wt * 7) * Math.exp(-wt), 0.14), C);
     const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
     dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
-    dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(Wi === 1 ? V(-0.75, -0.25, 0.6) : Wi === 2 ? V(0.1, 1, 0.25) : V(-0.12, 1, 0.12), C).normalize();
+    dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(Wi === 1 ? V(-0.75, -0.25, 0.6) : Wi === 2 ? V(-0.05, 1, 0.22) : V(-0.12, 1, 0.12), C).normalize();
     const exact = 0, stiff = 420;
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
     // En combat, la main et la lame sont celles de la simulation, au millimètre
     if (this.steel > 0 && this.sword) { const { h, d } = this.sword; hand.lerp(h, this.steel); point.lerp(d, this.steel).normalize(); if (this.steel > 0.99) { this.soft.hand.x.copy(h); this.soft.dir.x.copy(d); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); } }
-    const sR = this.now.SH.R, grip = hand.clone().addScaledVector(point, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
+    const sR = this.now.SH.R, poleR = V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C), hold = () => { const g = hand.clone().addScaledVector(point, -0.045); return bend(sR, g, R.up, R.fore, this.swiv.R); };
+    this.elbow('R', sR, hand.clone().addScaledVector(point, -0.045), poleR, dt); let [eR, wR, pR] = hold();
+    for (let i = 0; i < 3; i++) { const fo = wR.clone().sub(eR).normalize(), an = Math.acos(clamp(fo.dot(point), -1, 1)), lim = 1.2 + 0.25 * this.steel; if (an <= lim) break; const ax = fo.clone().cross(point).normalize(); point.copy(fo).applyAxisAngle(ax, lim); [eR, wR, pR] = hold(); }      // un poignet ne plie pas plus que ça
     this.sleeve('R', sR, eR, wR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
-    this.handR.quaternion.setFromUnitVectors(Z, point); const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
+    { // La main suit l'avant-bras, puis s'incline avec la poignée : pouce au-dessus, ongles à peine tournés vers le haut
+      const fo = wR.clone().sub(eR).normalize(), up = thumbOf(fo, pR, -0.3 + 0.5 * T + 0.3 * C, false).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(fo, point)).normalize();
+      this.handR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(point), up, point)); } const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente
-    const { hand: wh } = this.way, sweep = clamp(L * 1.25, 0, 1), hl = V(wh[0], sh + wh[1] + 0.03 * sway * free, wh[2]).lerp(V(0.27, sh - 0.33, -0.66), Math.max(sweep, AR * 0.35)); hl.y += 0.16 * Math.sin(Math.PI * sweep) * (this.dL < 0 ? 0.6 : 0.2); hl.y += 0.22 * h + 0.16 * S + 0.26 * E + 0.08 * N - 0.03 * bounce * pep * free; hl.x += 0.12 * S + 0.16 * E; hl.z += 0.05 * this.vz * free;
+    const { hand: wh } = this.way, sweep = clamp(L * 1.25, 0, 1), hl = (this.way.akimbo ? this.now.hipL.clone().lerp(V(0.38, sh - 0.2, -0.24), clamp(Math.max(h, S, E) * 1.6, 0, 1)) : V(wh[0], sh + wh[1] + 0.03 * sway * free, wh[2])).lerp(V(0.27, sh - 0.33, -0.66), Math.max(sweep, AR * 0.35)); hl.y += 0.16 * Math.sin(Math.PI * sweep) * (this.dL < 0 ? 0.6 : 0.2); hl.y += 0.22 * h + 0.16 * S + 0.26 * E + 0.08 * N - 0.03 * bounce * pep * free; hl.x += 0.12 * S + 0.16 * E; hl.z += 0.05 * this.vz * free;
     hl.lerp(V(0.4, sh - 0.2, -0.24), Q * 0.7); hl.lerp(V(0.3, sh - 0.55, 0.12), D);
-    hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(Wi === 1 ? V(b.sw * 0.7, sh - 0.12 - 0.2 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.36) : Wi === 2 ? V(b.sw + 0.42, sh + 0.02 + 0.03 * Math.sin(wt * 3), 0.12) : V(b.sw + 0.12, sh + 0.46 + 0.06 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.04), C);
+    hl.lerp(this.now.hipL, Math.max(G, T)); hl.lerp(Wi === 1 ? this.now.SH.L.clone().add(V(0.13, 0.05 - 0.2 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.27)) : Wi === 2 ? V(b.sw + 0.42, sh + 0.02 + 0.03 * Math.sin(wt * 3), 0.12) : V(b.sw + 0.12, sh + 0.46 + 0.06 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.04), C);
     const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
-    const sL = this.now.SH.L, [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
+    const sL = this.now.SH.L, near = R.up * 0.95 - Math.hypot(back.y - sL.y, back.z - sL.z), away = sL.x + Math.sqrt(Math.max(0, (R.up * 0.95) ** 2 - (R.up * 0.95 - near) ** 2)); if (near > 0 && back.x < away) back.x = away;      // la main contourne l'épaule, jamais au travers
+    const [eL, wL, pL] = bend(sL, back, R.up, R.fore, this.elbow('L', sL, back, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.6), Math.max(T, G, this.way.akimbo ? 1 - Math.max(sweep, E, h, S) : 0)).lerp(Wi === 1 ? V(0.55, -1, 0) : V(0.8, 0, -0.6), C), dt));
     this.sleeve('L', sL, eL, wL);
-    const fo = wL.clone().sub(eL).normalize(), curl = V(0, 1, 0).lerp(fo, 0.75 + 0.25 * Math.max(L, C, T, D)).normalize();
-    this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(frame(V(), curl.negate(), V(0.3, 0.2, 1), new THREE.Matrix4()));
+    // Main libre : [rotation de l'avant-bras, cassure du poignet] selon ce que fait le corps
+    const g2 = [...this.way.wrist], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
+    to([-0.5, 0.15], Math.max(sweep, AR * 0.35)); to([0.5, 0.35], E); to([0.7, 0.1], Math.max(h, S) * 0.7); to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
+    const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = thumbOf(fo, pL, w2[0], true), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
+    this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
+    this.fist.visible = Wi === 1 && C > 0.35; this.palm.visible = !this.fist.visible;
+    return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
   }
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {
     const a = new Float32Array(288); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow], i); return a;
+    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow, this.fist.visible ? 1 : 0], i); return a;
   }
   replay(a, b, k) {
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]);
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible;
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1);

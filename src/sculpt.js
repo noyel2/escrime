@@ -80,14 +80,16 @@ export function shade(geo, field, k = 1) {
   geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
 }
 
-/** Attache chaque point aux os voisins. bones : { nom: [[a, b], …] }, dans l'ordre du squelette. */
-export function weigh(geo, order, segs, hold) {
+/** `level(y)` : partage bassin / ventre / cage selon la seule hauteur, pour que toutes les couches du buste bougent d'un bloc.
+ *  Attache chaque point aux os voisins. bones : { nom: [[a, b], …] }, dans l'ordre du squelette. */
+export function weigh(geo, order, segs, hold, level) {
   const p = geo.attributes.position, I = new Uint16Array(p.count * 4), W = new Float32Array(p.count * 4), names = Object.keys(segs);
   const dist = (x, y, z, [a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz))); return sqrt((x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2 + (z - a[2] - dz * t) ** 2); };
   for (let i = 0; i < p.count; i++) {
-    const w = names.map((n) => { let d = 9; for (const s of segs[n]) d = min(d, dist(p.getX(i), p.getY(i), p.getZ(i), s)); return [order.indexOf(n), (d + 0.012) ** -7 * (hold ? hold(n, p.getX(i), p.getY(i), p.getZ(i)) : 1)]; }).sort((a, b) => b[1] - a[1]).slice(0, 4);
-    const sum = w.reduce((s, x) => s + x[1], 0);
-    w.forEach(([b, v], k) => { I[i * 4 + k] = b; W[i * 4 + k] = v / sum; });
+    const w = names.map((n) => { let d = 9; for (const s of segs[n]) d = min(d, dist(p.getX(i), p.getY(i), p.getZ(i), s)); return [order.indexOf(n), (d + 0.012) ** -7 * (hold ? hold(n, p.getX(i), p.getY(i), p.getZ(i)) : 1)]; }); if (level) { let t = 0; for (const [, k] of level(0)) { const j = names.indexOf(k); if (j >= 0) { t += w[j][1]; } } for (const [v, k] of level(p.getY(i))) { const j = names.indexOf(k); if (j >= 0) w[j][1] = v * t; } }
+    w.sort((a, b) => b[1] - a[1]);
+    const sum = w.slice(0, 4).reduce((s, x) => s + x[1], 0);
+    w.length = Math.min(4, w.length); w.forEach(([b, v], k) => { I[i * 4 + k] = b; W[i * 4 + k] = v / sum; });
   }
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
   return geo;
