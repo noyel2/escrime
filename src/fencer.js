@@ -1,20 +1,25 @@
 import * as THREE from 'three';
-import { V, vinyl, mesh, lathe } from './shapes.js';
+import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
-import { limb, ball, melt, smin, smax, skin, weigh } from './sculpt.js';
+import { limb, ball, melt, smin, smax, skin, weigh, tailor, shade } from './sculpt.js';
 
 const { lerp, clamp } = THREE.MathUtils;
-const CREAM = '#fbf6ec';
+const CREAM = '#fbf6ee';
 export { BLADE };
 
 /** Matière dont les motifs sont peints à partir de la pose de repos (vRest) : nets à toute distance. */
 function painted(color, paint, uniforms = {}, o = {}) {
-  const m = vinyl(color, o);
+  const m = cloth(color, o);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
     const decl = Object.entries(uniforms).map(([k, u]) => `uniform ${u.value.isTexture ? 'sampler2D' : u.value.isColor ? 'vec3' : u.value.isVector4 ? 'vec4' : 'float'} ${k};`).join('\n');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${decl}\nfloat edge(float d){float w=fwidth(d)*.7+1e-5;return smoothstep(-w,w,d);}\nfloat line(float d,float r){return 1.-edge(abs(d)-r);}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${decl}\nfloat edge(float d){float w=fwidth(d)*.7+1e-5;return smoothstep(-w,w,d);}\nfloat line(float d,float r){return 1.-edge(abs(d)-r);}
+float fold(float d,float r){float w=fwidth(d)*1.6,q=r*r+w*w;return exp(-d*d/q)*r/sqrt(q)*(1.-smoothstep(r*.8,r*2.5,w));}
+float gHgt=0.;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection;
+        vec3 gr = sign(det) * (dFdx(gHgt) * r1 + dFdy(gHgt) * r2); normal = normalize(abs(det) * normal + gr); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vRest; vec3 c = diffuseColor.rgb; ${paint} diffuseColor.rgb = c; }`);
   };
   m.customProgramCacheKey = () => paint;
@@ -49,7 +54,7 @@ export function epee(color) {
 }
 
 // ---------------------------------------------------------------- Tête
-const HR = 0.01;       // finesse de sculpture de la tête
+const HEAD = 1.27, HR = 0.01;       // finesse de sculpture de la tête
 function makeHead(o) {
   const g = new THREE.Group(), b = o.build, J = b.jaw, F = o.femme ? 1 : 0, parts = { lids: [], brows: [], eyes: [] };
   const face = melt([
@@ -61,7 +66,7 @@ function makeHead(o) {
     [ball([-0.015, -0.02, 0.126], 0.011, 0.009, 0.011), 0.01], [ball([0.015, -0.02, 0.126], 0.011, 0.009, 0.011), 0.01],
     [limb([-0.017, -0.066, 0.106], [0.017, -0.066, 0.106], 0.0075, 0.0075), 0.014],
     [ball([-0.115, 0.012, -0.012], 0.014, 0.032, 0.022), 0.012], [ball([0.115, 0.012, -0.012], 0.014, 0.032, 0.022), 0.012],
-    [limb([0, -0.02, -0.025], [0, -0.25, -0.03], b.neck * 0.95, b.neck * 1.08), 0.05],
+    [limb([0, -0.02, -0.025], [0, -0.25, -0.03], b.neck * 0.78, b.neck * 0.8), 0.05],
   ]);
   const tone = new THREE.Color(o.skin), warm = tone.clone().lerp(new THREE.Color('#e2523c'), 0.3), lip = tone.clone().lerp(new THREE.Color('#b8323a'), F ? 0.6 : 0.32);
   mesh(skin(face, [-0.15, -0.21, -0.17], [0.15, 0.19, 0.18], HR), painted(o.skin, `
@@ -85,30 +90,41 @@ function makeHead(o) {
   const wig = (l) => mesh(skin((x, y, z) => smax(smin(smax(crown(x, y, z) - cap, line(x, y, z), 0.014), l(x, y, z), 0.022), z + 0.035 + y * 0.2, 0.01), [-0.18, -0.16, -0.29], [0.18, 0.24, 0.14], HR), hair, g);
   parts.under = wig(S === 'queue' ? melt(top.slice(0, 2)) : S === 'carre' ? melt([top[1], top[4]]) : S === 'boucles' ? melt(top.filter((_, i) => i > 12)) : () => 9);   // tassés sous le masque
   const mask = makeMask(o); g.add(mask); parts.mask = mask;
-  g.scale.setScalar(b.head * 1.06); g.userData = parts;
+  g.scale.setScalar(b.head * HEAD); g.userData = parts;
   return g;
 }
 
 // ---------------------------------------------------------------- Masque
-/** Un vrai masque : treillis d'acier bombé et opaque, bourrelet, grande bavette blanche, languette et sangle à l'arrière. */
+/** Motif peint sur le treillis : chaque tireur a le sien. t : teinte du motif, q : position sur la face. */
+const PAINT = {
+  nu: '', bandes: 't = max(t, line(ax-.036,.016));', moustache: 'vec2 m = vec2(ax-.034, p.y+.03+ax*ax*7.); t = max(t, 1.-edge(length(m*vec2(1.,2.1-ax*8.))-.036));',
+  sabre: 't = max(t, line(p.x*.8+p.y*.6-.02,.022)); t = max(t, line(p.x*.8+p.y*.6+.034,.007));', chevron: 't = max(t, line(p.y-ax*.9+.03,.017)); t = max(t, line(p.y-ax*.9-.022,.008));', croix: 't = max(t, line(ax,.011)); t = max(t, line(p.y-.035,.011));', moitie: 't = max(t, edge(p.x-.006));',
+};
+/** Un vrai masque : treillis d'acier bombé et opaque, jonc, coque matelassée, large bavette souple, languette et sangle. */
 function makeMask(o) {
-  const m = new THREE.Group(), egg = (k) => { const f = ball([0, 0.004, 0.002], 0.148 + k, 0.178 + k, 0.212 + k); return (x, y, z) => f(x * (1 + Math.max(0, -y) * 1.3), y, z + Math.abs(x) * 0.34 * Math.max(0, Math.min(1, z * 8))); };
-  const slant = (y, z) => z + y * 0.2, cage = egg(0), pad = egg(0.011);
-  // Treillis : acier sombre, mailles fines, arête centrale
-  mesh(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.118 - y, 0.01), [-0.17, -0.14, -0.08], [0.17, 0.2, 0.22], 0.0085), painted('#8a92a0', `
-      vec2 q = vec2(atan(p.x, p.z+.06)*21., (p.y-abs(p.x)*.1)*150.), w = fwidth(q); float far = 1.-smoothstep(.25,.9,max(w.x,w.y));
-      vec2 g = abs(fract(q)-.5)*2.; float hole = smoothstep(.2,.5,1.-g.x)*smoothstep(.2,.5,1.-g.y);
-      c = mix(c*.62, mix(c*1.3, c*.13, hole), far);`, {}, { roughness: 0.62, metalness: 0.45, sheen: 0 }), m);
-  // Bourrelet et côtés matelassés, d'une pièce avec la bavette
-  const bib = melt([[ball([0, -0.142, 0.062], 0.138, 0.062, 0.13), 0.01], [ball([0, -0.215, 0.092], 0.112, 0.085, 0.07), 0.07], [ball([0, -0.29, 0.1], 0.052, 0.06, 0.036), 0.07]]);
-  const cloth = (x, y, z) => { const band = smax(smax(pad(x, y, z), slant(y, z) - 0.026, 0.012), -0.062 - slant(y, z), 0.012); return smax(smin(band, smax(bib(x, y, z), y + 0.1 + z * 0.12, 0.014), 0.03), -0.075 - z, 0.012); };
-  mesh(skin(cloth, [-0.18, -0.37, -0.11], [0.18, 0.21, 0.23], 0.009), painted(CREAM, `
-      float s = p.z + p.y*.2, b = step(-.1, p.y); c = mix(c, uA, edge(.008-s)*smoothstep(-.125,-.115,p.y)); c = mix(c, uB, line(s-.008,.003)*b);
-      float k = length(vec2(p.x/.12,(p.y+.12)/.2)); c = mix(c, uA, edge(k-.93)*(1.-b)); c *= 1.-.16*(line(k-.72,.012)+line(k-.42,.012))*(1.-b);`, { uA: col(o.color), uB: col(o.trim) }), m);
+  const m = new THREE.Group(), egg = (k) => { const f = ball([0, 0.012, 0.006], 0.142 + k, 0.166 + k, 0.176 + k); return (x, y, z) => f(x * (1 + Math.max(0, -y) * 0.9), y, z + Math.abs(x) * 0.2 * Math.max(0, Math.min(1, z * 8))); };
+  const slant = (y, z) => z + y * 0.16 - 0.012, cage = egg(0), pad = egg(0.017), M = o.mask || {};
+  const zb = Math.max(0, o.build.cd - 0.125) * 0.75, bibBall = tailor([[-0.34, 0.03, 0.06, 0.06 + zb], [-0.29, 0.082, 0.096, 0.052 + zb], [-0.23, 0.112, 0.118, 0.04 + zb * 0.8], [-0.16, 0.124, 0.134, 0.028 + zb * 0.4], [-0.08, 0.121, 0.146, 0.016]], 2.1), rise = (x, z) => -0.17 - 0.13 * Math.max(0, Math.min(1, (z + 0.02) / 0.13)) + x * x * 3, bib = (x, y, z) => smax(smax(smax(bibBall(x, y, z), y + 0.098 + z * 0.1, 0.012), rise(x, z) - y, 0.014), -0.03 - z, 0.014);
+  const shell = (x, y, z) => smax(smax(pad(x, y, z), slant(y, z) - 0.02, 0.01), -0.088 - slant(y, z), 0.012);
+  const all = (x, y, z) => Math.min(cage(x, y, z), shell(x, y, z), bib(x, y, z));
+  // Treillis : acier sombre, mailles fines, arête centrale, motif peint
+  mesh(shade(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.13 - y, 0.01), [-0.17, -0.16, -0.08], [0.17, 0.2, 0.2], 0.0085), all, 0.8), painted(M.mesh || '#7d8594', `
+      float ax = abs(p.x), t = 0.; ${PAINT[M.motif || 'nu']} c = mix(c, uP, t*.92);
+      vec2 q = vec2(atan(p.x, p.z+.06)*23., (p.y-abs(p.x)*.1)*165.), w = fwidth(q); float far = 1.-smoothstep(.2,.7,max(w.x,w.y));
+      vec2 g = abs(fract(q)-.5)*2.; float hole = smoothstep(.25,.55,1.-g.x)*smoothstep(.25,.55,1.-g.y);
+      c = mix(c*.72, mix(c*1.25, c*.2, hole), far);`, { uP: col(M.color || o.trim) }, { roughness: 0.5, metalness: 0.25, sheen: 0, vertexColors: true }), m);
+  // Coque matelassée et jonc de couleur autour du treillis
+  mesh(shade(skin(shell, [-0.19, -0.2, -0.12], [0.19, 0.22, 0.1], 0.0085), all, 0.7), painted(M.shell || CREAM, `
+      float s = p.z + p.y*.16 - .012; c = mix(c, uA, edge(s-.001)); gHgt -= .004*fold(s-.001,.004); gHgt -= .003*fold(s+.045,.004); c *= 1.-.2*line(s+.045,.0014);`, { uA: col(o.color) }, { vertexColors: true }), m);
+  // Bavette : épaisse, arrondie, bordée d'un galon
+  mesh(shade(skin(bib, [-0.18, -0.37, -0.12], [0.18, -0.05, 0.2], 0.009), all, 0.8), painted(M.bib || CREAM, `
+      float e = p.y+.17+.13*clamp((p.z+.02)/.13,0.,1.)-p.x*p.x*3.-.018;
+      c = mix(c, uA, 1.-edge(e)); gHgt -= .004*fold(e,.004); c *= 1.-.22*line(e-.012,.0012);
+      if (p.z>0.) { float w = length(vec2(p.x/.07,(p.y+.1)/.135))-1.; c *= 1.-.16*line(w,.012); gHgt -= .003*fold(w*.09,.004); }`, { uA: col(o.color) }, { vertexColors: true }), m);
   // Languette souple qui tient la nuque, sangle
-  const dark = vinyl('#2b2f3a'), tongue = melt([[limb([0, 0.178, -0.04], [0, 0.14, -0.118], 0.007), 0.02], [limb([0, 0.14, -0.118], [0, 0.062, -0.156], 0.007), 0.03], [limb([0, 0.062, -0.156], [0, -0.012, -0.155], 0.007), 0.03]]);
-  mesh(skin((x, y, z) => tongue(Math.sign(x) * Math.max(0, Math.abs(x) - 0.018), y, z), [-0.06, -0.07, -0.21], [0.06, 0.21, 0.0], 0.008), dark, m);
-  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.7, 0, 0.7, 1].map((t) => V(t * 0.14, 0.012, -0.03 - Math.sqrt(1 - t * t) * 0.13))), 40, 0.012, 8), dark, m, null, null, [1, 1, 1]);
+  const dark = cloth('#2b2f3a'), tongue = melt([[limb([0, 0.18, -0.04], [0, 0.14, -0.125], 0.008), 0.005], [limb([0, 0.14, -0.125], [0, 0.062, -0.162], 0.008), 0.005], [limb([0, 0.062, -0.162], [0, -0.012, -0.16], 0.008), 0.005]]);
+  mesh(skin((x, y, z) => tongue(Math.sign(x) * Math.max(0, Math.abs(x) - 0.022), y, z), [-0.06, -0.07, -0.21], [0.06, 0.22, 0.0], 0.008), dark, m);
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.7, 0, 0.7, 1].map((t) => V(t * 0.137, 0.012, -0.03 - Math.sqrt(1 - t * t) * 0.138))), 40, 0.0095, 8), cloth(o.color), m);
   return m;
 }
 
@@ -120,10 +136,10 @@ function glove(mat, side) {
   return new THREE.Mesh(skin(melt(f), [-0.07, -0.07, -0.07], [0.07, 0.07, 0.08], 0.0062), mat);
 }
 function openHand(mat, side) {
-  const f = [[ball([0, -0.045, 0], 0.036, 0.046, 0.019), 0.01], [limb([0, 0.02, 0], [0, -0.03, 0], 0.026, 0.03), 0.02]];
-  for (let i = 0; i < 4; i++) { const x = side * (0.027 - i * 0.018), l = [0.038, 0.045, 0.042, 0.032][i]; f.push([limb([x, -0.078, 0], [x * 1.1, -0.078 - l * 0.7, 0.006], 0.0108, 0.01), 0.008], [limb([x * 1.1, -0.078 - l * 0.7, 0.006], [x * 1.05, -0.078 - l * 1.25, 0.026], 0.01, 0.0085), 0.006]); }
-  f.push([limb([side * 0.03, -0.03, 0.004], [side * 0.052, -0.075, 0.022], 0.0145, 0.0105), 0.014]);
-  return new THREE.Mesh(skin(melt(f), [-0.08, -0.17, -0.05], [0.08, 0.05, 0.06], 0.0062), mat);
+  const f = [[ball([0, -0.042, 0], 0.034, 0.046, 0.0185), 0.01], [limb([0, 0.03, 0], [0, -0.03, 0], 0.024, 0.027), 0.025]];
+  for (let i = 0; i < 4; i++) { const x = side * (0.0245 - i * 0.0165), l = [0.03, 0.035, 0.033, 0.026][i], k = 0.004 * i; f.push([limb([x, -0.072, 0], [x * 1.04, -0.078 - l, 0.008 + k], 0.0105, 0.0098), 0.012], [limb([x * 1.04, -0.078 - l, 0.008 + k], [x, -0.08 - l * 1.85, 0.03 + k], 0.0098, 0.0082), 0.006]); }
+  f.push([limb([side * 0.024, -0.022, 0.006], [side * 0.045, -0.058, 0.024], 0.0145, 0.012), 0.016], [limb([side * 0.045, -0.058, 0.024], [side * 0.043, -0.088, 0.034], 0.0115, 0.0092), 0.006]);
+  return new THREE.Mesh(skin(melt(f), [-0.08, -0.18, -0.05], [0.08, 0.06, 0.07], 0.0055), mat);
 }
 
 // ---------------------------------------------------------------- Corps
@@ -154,14 +170,22 @@ function rig(b) {
   return R;
 }
 
+/** Les coupes de veste : de grands aplats nets, comme de vrais panneaux de tissu. */
+const CUTS = {
+  uni: '',
+  flancs: 'float fl = ax-uE.z*.62-(k-.4)*(k-.4)*.08; float w1 = edge(fl)*(1.-step(uD.x*.97,ax)*step(.62,k)); c = mix(c, uA, w1*(1.-arm)); gHgt -= .004*fold(fl,.005)*(1.-arm); c = mix(c, uA, arm*line(al-uD.z*.62,.03)); c = mix(c, uB, arm*line(al-uD.z*.62-.042,.006));',
+  diagonale: 'float dg = p.x*.62+(min(p.y,uD.y+.02)-uD.y)*.62+.05; float a1 = edge(dg); c = mix(c, uA, a1*(1.-arm)); c = mix(c, uB, line(dg+.018,.006)*(1.-arm)); gHgt -= .004*fold(dg,.005)*(1.-arm); c = mix(c, uA, arm*step(0.,p.x));',
+  manches: 'c = mix(c, uA, edge(s1)*step(.5,k)*(1.-arm)+arm); c = mix(c, uW, arm*line(al-uD.z*.5,.018)); c = mix(c, uB, arm*line(al-uD.z*.5-.03,.005)); c = mix(c, uB, arm*line(al-uD.z*.5+.03,.005)); c = mix(c, uA, (1.-edge(hem-.022)));',
+  chevrons: 'float v = p.y-uD.y+uE.y*.16-ax*.55; c = mix(c, uA, edge(v)*(1.-arm)); c = mix(c, uB, line(v+.022,.006)*(1.-arm)); c = mix(c, uA, line(v+.052,.014)*(1.-arm)); gHgt -= .004*fold(v,.005)*(1.-arm); c = mix(c, uA, arm*(1.-edge(al-uD.z*.8))); c = mix(c, uB, arm*line(al-uD.z*.8-.02,.006));',
+};
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
     Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, steel: 0, bow: [0, 0, 0], s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
-    this.chestY = (b.leg * 0.86 + b.tor * 0.62);
-    const y = (k) => b.leg + b.tor * k, F = o.femme ? 1 : 0, G = 0.0155;
+    const G = 0.0145; this.chestY = (b.leg * 0.86 + b.tor * 0.62);
+    const y = (k) => b.leg + b.tor * k, F = o.femme ? 1 : 0;
 
     // Squelette à plat : chaque os reçoit directement son repère
     const bk = V(0, 0, -1), fw = V(0, 0, 1);
@@ -173,54 +197,80 @@ export class Fencer {
     const S = {}; for (const k of ['R', 'L']) Object.assign(S, { ['arm' + k]: [[A(R['sh' + k]), A(R['el' + k])]], ['fore' + k]: [[A(R['el' + k]), A(R['wr' + k])]], ['thigh' + k]: [[A(R['hp' + k]), A(R['kn' + k])]], ['shin' + k]: [[A(R['kn' + k]), A(R['an' + k])]] });
     const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.16), 0]]], chest: [[[0, y(0.36), 0], [0, y(1), 0]], [[-b.sw * 0.62, y(0.84), 0], [b.sw * 0.62, y(0.84), 0]], [[-b.cw * 0.5, y(0.6), 0], [b.cw * 0.5, y(0.6), 0]]] };
 
-    // Veste : cage, pectoraux, dorsaux, épaules et manches fondus d'un seul tenant
-    const jac = [
-      [ball([0, y(0.62), -0.004], b.cw, b.tor * 0.4, b.cd), 0.05], [ball([0, y(0.24), 0.004], b.ww, b.tor * 0.36, b.wd), 0.09], [ball([0, y(-0.05), -0.004], b.hw * 1.04, b.tor * 0.26, b.hd * 1.05), 0.07],
-      [limb([-b.sw * 0.7, y(0.87), -0.012], [b.sw * 0.7, y(0.87), -0.012], b.arm * 0.95), 0.07], [limb([0, y(0.84), -0.02], [0, y(1.08), -0.014], b.neck * 1.45, b.neck * 1.12), 0.06],
-    ];
-    for (const [k, s] of [['R', -1], ['L', 1]]) jac.push(
-      [ball([s * b.cw * 0.45, y(0.69 - 0.05 * F), b.cd * 0.72], b.pec * 1.12, b.pec * (0.8 + 0.1 * F), b.pec * (0.62 + 0.32 * F)), 0.045], [ball([s * b.cw * 0.62, y(0.55), -b.cd * 0.38], b.cw * 0.42, b.tor * 0.24, b.cd * 0.62), 0.06],
-      [ball([s * (b.sw + 0.008), y(0.855), -0.005], b.arm * 1.2, b.arm * 1.16, b.arm * 1.16), 0.05], [limb(A(R['sh' + k]), A(R['el' + k]), b.arm, b.arm * 0.76, b.arm * 0.16, 0.48), 0.035], [limb(A(R['el' + k]), A(R['wr' + k]), b.arm * 0.78, b.fore * 0.74, b.fore * 0.24, 0.26), 0.03]);
-    const jacket = melt(jac), cutN = y(1.13), cutH = y(-0.22);
-    const folds = (x, yy, z) => 0.0028 * Math.sin(yy * 95 + x * 30 + Math.sin(z * 40)) * Math.exp(-(((yy - y(0.2)) / 0.07) ** 2)) * (Math.abs(x) < b.hw * 1.3 ? 1 : 0);
-    const back = this.back(o), X = b.cw + b.arm + b.tor * 0.8;
-    wear(skin((x, yy, z) => { let d = jacket(x, yy, z) + folds(x, yy, z); d = smax(d, yy - cutN, 0.012); return smax(d, cutH - yy + Math.min(x * x, 0.05) * 1.1, 0.014); }, [-X, y(-0.36), -0.26], [X, y(1.2), 0.3], G),
-      painted(CREAM, `
-        float ax = abs(p.x), yoke = p.y - (uY.x - ax*.32 + (p.z>0. ? .0 : .012)), sleeve = ax - uY.z;
-        float al = (ax-uY.z)*.72 - (p.y-uSh.x)*.69, arm = step(uY.z*.98,ax)*step(0.,al), z1 = max(edge(yoke), arm)*(1.-edge(al-uSh.y));
-        c = mix(c, uA, z1*(1.-edge(p.y-uY.w))); c = mix(c, uB, line(al-uSh.y-.016,.0055)*step(uY.z,ax));
-        c = mix(c, uB, line(yoke+.017,.0042)*(1.-arm));
-        c = mix(c, uA, edge(uY.y+.014+min(p.x*p.x,.05)*1.1-p.y));
-        float zip = p.x - .052 - (p.y-uY.x)*.05; if (p.z>0.) { c *= 1.-.3*line(zip,.0016)*(1.-edge(yoke+.02)); c = mix(c, uB, line(zip-.007,.0022)*(1.-edge(yoke+.02))*step(uY.y+.03,p.y)); }
-        c *= 1.-.13*line(ax-uY.z*.72+(uY.x-p.y)*.14,.0014)*(1.-edge(yoke+.02));
-        if (p.z<0.) { vec2 q = vec2(.5-p.x/.24*.5*1.6, (p.y-uBackY)/.13+.5); if (q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) c = mix(c, uA, texture2D(uBack,q).a); }`,
-      { uA: col(o.color), uB: col(o.trim), uY: { value: new THREE.Vector4(y(0.83), cutH, b.sw, cutN - 0.012) }, uSh: { value: new THREE.Vector4(y(0.86), R.up * 0.62, 0, 0) }, uBack: { value: back }, uBackY: { value: y(0.47) } }), { ...trunk, armR: S.armR, foreR: S.foreR, armL: S.armL, foreL: S.foreL });
-
-    // Culotte, bas et chaussures
-    const br = [[ball([0, y(-0.06), -0.005], b.hw * 0.98, b.tor * 0.24, b.hd), 0.05]], so = [], feet = [];
-    for (const [k, s] of [['R', -1], ['L', 1]]) {
-      const h = R['hp' + k], n = R['kn' + k], a = R['an' + k], low = n.clone().lerp(a, 0.24);
-      br.push([ball([h.x * 1.02, y(-0.13), -b.hd * 0.5], b.hw * 0.56, b.tor * 0.17, b.hd * 0.68), 0.05], [limb(A(h), A(n), b.thigh, b.calf * 1.08, b.thigh * 0.1, 0.32), 0.035], [limb(A(n), A(low), b.calf * 1.1, b.calf * 1.04), 0.03]);
-      so.push([limb([n.x, n.y, n.z], A(a), b.calf * 0.9, b.calf * 0.58), 0.004], [limb([lerp(n.x, a.x, 0.2), lerp(n.y, a.y, 0.2), -b.calf * 0.28], [lerp(n.x, a.x, 0.52), lerp(n.y, a.y, 0.52), -b.calf * 0.14], b.calf * 0.78, b.calf * 0.55), 0.05]);
-      feet.push([limb([a.x, 0.047, -0.045], [a.x + s * 0.012, 0.04, 0.125], 0.047, 0.043), 0.02], [limb([a.x, 0.055, -0.018], [a.x, 0.105, -0.012], 0.047, b.calf * 0.7 + 0.008), 0.03], [limb([a.x, 0.075, 0.03], [a.x + s * 0.006, 0.048, 0.09], 0.036, 0.036), 0.03]);
+    // --- La tenue : des vêtements taillés, posés les uns sur les autres -----------------
+    const L = R.up + R.fore, dress = o.dress || {}, X = b.sw + L * 0.72 + 0.1;
+    const cut = [[-0.42, b.hw * 1.24 + 0.018, b.hd * 1.24 + 0.018, -0.008], [-0.2, b.hw * 1.14 + 0.018, b.hd * 1.17 + 0.018, -0.008], [0.02, b.hw * 1.0, b.hd * 1.05, -0.002], [0.26, b.ww, b.wd * 1.06, b.belly || 0.004], [0.6, b.cw, b.cd, (b.belly || 0) * 0.35], [0.84, b.cw * 0.86, b.cd * 0.86, -0.008], [0.98, b.neck * 1.75, b.neck * 1.6, -0.014], [1.2, b.neck * 1.35, b.neck * 1.35, -0.01]].map(([k, ...r]) => [y(k), ...r]);
+    const trunkCut = tailor(cut, 2.35), arms = [];
+    for (const k of ['R', 'L']) {
+      const s = k === 'R' ? -1 : 1, sh = R['sh' + k], e = R['el' + k], w = R['wr' + k];
+      arms.push([limb([s * b.sw * 0.45, y(0.9), -0.008], A(sh), b.arm * 0.9, b.arm * 0.98), 0.06], [limb(A(sh), A(e), b.arm, b.arm * 0.9), 0.03], [limb(A(e), A(w), b.arm * 0.9, b.fore * (s < 0 ? 0.74 : 1.02)), 0.02]);
     }
-    const W = b.hw + 0.16, kn = R.knR.y;
-    wear(skin(melt(br), [-W, kn - R.shin * 0.42, -0.24], [W, y(0.22), 0.2], G), painted(CREAM, `
-        float ax = abs(p.x), cuff = p.y - uK; c = mix(c, uA, 1.-edge(cuff)); c *= 1.-.2*line(cuff-.012,.0014);
-        float st = p.z - .004; c = mix(c, uA, line(st,.0125)*edge(ax-uW-(uK2-p.y)*.06)*edge(cuff)); c = mix(c, uB, line(abs(st)-.018,.0022)*edge(ax-uW-(uK2-p.y)*.06)*edge(cuff));`,
-      { uA: col(o.color), uB: col(o.trim), uK: { value: lerp(kn, R.anR.y, 0.24) - b.calf * 0.72 }, uK2: { value: R.H }, uW: { value: b.hw * 0.62 } }), { pelvis: trunk.pelvis, thighR: S.thighR, shinR: S.shinR, thighL: S.thighL, shinL: S.shinL });
-    wear(skin(melt(so), [-W - 0.04, 0.03, -0.18], [W + 0.04, kn + 0.07, 0.14], 0.011), painted(o.color, 'c = mix(c, uB, line(p.y-uK,.008)); c = mix(c, vec3(1.,.97,.92), line(p.y-uK+.022,.0045));', { uB: col(o.trim), uK: { value: lerp(kn, R.anR.y, 0.42) } }), { shinR: S.shinR, shinL: S.shinL });
-    wear(skin((x, yy, z) => smax(melt(feet)(x, yy, z), 0.002 - yy, 0.012), [-W - 0.06, -0.02, -0.13], [W + 0.06, 0.18, 0.2], 0.0095), painted('#ffffff', `
-        float t = p.z - p.y*.5; c = mix(c, uA, line(t-.012,.0085)+line(t+.02,.0085)); c = mix(c, uA, edge(p.y-.118)); c = mix(c, uB, 1.-edge(p.y-.02));`, { uA: col(o.color), uB: col(o.trim) }), { footR: [[[R.anR.x, 0.03, -0.05], [R.anR.x, 0.03, 0.13]]], footL: [[[R.anL.x, 0.03, -0.05], [R.anL.x, 0.03, 0.13]]] });
+    // Deux ou trois vrais plis là où le tissu se tasse : coude, poignet, taille
+    const crease = (t, at, w, n) => Math.sin((t - at) * n) * Math.exp(-(((t - at) / w) ** 2));
+    const along = (x, yy) => (Math.abs(x) - b.sw) * 0.72 - (yy - y(0.86)) * 0.69;
+    const jacketBody = melt([[trunkCut, 0.01], ...arms]), hem = (x) => (dress.gilet ? y(0.04) : y(-0.21) + Math.min(x * x, 0.05) * 0.9);
+    const jacket = (x, yy, z) => {
+      const t = along(x, yy); let d = jacketBody(x, yy, z);
+      if (Math.abs(x) > b.sw) d -= 0.0065 * crease(t + z * 0.45, R.up, 0.045, 88) + 0.003 * (x > 0 ? crease(t, L * 0.9, 0.045, 110) : 0); else d -= 0.0045 * crease(yy + Math.abs(x) * 0.35 + x * 0.12, y(0.2), 0.05, 82);
+      return smax(smax(d, yy - y(1.13), 0.014), hem(x) - yy, 0.016);
+    };
+    // Culotte : bassin et jambes droites, resserrées sous le genou
+    const seat = tailor([[-0.36, b.hw * 0.34, b.hd * 0.42, -0.012], [-0.29, b.hw * 0.74, b.hd * 0.8, -0.012], [-0.17, b.hw * 0.99, b.hd * 1.03, -0.01], [-0.04, b.hw * 1.01, b.hd * 1.04, -0.008], [0.2, b.ww * 0.92, b.wd * 0.9, 0]].map(([k, ...r]) => [y(k), ...r]), 2.3), br = [[seat, 0.02]], so = [], up = [], sole = [], low = {};
+    for (const [k, s] of [['R', -1], ['L', 1]]) {
+      const h = R['hp' + k], n = R['kn' + k], a = R['an' + k], q = low[k] = n.clone().lerp(a, 0.26);
+      br.push([limb(A(h), A(n), b.thigh * 1.02, b.calf * 1.24), 0.075], [limb(A(n), [q.x, q.y, q.z - b.calf * 0.1], b.calf * 1.24, b.calf * 1.2), 0.02]);
+      so.push([limb(A(n), A(a), b.calf * 1.02, b.calf * 0.66), 0.004], [limb([lerp(n.x, a.x, 0.3), lerp(n.y, a.y, 0.3), -b.calf * 0.2], [lerp(n.x, a.x, 0.55), lerp(n.y, a.y, 0.55), -b.calf * 0.1], b.calf * 0.84, b.calf * 0.62), 0.05]);
+      up.push([limb([a.x, 0.062, -0.05], [a.x + s * 0.01, 0.05, 0.118], 0.05, 0.047), 0.02], [limb([a.x, 0.07, -0.022], [a.x, 0.125, -0.016], 0.05, b.calf * 0.66 + 0.012), 0.03], [limb([a.x, 0.1, 0.012], [a.x + s * 0.006, 0.062, 0.09], 0.036, 0.036), 0.03]);
+      const f = limb([a.x, 0.016, -0.05], [a.x + s * 0.012, 0.016, 0.122], 0.055, 0.054); sole.push([(x, yy, z) => smax(f(x, 0.016, z), Math.abs(yy - 0.014) - 0.015, 0.008), 0.004]);
+    }
+    const kn = R.knR.y, cuffY = low.R.y - b.calf * 0.55, legs = melt(br), over = (x) => (dress.gilet ? y(-0.05) : hem(x)), breech = (x, yy, z) => smax(smax(legs(x, yy, z) + 0.05 * Math.max(0, Math.min(1, (yy - over(x) + 0.004) / 0.045)) - 0.0035 * crease(yy + z * 0.3, cuffY + 0.07, 0.04, 90), yy - over(x) - 0.04, 0.014), cuffY - yy, 0.015);
+    const sock = melt(so), upper = melt(up), slab = melt(sole), shoe = (x, yy, z) => smin(smax(upper(x, yy, z), 0.02 - yy, 0.006), slab(x, yy, z), 0.004);
+    // Gilet ou plastron : une épaisseur de plus, avec ses vraies emmanchures
+    const V0 = dress.gilet && { t: 0.02, neck: y(0.76), slope: 1.3, low: y(-0.06), tip: 0.45, ...dress.gilet }; if (V0 && V0.low === undefined) V0.low = y(-0.06);
+    const vest = V0 && ((x, yy, z) => {
+      const ax = Math.abs(x), hole = Math.hypot((ax - b.sw * 1.12) * 1.05, (yy - y(0.8)) * 0.72) - b.arm * 1.42; let d = smax(trunkCut(x, yy, z) - V0.t, yy - y(0.985), 0.01); d = smin(d, smax(jacketBody(x, yy, z) - V0.t * 0.8, ax - b.sw * 0.8, 0.02), 0.02);
+      d = smax(d, -hole, 0.016); if (z > 0) d = smax(d, (yy - V0.neck - ax * V0.slope) * 0.55, 0.016);
+      return smax(d, V0.low - 0.035 * Math.exp(-((ax / 0.1) ** 2)) * Math.max(0, Math.min(1, z * 12)) - yy, 0.018);
+    });
+    const field = (x, yy, z) => { let d = 9; if (yy > y(-0.3)) { d = jacket(x, yy, z); if (vest) d = Math.min(d, vest(x, yy, z)); } if (yy < y(0.25)) d = Math.min(d, breech(x, yy, z)); if (yy < kn + 0.05) d = Math.min(d, sock(x, yy, z)); if (yy < 0.24) d = Math.min(d, shoe(x, yy, z)); return d; };
+    const garb = (f, lo, hi, h, color, paint, u, segs, m) => wear(shade(skin(f, lo, hi, h), field), painted(color, paint, u, { vertexColors: true, ...m }), segs);
+    const U = { uA: col(o.color), uB: col(o.trim), uW: col(CREAM), uD: { value: new THREE.Vector4(b.sw, y(0.86), R.up, L) }, uE: { value: new THREE.Vector4(y(0), y(1) - y(0), b.cw, b.hw) }, uBack: { value: this.back(o) }, uG: col(dress.glove || CREAM) };
+    const body4 = { ...trunk, armR: S.armR, foreR: S.foreR, armL: S.armL, foreL: S.foreL, thighR: S.thighR, thighL: S.thighL }, trunk3 = { ...trunk, thighR: S.thighR, thighL: S.thighL }, shins = { thighR: S.thighR, shinR: S.shinR, thighL: S.thighL, shinL: S.shinL };
+    garb(jacket, [-X, y(-0.32), -0.3], [X, y(1.2), 0.34], G, dress.jacket || CREAM, `
+        float ax = abs(p.x), k = (p.y-uE.x)/uE.y, al = (ax-uD.x)*.72-(p.y-uD.y)*.69, arm = step(uD.x,ax)*step(-.03,al), hem = p.y-(uE.x-${dress.gilet ? '9.' : '.21*uE.y'}+min(ax*ax,.05)*.9), front = step(0.,p.z);
+        // Coutures : emmanchure, côtés, ourlet, poignet
+        c = mix(c, uG, arm*step(p.x,0.)*edge(al-uD.w*.8)); float s1 = ax-uD.x*.97+(p.y-uD.y)*.12, s2 = p.z+.004; gHgt -= .004*fold(s1,.005)*step(.62,k); c *= 1.-.25*line(s1,.0013)*step(.62,k);
+        gHgt -= .003*fold(s2,.004)*(1.-arm)*(1.-step(.62,k)); c *= 1.-.18*line(s2,.0012)*(1.-arm)*(1.-step(.62,k));
+        gHgt -= .003*fold(hem-.022,.004); c *= 1.-.2*line(hem-.022,.0012);
+        float z1 = p.x-.045; if (p.z>0.) { gHgt -= .005*fold(z1,.005)*(1.-arm); c *= 1.-.35*line(z1,.0016)*(1.-arm); }
+        ${CUTS[dress.cut || 'uni']}
+        c = mix(c, uA, edge(k-1.055)*(1.-arm)); gHgt -= .004*fold(k*uE.y-1.055*uE.y,.004)*(1.-arm);
+        if (p.z<0.) { vec2 q = vec2(.5-p.x/.27, (k-.5)*uE.y/.125+.5); if (q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) c = mix(c, ${dress.print || 'uA'}, texture2D(uBack,q).a); }`, U, body4);
+    if (vest) {
+      garb(vest, [-b.sw - 0.12, y(-0.2), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color, `
+        float ax = abs(p.x), k = (p.y-uE.x)/uE.y; ${V0.paint}`, U, trunk3, { roughness: V0.rough || 0.8 });
+      // Boutons : ils vivent sur la cage
+      for (const [bx, bk] of V0.buttons || []) { let z = 0.35; while (z > 0 && vest(bx, y(bk), z) > 0) z -= 0.002; const q = new THREE.SphereGeometry(0.0125, 16, 10).scale(1, 1, 0.55).translate(bx, y(bk), z + 0.002); wear(q, new THREE.MeshStandardMaterial({ color: V0.metal || o.trim, metalness: 0.5, roughness: 0.35 }), trunk); }
+    }
+    const W = b.hw + 0.17;
+    garb(breech, [-W, cuffY - 0.03, -0.27], [W, y(0.12), 0.26], G, dress.breeches || CREAM, `
+        float ax = abs(p.x), cu = p.y-uK; float sd = p.z-.002, out1 = step(uE.w*.55,ax); gHgt -= .003*fold(sd,.004)*out1; c *= 1.-.18*line(sd,.0012)*out1;
+        gHgt -= .004*fold(cu-.03,.004); c *= 1.-.22*line(cu-.03,.0013); ${dress.leg || ''}`, { ...U, uK: { value: cuffY } }, { ...trunk, ...shins });
+    garb(sock, [-W - 0.04, 0.05, -0.18], [W + 0.04, cuffY + 0.05, 0.15], 0.011, dress.sock || o.color, `
+        float u = p.y-uK; ${dress.band ?? 'c = mix(c, uB, line(u+.035,.011)); c = mix(c, uW, line(u+.062,.006));'}`, { ...U, uK: { value: cuffY } }, shins);
+    garb(shoe, [-W - 0.07, -0.02, -0.14], [W + 0.07, 0.2, 0.21], 0.0085, dress.shoe || '#fbf8f1', `
+        float ax = abs(abs(p.x)-uE.y), t = p.z-p.y*.55; c = mix(c, uS, 1.-edge(p.y-.029)); float u = edge(p.y-.03);
+        c = mix(c, uA, u*(1.-edge(p.z+.055))); gHgt -= .003*fold(p.z+.055,.004)*u; float toe = p.z-.092-p.y*.4; gHgt -= .003*fold(toe,.004)*u; c *= 1.-.22*line(toe,.0014)*u;
+        c = mix(c, uA, u*line(t-.035,.0075)); c = mix(c, uA, u*line(t-.005,.0075)); c = mix(c, uA, edge(p.y-.128));`, { ...U, uE: { value: new THREE.Vector4(0, Math.abs(R.anR.x), 0, 0) }, uS: col(dress.sole || o.trim) }, { footR: [[[R.anR.x, 0.03, -0.05], [R.anR.x, 0.03, 0.13]]], footL: [[[R.anL.x, 0.03, -0.05], [R.anL.x, 0.03, 0.13]]] });
 
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
-    this.handR = new THREE.Group(); const gl = glove(vinyl(CREAM), 1), wp = this.weapon = epee(o.color); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
+    this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), 1), wp = this.weapon = epee(o.color); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
     this.handL = openHand(vinyl(o.skin), 1); this.handL.scale.setScalar(hs); this.handL.castShadow = true;
     // Crispin du gant, aligné sur l'avant-bras
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
-    mesh(lathe([[f * 0.98, -0.125], [f * 1.0, -0.12], [f * 0.86, -0.05], [f * 0.76, 0.015]]), vinyl(o.color, { side: THREE.DoubleSide }), this.cuff);
-    mesh(new THREE.TorusGeometry(f * 0.985, 0.005, 8, 36), vinyl(o.trim), this.cuff, V(0, -0.121, 0), [Math.PI / 2, 0, 0]);
+    mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
+    mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
     root.add(this.handR, this.handL, this.cuff);
   }
   back(o) {
@@ -238,6 +288,12 @@ export class Fencer {
     this.springs.hop.x = Math.max(0, this.springs.hop.x);
   }
   put(name, a, b, ref) { const m = this.bones[BONES.indexOf(name)].matrix; frame(a, b, ref, m); m.multiply(NONE); }
+
+  /** Manche : l'épaule et le coude tournent sans jamais vriller le tissu. */
+  sleeve(k, sh, el, wr) {
+    const { tip } = this.now, R = this.R, a0 = R['el' + k].clone().sub(R['sh' + k]).transformDirection(tip), a = el.clone().sub(sh).normalize(), f = wr.clone().sub(el).normalize(), ref = V(0, 0, -1).transformDirection(tip), q = new THREE.Quaternion();
+    this.put('arm' + k, sh, el, ref.applyQuaternion(q.setFromUnitVectors(a0, a))); this.put('fore' + k, el, wr, ref.applyQuaternion(q.setFromUnitVectors(a, f)));
+  }
 
   /** Bond : les deux pieds quittent le sol ensemble. */
   leap(dir) { for (const f of Object.values(this.feet)) { f.t = 0; f.dur = 0.25; f.lift = 0.1; f.from = f.s; f.heel = 0; } this.springs.hop.v += 0.75; this.springs.lean.v += dir * 1.6; }
@@ -309,15 +365,15 @@ export class Fencer {
     }
 
     // Tête : le regard reste sur l'autre pendant que le corps travaille
-    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.15 + 0.1 * b.head, 0.012 + 0.03 * L + 0.02 * D));
+    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.13 + 0.135 * b.head, 0.012 + 0.03 * L + 0.02 * D));
     hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
-    this.now = { K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: K(R.shR) };
+    this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: K(R.shR) };
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
   body() {
     const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, at = (v) => [s * v.x, v.y, z0 - s * v.z];
     const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92;
-    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.165 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
+    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.184 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
   }
   /** Reçoit l'épée simulée et la traduit dans le repère du tireur. */
   wield(w) {
@@ -342,7 +398,7 @@ export class Fencer {
     // En combat, la main et la lame sont celles de la simulation, au millimètre
     if (this.steel > 0 && this.sword) { const { h, d } = this.sword; hand.lerp(h, this.steel); point.lerp(d, this.steel).normalize(); if (this.steel > 0.99) { this.soft.hand.x.copy(h); this.soft.dir.x.copy(d); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); } }
     const sR = K(R.shR), grip = hand.clone().addScaledVector(point, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
-    this.put('armR', sR, eR, pR); this.put('foreR', eR, wR, pR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
+    this.sleeve('R', sR, eR, wR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
     this.handR.quaternion.setFromUnitVectors(Z, point); const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
@@ -352,7 +408,7 @@ export class Fencer {
     hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(V(b.sw + 0.12, sh + 0.46, 0.04), C);
     const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
     const sL = K(R.shL), [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
-    this.put('armL', sL, eL, pL); this.put('foreL', eL, wL, pL);
+    this.sleeve('L', sL, eL, wL);
     const fo = wL.clone().sub(eL).normalize(), curl = V(0, 1, 0).lerp(fo, 0.75 + 0.25 * Math.max(L, C, T, D)).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(frame(V(), curl.negate(), V(0.3, 0.2, 1), new THREE.Matrix4()));
 

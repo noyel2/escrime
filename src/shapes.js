@@ -2,6 +2,10 @@ import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
+/** Tissu : mat, avec un duvet de lumière sur les bords. */
+export function cloth(color, o = {}) {
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.88, sheen: 0.35, sheenRoughness: 0.7, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#fff'), 0.2), ...o });
+}
 /** Matière « figurine » : douce, légèrement satinée. */
 export function vinyl(color, o = {}) {
   return new THREE.MeshPhysicalMaterial({

@@ -49,15 +49,35 @@ export function skin(f, lo, hi, h) {
     if (s !== F[id(i, j, k + 1)] < 0) quad(map[id(i - 1, j - 1, k)], map[id(i, j - 1, k)], map[id(i - 1, j, k)], map[id(i, j, k)], !s);
   }
   const p = new Float32Array(pos), nrm = new Float32Array(p.length), e = 0.003;
-  for (let i = 0; i < p.length; i += 3) for (let r = 0; r < 3; r++) {
-    const x = p[i], y = p[i + 1], z = p[i + 2];
+  for (let i = 0; i < p.length; i += 3) for (let r = 0; r < 4; r++) {
+    const x = p[i], y = p[i + 1], z = p[i + 2]; if (r && r < 3 && abs(f(x, y, z)) < h * 0.03) { r = 2; continue; }   // déjà posé : on passe à la normale
     const X = f(x + e, y, z) - f(x - e, y, z), Y = f(x, y + e, z) - f(x, y - e, z), Z = f(x, y, z + e) - f(x, y, z - e), l = sqrt(X * X + Y * Y + Z * Z) || 1;
-    if (r < 2) { const d = max(-h, min(h, f(x, y, z))) * 0.9; p[i] -= X / l * d; p[i + 1] -= Y / l * d; p[i + 2] -= Z / l * d; }
+    if (r < 3) { const d = max(-h, min(h, f(x, y, z) / max(0.35, l / (2 * e)))) * 0.95; p[i] -= X / l * d; p[i + 1] -= Y / l * d; p[i + 2] -= Z / l * d; }
     else { nrm[i] = X / l; nrm[i + 1] = Y / l; nrm[i + 2] = Z / l; }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setIndex(idx);
   return geo;
+}
+
+/** Vêtement taillé : largeur, profondeur et avancée à chaque hauteur [y, w, d, z], section entre l'ovale et le carré. */
+export function tailor(rows, n = 2.4) {
+  const lo = rows[0][0], hi = rows.at(-1)[0], N = 160, T = [1, 2, 3].map((c) => { const q = new THREE.SplineCurve(rows.map((r) => new THREE.Vector2(r[0], r[c]))), t = new Float32Array(N + 1); const pts = q.getPoints(900); let j = 0; for (let i = 0; i <= N; i++) { const y = lo + (hi - lo) * i / N; while (j < pts.length - 2 && pts[j + 1].x < y) j++; const a = pts[j], b = pts[j + 1]; t[i] = a.y + (b.y - a.y) * max(0, min(1, (y - a.x) / (b.x - a.x || 1))); } return t; });
+  return (x, y, z) => {
+    const u = max(0, min(N - 1e-3, (y - lo) / (hi - lo) * N)), i = floor(u), k = u - i, at = (t) => t[i] + (t[i + 1] - t[i]) * k, w = at(T[0]), d = at(T[1]); z -= at(T[2]); x = abs(x); z = abs(z);
+    const a = (x / w) ** n, b = (z / d) ** n, s = a + b; if (s < 1e-6) return -min(w, d);
+    const f = s ** (1 / n), g = f / s, gx = x > 1e-6 ? a / x * g : 0, gz = z > 1e-6 ? b / z * g : 0, r = max(-min(w, d), (f - 1) / (sqrt(gx * gx + gz * gz) || 1));
+    return smax(r, max(lo - y, y - hi), 0.012);
+  };
+}
+/** Ombres de contact : là où un autre vêtement est tout près, la matière s'assombrit. */
+export function shade(geo, field, k = 1) {
+  const p = geo.attributes.position, n = geo.attributes.normal, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    let o = 0; for (const [d, w] of [[0.02, 0.6], [0.08, 0.55]]) o += w * max(0, min(1, 1 - field(p.getX(i) + n.getX(i) * d, p.getY(i) + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d) / d));
+    const a = max(0.3, 1 - o * k); c[i * 3] = a ** 0.85; c[i * 3 + 1] = a; c[i * 3 + 2] = a ** 0.95;      // une ombre chaude, jamais grise
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
 }
 
 /** Attache chaque point aux os voisins. bones : { nom: [[a, b], …] }, dans l'ordre du squelette. */

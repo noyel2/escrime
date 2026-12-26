@@ -23,11 +23,11 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.42;
+scene.environmentIntensity = 0.24;
 await Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 const world = buildWorld(scene, coarse), FLOOR = 0.1;
 
-const HERO = { build: { leg: 0.92, tor: 0.54, sw: 0.198, cw: 0.184, cd: 0.13, ww: 0.138, wd: 0.108, hw: 0.15, hd: 0.125, arm: 0.066, fore: 0.053, thigh: 0.093, calf: 0.063, neck: 0.06, pec: 0.06, head: 0.98, jaw: 0.083 }, skin: '#efb493', hair: '#4a2c1c', style: 'meche', brow: 1.05, color: '#2563eb', trim: '#142a63', eye: '#5a3a22', back: 'FRA' };
+const HERO = { build: { leg: 0.92, tor: 0.55, sw: 0.194, cw: 0.182, cd: 0.13, ww: 0.146, wd: 0.112, hw: 0.152, hd: 0.125, arm: 0.068, fore: 0.052, thigh: 0.094, calf: 0.061, neck: 0.06, head: 1, jaw: 0.083 }, skin: '#efb493', hair: '#4a2c1c', style: 'meche', brow: 1.05, color: '#2563eb', trim: '#142a63', eye: '#5a3a22', back: 'FRA', mask: { motif: 'nu' }, dress: { cut: 'flancs', sole: '#2563eb' } };
 const hero = new Fencer(HERO); scene.add(hero.root);
 const models = []; let foe = null, index = 0;
 const model = (i) => models[i] ||= (() => { const f = new Fencer(FOES[i].look); f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = FOES[i].bounce; return f; })();

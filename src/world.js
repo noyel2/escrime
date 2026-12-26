@@ -7,7 +7,7 @@ const MINE = new THREE.Color('#2f6bff'), HIS = new THREE.Color('#ff2d3f');
 export function buildWorld(scene, small) {
   const bg = new THREE.Color('#f4694c'), to = bg.clone(), c = new THREE.Color();
   scene.background = bg; scene.fog = new THREE.Fog('#fff', 11, 24); scene.fog.color = bg;
-  const hemi = new THREE.HemisphereLight('#ffffff', '#ffffff', 1.0), key = new THREE.DirectionalLight('#fff1dc', 2.5), rim = new THREE.DirectionalLight('#ffffff', 1.3);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.5), key = new THREE.DirectionalLight('#fff4e6', 3.15), rim = new THREE.DirectionalLight('#ffffff', 1.3);
   key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1536 : 2048); key.shadow.radius = 3; key.shadow.normalBias = 0.022; key.shadow.bias = -0.0004;
   Object.assign(key.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 16 });
   scene.add(hemi, key, key.target, rim, rim.target);
@@ -22,7 +22,7 @@ export function buildWorld(scene, small) {
   const base = vinyl('#ffffff', { roughness: 0.35 }), W = 2.0;
   mesh(new RoundedBoxGeometry(W + 0.36, 0.24, 15, 5, 0.1), base, scene, V(0, -0.045, 0));
   const accent = { value: new THREE.Color() };
-  const top = new THREE.MeshStandardMaterial({ color: '#f7f3ea', roughness: 0.62 });
+  const top = new THREE.MeshLambertMaterial({ color: '#f7f1e4' });   // mate : les ombres s'y posent franchement
   top.onBeforeCompile = (s) => {
     s.uniforms.uA = accent;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
