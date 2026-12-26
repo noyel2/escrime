@@ -1,14 +1,15 @@
 # Touché !
 
-Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Cinq vies pour venir à bout de chacun.
+Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Premier à cinq touches.
 
-L'épée suit le pouce. Deux gestes suffisent :
+Tout se pilote d'un pouce, posé n'importe où :
 
-1. **Balayer la lame adverse** pour l'écarter, au repos ou quand elle brille.
-2. **Toucher la cible dorée** pour piquer, jusqu'à trois fois de suite.
+- **Glisser** haut ou bas pour avancer et rompre, à gauche ou à droite pour placer sa lame.
+- **Coup sec vers le haut** : la fente. **Coup sec vers le bas** : la retraite.
 
-Le combat ne s'arrête jamais. Il y a aussi les rafales (une parade par coup), les lames
-bloquées (frotter pour repousser) et l'Assaut, quand la fougue est pleine : on frappe partout.
+La parade n'est pas un bouton : il suffit que ta lame soit du côté où la sienne arrive. On touche
+quand on est à portée et que la ligne visée est ouverte. L'arbitre raconte chaque phrase d'armes,
+revue de profil au ralenti. Au clavier : flèches, Espace pour la fente, Maj pour rompre.
 
 ```bash
 npm install
@@ -19,6 +20,7 @@ npm run build   # dist/index.html, un seul fichier
 
 - `src/duel.js` : règles du duel, sans rendu
 - `src/foes.js` : caractère, difficulté et allure des adversaires
-- `src/audio.js` : sons et musique, entièrement synthétisés
+- `src/audio.js` : sons, entièrement synthétisés
 - `src/fencer.js`, `src/world.js` : personnages et décor
-- `src/main.js` : caméra, pouce, bras du joueur, prise en main, menus
+- `src/thumb.js` : gestes du pouce
+- `src/main.js` : caméra, ralenti, leçon, menus

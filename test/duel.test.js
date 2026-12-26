@@ -1,64 +1,61 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Duel, LIVES } from '../src/duel.js';
+import { Duel, REACH, TOUCHES } from '../src/duel.js';
 import { FOES } from '../src/foes.js';
 
-const plain = { ...FOES[0], life: 8, slip: 0, save: 0, flurry: 0, trick: 0, drop: 0 };
-const make = (over) => { const ev = []; return [new Duel({ ...plain, ...over }, (t) => ev.push(t)), ev]; };
-const until = (d, s) => { for (let i = 0; i < 9999 && d.o.state !== s && !d.over; i++) d.step(1 / 120); };
-const run = (d, s) => { for (let i = 0; i < s * 120; i++) d.step(1 / 120); };
+const make = (over = {}, calm = true) => { const ev = []; const d = new Duel({ ...FOES[0], reflex: 0, change: 0, track: 0, riposte: 0, ...over }, (t, x) => ev.push([t, x])); d.calm = calm; return [d, ev]; };
+const run = (d, s) => { for (let i = 0; i < s * 120 && !d.over; i++) d.step(1 / 120); };
+const at = (d, gap, g) => { d.me.z = -gap / 2; d.him.z = gap / 2; d.him.g = d.him.want = g; d.shift = 99; };
+const last = (ev) => ev.at(-1);
 
-test('écarter la lame, puis enchaîner trois touches sans pause', () => {
-  const [d] = make(); run(d, 0.2); d.swipe(1); for (let i = 0; i < 3; i++) { until(d, 'open'); d.tap(true); run(d, 0.12); }
-  assert.equal(d.him, 5); assert.equal(d.combo, 3); assert.equal(d.over, false);
+test('fente à portée dans la ligne ouverte : touche', () => { const [d, ev] = make(); at(d, 2.2, -0.75); d.lunge(1); run(d, 0.4); assert.equal(last(ev)[0], 'touch'); assert.ok(last(ev)[1].me); });
+test('fente dans la ligne fermée : parée', () => { const [d, ev] = make(); at(d, 2.2, 0.75); d.lunge(1); run(d, 0.4); assert.ok(ev.some((e) => e[0] === 'parried')); assert.ok(!d.over); });
+test('fente hors de portée : trop court', () => { const [d, ev] = make(); at(d, REACH + 0.2, -0.75); d.lunge(1); run(d, 0.4); assert.ok(ev.some((e) => e[0] === 'short')); });
+test('aller chercher sa lame pare, puis la riposte touche', () => {
+  const [d, ev] = make(); at(d, 2.3, 0); d.prepare(1, 'attaque', -1); run(d, 0.3); d.input.hand = -1; run(d, 0.55); assert.ok(ev.some((e) => e[0] === 'parade'));
+  d.lunge(); run(d, 0.4); assert.ok(last(ev)[1].me); assert.equal(d.stats.ripostes, 1); assert.match(d.phrase('Gaston'), /parade de quarte, ta riposte/);
 });
-test('parer ouvre l’adversaire, ne rien faire coûte une vie', () => {
-  const [d] = make(); until(d, 'strike'); d.swipe(-1); assert.equal(d.o.state, 'open');
-  const [e] = make(); until(e, 'strike'); run(e, 1.2); assert.equal(e.me, LIVES - 1); assert.equal(e.streak, 0);
+test('ne pas bouger : il touche', () => { const [d, ev] = make(); at(d, 2.3, 0); d.prepare(1, 'attaque', -1); run(d, 1); assert.ok(last(ev)[1].him); });
+test('rompre fait tomber son attaque trop court, et il reste à découvert', () => {
+  const [d, ev] = make(); at(d, 2.4, 0); d.prepare(1, 'attaque', -1); run(d, 0.5); d.retreat(); run(d, 0.3); assert.ok(ev.some((e) => e[0] === 'foeShort')); assert.ok(d.him.open);
 });
-test('une rafale demande une parade par coup', () => {
-  const [d, ev] = make({ flurry: 1, burst: 1 }); until(d, 'strike'); assert.equal(d.left, 1); d.swipe(1); assert.equal(d.o.state, 'wind'); until(d, 'strike'); d.swipe(1);
-  assert.equal(d.o.state, 'open'); assert.equal(ev.filter((x) => x === 'clash').length, 2);
+test('feinte : il suit la lame avec retard, l’autre ligne s’ouvre', () => {
+  const [d, ev] = make({ track: 1 }); at(d, 2.2, 0.75); d.seen = 1; d.input.hand = -1; run(d, 0.15); d.lunge(-1); run(d, 0.4); assert.ok(last(ev)[1].me);
 });
-test('fougue pleine : l’Assaut, deux coups valent une touche', () => {
-  const [d, ev] = make(); d.fury = 0.95; until(d, 'strike'); d.swipe(1); assert.equal(d.o.state, 'rush'); run(d, 0.4);
-  for (let i = 0; i < 4; i++) { d.tap(false); run(d, 0.1); } assert.equal(d.him, 6); run(d, 5); assert.ok(ev.includes('rushEnd')); assert.notEqual(d.o.state, 'rush');
+test('dégagement : parer trop tôt laisse passer', () => {
+  const [d, ev] = make({ change: 1 }); at(d, 2.2, 0); d.prepare(1, 'attaque', -1); d.input.hand = -1; run(d, 1.2); assert.ok(ev.some((e) => e[0] === 'change')); assert.ok(last(ev)[1].him);
 });
-test('lames bloquées : frotter gagne, ne rien faire perd', () => {
-  const [d] = make({ save: 1, bind: 1 }); d.open(); d.tap(true); run(d, 0.1); assert.equal(d.o.state, 'bind'); d.shove(0.7); run(d, 0.02); assert.equal(d.o.state, 'stagger'); until(d, 'open'); assert.equal(d.o.state, 'open');
-  const [e] = make({ save: 1, bind: 1 }); e.open(); e.tap(true); run(e, 3); assert.equal(e.me, LIVES - 1);
-});
-test('prise en main : balayer trop tôt ne bloque jamais la suite', () => {
-  const [d] = make(); d.script = true; d.attack(); d.swipe(1); d.swipe(1); until(d, 'strike'); d.swipe(1); assert.equal(d.o.state, 'open');
-});
-test('le KO termine le duel, avec ses étoiles', () => {
-  const [d] = make({ life: 1 }); d.open(); d.tap(true); run(d, 0.2); assert.ok(d.over); assert.equal(d.stars, 3);
-});
+test('sortir de la piste donne la touche', () => { const [d, ev] = make({}, false); d.input.walk = -1; d.foe.tempo = [99, 99]; run(d, 9); assert.deepEqual(d.score, [0, 1]); });
 
 function bout(foe, k) {
-  let q = null, time = 0; const wait = (a) => a + (Math.random() + Math.random() - 1) * k.jit;
-  const d = new Duel(foe, (t) => {
-    if (k.scribble) return;
-    if (t === 'strike') q = [wait(k.react), () => d.swipe(1)];
-    else if (t === 'open') q = [wait(k.react + 0.1), () => d.tap(Math.random() > k.miss)];
-    else if (t === 'miss') q = [0.35, () => d.tap(Math.random() > k.miss)];
-    else if (t === 'wind' && Math.random() < k.nervous) q = [0.2, () => d.swipe(1)];
-    else if (t === 'closed') q = [0.5, () => d.swipe(1)];
-    else if (t === 'hurt') q = [0.7, () => d.swipe(1)];
+  let q = [], n = 0, time = 0;
+  const later = (w, f) => q.push([w, f]), r = () => k.react + (Math.random() - 0.5) * k.jit;
+  const d = new Duel(foe, (t, x) => {
+    if (k.spam) return;
+    const dodge = Math.random() < 0.2;
+    if (t === 'prepare') later(r(), () => { if (dodge) d.retreat(); else d.input.hand = x.line * (Math.random() < k.err ? -1 : 1); });
+    if (t === 'change') later(r(), () => { d.input.hand = x.line; });
+    if (t === 'parade' || t === 'foeShort') later(r() * 0.8, () => { if (d.inReach) d.lunge(); });
   });
-  let n = 0;
-  while (!d.over && n++ < 1e5) {
-    if (k.scribble) { if (n % 25 === 0) d.swipe(1); if (n % 50 === 0) d.tap(Math.random() < 0.15); }
-    if (d.o.state === 'bind') d.shove(k.push / 120);
-    if (d.o.state === 'rush' && n % 24 === 0) d.flail();
-    if (q && (q[0] -= 1 / 120) <= 0) { const f = q[1]; q = null; f(); }
+  while (Math.max(...d.score) < TOUCHES && n++ < 2e5) {
+    if (d.over) { d.enGarde(); q = []; }
+    if (k.spam) { d.input.walk = 1; if (d.inReach && d.me.state === 'guard') d.lunge(1); }
+    else {
+      const wary = d.him.state === 'prep' || d.him.state === 'lunge';
+      d.input.walk = d.gap > 2.45 ? 0.8 : d.gap > REACH - 0.05 && !wary && Math.random() < 0.3 ? 0.5 : d.gap < 2.15 ? -0.6 : 0;
+      if (!q.length && !wary && d.inReach && d.me.state === 'guard' && Math.random() < k.drive) {
+        const s = -Math.sign(d.him.g) || 1;
+        if (Math.random() < k.smart) { d.input.hand = s; later(0.13, () => d.lunge(s)); } else d.lunge();
+      }
+    }
     d.step(1 / 120); time += 1 / 120;
+    for (const e of [...q]) if ((e[0] -= 1 / 120) <= 0) { q.splice(q.indexOf(e), 1); e[1](); }
   }
-  return [d.him <= 0, time];
+  return [d.score[0] > d.score[1], time];
 }
-test('équilibrage : facile à prendre en main, dur à finir', () => {
-  const rate = (f, k) => { let w = 0, s = 0; for (let i = 0; i < 400; i++) { const [a, b] = bout(f, k); w += a; s += b; } return [Math.round(w / 4), Math.round(s / 400)]; };
-  const rows = FOES.map((f) => { const a = rate(f, { react: 0.52, jit: 0.24, miss: 0.18, nervous: 0.15, push: 0.6 }), b = rate(f, { react: 0.38, jit: 0.14, miss: 0.07, nervous: 0.04, push: 0.9 }); return { nom: f.name, debutant: a[0], secondes: a[1], bon: b[0], gribouille: rate(f, { scribble: true, push: 1 })[0] }; });
+test('équilibrage : la lecture du jeu paie, foncer ne paie pas', () => {
+  const rate = (f, k) => { let w = 0, s = 0; for (let i = 0; i < 250; i++) { const [a, b] = bout(f, k); w += a; s += b; } return [Math.round(w / 2.5), Math.round(s / 250)]; };
+  const rows = FOES.map((f) => { const a = rate(f, { react: 0.36, jit: 0.2, err: 0.18, drive: 0.01, smart: 0.3 }), b = rate(f, { react: 0.25, jit: 0.1, err: 0.05, drive: 0.012, smart: 0.85 }); return { nom: f.name, debutant: a[0], secondes: a[1], bon: b[0], fonceur: rate(f, { spam: true })[0] }; });
   console.table(rows);
-  assert.ok(rows[0].debutant > 90); assert.ok(rows[1].debutant > 55); assert.ok(rows[4].debutant < 35); assert.ok(rows[4].bon > 45); assert.ok(rows[4].gribouille < 40);
+  assert.ok(rows[0].debutant > 60); assert.ok(rows[4].debutant < 65); assert.ok(rows[4].bon > 30); for (const x of rows.slice(1)) assert.ok(x.fonceur < 45, x.nom);
 });

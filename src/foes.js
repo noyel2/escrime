@@ -1,36 +1,36 @@
-// Les adversaires. « look » pilote le modèle 3D, le reste pilote le duel (durées en secondes, probabilités de 0 à 1) :
-// strike = temps pour parer, open = temps pour piquer, slip = esquive un balayage, trick = fausse attaque,
-// flurry / burst = rafale et ses coups en plus, save = pare une pique, bind / force = bloque les lames et pousse,
-// combo = touches enchaînées permises, drop = s'ouvre tout seul.
+// Le tournoi. « look » pilote le modèle 3D, le reste pilote l'assaut :
+// tell = durée de préparation visible, react / track = retard et constance à suivre ta lame, hand = vitesse de la main,
+// counter = contre-riposte, reflex = parade de dernière seconde, change = dégagement, dist = marge gardée, nerve = attaque si tu avances,
+// punish = profite d'une fente trop courte, recover = temps à découvert après une attaque manquée.
 export const FOES = [
   {
-    name: 'Gaston', title: 'Le gourmand', tip: "Balaye sa lame, puis pique la cible !",
-    win: 'Oh ! Bien joué. On mange ?', lose: 'La prochaine sera la bonne, va.',
-    life: 10, tempo: [0.5, 1.1], wind: 0.6, strike: 0.95, open: 1.5, slip: 0.05, trick: 0, flurry: 0.12, burst: 1, save: 0.05, bind: 1, force: 0.22, combo: 3, drop: 0.35, assist: true,
-    look: { w: 1.14, h: 0.98, leg: 0.95, arm: 1.12, head: 1.02, skin: '#f3b196', hair: '#6b3a20', brow: -0.25, moustache: true, color: '#d8452a', shoes: '#f6ecd8' }, light: 0,
+    name: 'Gaston', round: 'Poule', style: 'Puissant, mais prévisible', tip: 'Il montre longtemps où il va. Ferme cette ligne, puis riposte.',
+    win: 'Bien vu. Tu as pris ton temps.', lose: 'Regarde ma lame, pas mon masque.', assist: true,
+    tell: 0.62, reach: 2.4, speed: 0.95, dist: 0.18, dance: 1.1, tempo: [1.8, 3.2], react: 0.5, track: 0.3, hand: 5, counter: 0, reflex: 0.05, riposte: 0.4, change: 0, nerve: 0.2, punish: 0.25, recover: 0.95,
+    look: { w: 1.0, h: 1.12, leg: 1.22, arm: 1.02, head: 0.66, skin: '#eab094', hair: '#54301d', brow: 0.12, moustache: true, color: '#c23a26', shoes: '#e9e4da' }, light: '#c23a26',
   },
   {
-    name: 'Philippine', title: "L'échassière", tip: "Elle frappe deux fois de suite. Reste prêt !",
-    win: 'Même mes grands bras n’ont pas suffi !', lose: 'Trop loin pour toi, trop près pour moi.',
-    life: 14, tempo: [0.4, 0.9], wind: 0.5, strike: 0.76, open: 1.15, slip: 0.12, trick: 0, flurry: 0.5, burst: 1, save: 0.12, bind: 0.6, force: 0.3, combo: 3, drop: 0.2, assist: true,
-    look: { w: 0.72, h: 1.16, leg: 1.3, arm: 0.8, head: 0.86, skin: '#e9a988', hair: '#c2471d', brow: 0.2, lashes: true, bun: true, color: '#1f8a78', shoes: '#1f8a78' }, light: 1,
+    name: 'Philippine', round: 'Huitième de finale', style: 'Une allonge immense', tip: 'Elle touche de loin. Romps au bon moment : elle reste fendue.',
+    win: 'Tu es entré dans ma distance.', lose: 'Tu étais à portée depuis longtemps.', assist: true,
+    tell: 0.5, reach: 2.68, speed: 1.1, dist: 0.2, dance: 1.4, tempo: [1.5, 2.8], react: 0.42, track: 0.5, hand: 6, counter: 0.1, reflex: 0.1, riposte: 0.5, change: 0.1, nerve: 0.5, punish: 0.45, recover: 0.95,
+    look: { w: 0.74, h: 1.24, leg: 1.48, arm: 0.8, head: 0.59, skin: '#e3a487', hair: '#a53d1a', brow: 0.15, lashes: true, bun: true, color: '#1f8a78', shoes: '#e9e4da' }, light: '#1f8a78',
   },
   {
-    name: 'Momo', title: 'La puce', tip: "Il fait semblant ! Attends que sa lame brille.",
-    win: 'Hé, tu as tout vu venir !', lose: 'Gauche ? Non, droite ! Ha ha !',
-    life: 16, tempo: [0.25, 0.7], wind: 0.4, strike: 0.64, open: 0.95, slip: 0.22, trick: 0.45, flurry: 0.3, burst: 2, save: 0.12, bind: 0.3, force: 0.28, combo: 3, drop: 0.15,
-    look: { w: 0.86, h: 0.8, leg: 0.82, arm: 0.88, head: 0.98, skin: '#8d5638', hair: '#231711', brow: 0.05, smile: true, color: '#f0a81e', shoes: '#f0a81e' }, light: 0,
+    name: 'Momo', round: 'Quart de finale', style: 'Vif, change de ligne', tip: 'Ne pare pas trop tôt : il passe sous ta lame.',
+    win: 'Tu as attendu. C’est rare.', lose: 'Tu pars toujours trop tôt.',
+    tell: 0.44, reach: 2.35, speed: 1.45, dist: 0.24, dance: 2.2, tempo: [1.1, 2.2], react: 0.34, track: 0.65, hand: 8, counter: 0.18, reflex: 0.15, riposte: 0.6, change: 0.55, nerve: 0.8, punish: 0.5, recover: 0.7,
+    look: { w: 0.8, h: 1.0, leg: 1.16, arm: 0.84, head: 0.64, skin: '#7f4c31', hair: '#1d1410', brow: 0.1, color: '#d99a1c', shoes: '#e9e4da' }, light: '#d99a1c',
   },
   {
-    name: 'Odile', title: 'La forteresse', tip: "Elle ne s'ouvre jamais seule. À toi d'écarter sa lame.",
-    win: 'On a franchi mes murs. J’adore.', lose: 'On ne passe pas, mon petit.',
-    life: 14, tempo: [0.5, 1.1], wind: 0.45, strike: 0.57, open: 0.85, slip: 0.28, trick: 0.1, flurry: 0.3, burst: 1, save: 0.4, bind: 0.7, force: 0.46, combo: 2, drop: 0,
-    look: { w: 1.04, h: 1.06, leg: 1.02, arm: 1, head: 0.95, skin: '#f0b9a2', hair: '#8a8791', brow: 0.15, lashes: true, glasses: true, bun: true, color: '#7a3a8c', shoes: '#3a2a44' }, light: 2,
+    name: 'Odile', round: 'Demi-finale', style: 'Une défense de fer', tip: 'Elle suit ta lame. Montre un côté, attaque de l’autre.',
+    win: 'Une vraie feinte. Enfin.', lose: 'Je savais où tu allais.',
+    tell: 0.39, reach: 2.42, speed: 1.1, dist: 0.12, dance: 1, tempo: [2.2, 3.8], react: 0.24, track: 0.97, hand: 11, counter: 0.4, reflex: 0.42, riposte: 0.9, change: 0.2, nerve: 0.4, punish: 0.7, recover: 0.7,
+    look: { w: 0.88, h: 1.14, leg: 1.3, arm: 0.92, head: 0.62, skin: '#e6b09a', hair: '#8a8791', brow: 0.15, lashes: true, glasses: true, bun: true, color: '#7a3a8c', shoes: '#e9e4da' }, light: '#7a4a9c',
   },
   {
-    name: 'Maître Anselme', title: 'Le vieux renard', tip: "Il sait tout faire. Garde ton calme.",
-    win: 'L’élève a dépassé le maître.', lose: 'Encore. Recommence. Toujours.',
-    life: 20, tempo: [0.25, 0.8], wind: 0.36, strike: 0.53, open: 0.8, slip: 0.32, trick: 0.3, flurry: 0.45, burst: 3, save: 0.28, bind: 0.5, force: 0.5, combo: 3, drop: 0.05,
-    look: { w: 0.88, h: 1.04, leg: 1.08, arm: 0.9, head: 0.96, skin: '#e8b499', hair: '#f1eee8', brow: 0.2, moustache: true, beard: true, color: '#23262e', shoes: '#23262e' }, light: 2,
+    name: 'Anselme', round: 'Finale', style: 'Maître d’armes', tip: 'Il n’a pas de défaut. Crée-lui-en un.',
+    win: 'Il n’y a plus rien à t’apprendre.', lose: 'Patience. L’escrime est une conversation.',
+    tell: 0.33, reach: 2.45, speed: 1.4, dist: 0.18, dance: 1.6, tempo: [1.3, 2.8], react: 0.2, track: 0.94, hand: 12, counter: 0.5, reflex: 0.5, riposte: 0.9, change: 0.42, nerve: 1.2, punish: 0.8, recover: 0.6,
+    look: { w: 0.84, h: 1.16, leg: 1.34, arm: 0.88, head: 0.62, skin: '#dfa98d', hair: '#ece8df', brow: 0.2, moustache: true, beard: true, color: '#23262e', shoes: '#23262e' }, light: '#d8d2c4',
   },
 ];

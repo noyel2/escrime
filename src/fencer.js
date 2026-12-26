@@ -69,7 +69,7 @@ function makeHead(o) {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const cheek = Math.exp(-((Math.abs(v.x) - 0.23) ** 2 + (v.y + 0.07) ** 2) / 0.012) * (v.z > 0 ? 1 : 0.2);
-    c.copy(skin).lerp(red, 0.8 * cheek).toArray(col, i * 3);
+    c.copy(skin).lerp(red, 0.35 * cheek).toArray(col, i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   mesh(geo, vinyl('#fff', { vertexColors: true, sheen: 0.6, sheenColor: red }), g);
@@ -99,7 +99,7 @@ function makeHead(o) {
   if (o.smile) mesh(new THREE.BoxGeometry(0.03, 0.02, 0.01), vinyl('#fff'), g, at(0, -0.45, 1).add(V(0, 0.002, 0.004)));
 
   // Cheveux
-  mesh(blob((d) => { const y = d.y, z = d.z; headShape(d).multiplyScalar(1.05); if (y < 0.12 + z * 0.35) d.multiplyScalar(0.86); return d; }, 56), hair, g, V(0, 0.004, -0.012));
+  mesh(blob((d) => { const y = d.y, z = d.z; const k = clamp((y + 0.1 - z * 0.35) / 0.3, 0, 1); return headShape(d).multiplyScalar(0.88 + 0.17 * k * k * (3 - 2 * k)); }, 56), hair, g, V(0, 0.004, -0.012));
   const mask = makeMask(o);
   g.add(mask);
   parts.mask = mask;
@@ -153,7 +153,7 @@ export class Fencer {
   constructor(o) {
     this.o = o;
     this.root = new THREE.Group();
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, fall: 0, squash: 0, glow: 0, up: 0, fly: 0, seed: Math.random() * 9 });
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, fall: 0, squash: 0, glow: 0, up: 0, reach: 1, seed: Math.random() * 9 });
     this.target = V(0, 1.2, 2.5);    // ce que vise la pointe, en coordonnées locales
     this.springs = Object.fromEntries(Object.entries({ squash: [420, 13], lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], mask: [330, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     const cloth = vinyl(CREAM), accent = vinyl(o.color), shoes = vinyl(o.shoes);
@@ -192,22 +192,21 @@ export class Fencer {
   /** Impact : le corps part comme un ressort, selon l'endroit touché. */
   jolt(spot, k = 1) {
     const s = this.springs, r = Math.random() < 0.5 ? -1 : 1;
-    s.squash.v += 9 * k; s.lean.v += (spot === 2 ? 7 : -7) * k; s.yaw.v += (spot === 0 ? -9 : spot === 1 ? 9 : 3 * r) * k;
+     s.lean.v += (spot === 2 ? 7 : -7) * k; s.yaw.v += (spot === 0 ? -9 : spot === 1 ? 9 : 3 * r) * k;
     s.nod.v += (spot === 3 ? -15 : spot === 2 ? 9 : -5) * k; s.tilt.v += (spot === 3 ? 7 : 5) * r * k; s.hop.v += (spot === 4 ? 3.4 : 1.1) * k; s.mask.v += (spot === 3 ? 16 : 5) * k;
   }
   swing(dt) {
     for (let n = 2; n--;) for (const s of Object.values(this.springs)) { s.v += (-s.k * s.x - s.d * s.v) * dt / 2; s.x += s.v * dt / 2; }
     this.springs.hop.x = Math.max(0, this.springs.hop.x);
-    if (this.fly) this.fly += dt;
   }
 
   /** Pose complète. L'escrimeur regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
   update(time) {
     const { beat: B, fall: K, o, lunge: L, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q } = this;
-    const sp = this.springs, w = time * 4.6 + this.seed, calm = (1 - L) * (1 - W);
-    const bob = Math.sin(w) * 0.014 * calm, hop = Math.abs(Math.sin(this.step * Math.PI)) * 0.06 + C * Math.abs(Math.sin(time * 8)) * 0.2 + sp.hop.x;
+    const sp = this.springs, w = time * 3.4 + this.seed, calm = (1 - L) * (1 - W);
+    const bob = Math.sin(w) * 0.011 * calm, hop = Math.abs(Math.sin(this.step * Math.PI)) * 0.06 + sp.hop.x;
     const hip = 0.53 * o.leg, t = this.torso, sh = hip + 0.42 * o.h;
-    t.position.set(0, hip - 0.1 * L - 0.05 * W + bob + hop * (0.3 + C), 0.36 * L - 0.1 * W - 0.14 * h);
+    t.position.set(0, hip - 0.1 * L - 0.05 * W + bob + hop * 0.3, 0.27 * L - 0.1 * W - 0.14 * h);
     t.rotation.set(0.05 + 0.24 * L - 0.06 * W - 0.42 * h - 0.12 * S, 0.5 + 0.2 * L - 0.12 * W, -0.05 * sd * Q);
     t.rotation.x += sp.lean.x; t.rotation.y += sp.yaw.x;
     this.head.position.set(0, 0.6 * o.h + 0.2 * o.head, 0.01);
@@ -216,7 +215,7 @@ export class Fencer {
     t.updateMatrix();
     const pt = (x, y, z) => V(x * o.w, y * o.h, z).applyMatrix4(t.matrix);
 
-    const ar = V(-0.1, 0.1 + hop, 0.24 + 0.7 * L), al = V(0.15, 0.1 + hop * (0.6 + C), -0.24 - 0.08 * L);
+    const ar = V(-0.1, 0.1 + hop, 0.24 + 0.7 * L), al = V(0.15, 0.1 + hop * 0.6, -0.24 - 0.08 * L);
     this.footR.position.copy(ar).add(V(0, -0.05, 0.05));
     this.footR.rotation.x = -0.5 * L * (1 - L) * 4;
     this.footL.position.copy(al).add(V(0.045, -0.05, 0));
@@ -227,7 +226,7 @@ export class Fencer {
     // Main armée : garde, préparation, allonge, parade, désarmée
     const hr = V(-0.13 + 0.17 * sd, sh - 0.1, 0.48);
     hr.lerp(V(0.26 * sd - 0.06, sh + 0.1, 0.3), W);
-    hr.lerp(V(-0.08 + 0.1 * sd, sh + 0.04, 1.08), L);
+    hr.lerp(V(-0.08 + 0.1 * sd, sh + 0.04, 0.48 + 0.72 * this.reach), L);
     hr.lerp(V(-0.1 + 0.32 * sd, sh, 0.55), Q * (1 - L));
     hr.lerp(V(-0.08 + 0.52 * B, sh + 0.16, 0.26), Math.max(S * 0.95, h * 0.8) * (1 - L));
     hr.lerp(V(-0.4, sh + 0.75, 0.15), C);
@@ -239,7 +238,7 @@ export class Fencer {
     dir.normalize();
     dir.lerp(V(0.55 * sd, 0.75, 0.75), Q * (1 - L) * 0.85).lerp(V(0.85 * B, 0.55, 0.3), Math.max(S, h) * (1 - L)).lerp(V(0, 1, 0.1), C).normalize();
     this.handR.quaternion.setFromUnitVectors(Z, dir);
-    this.weapon.setBend(this.bend * 0.16, this.bend * 0.07);
+    this.weapon.setBend(this.bend * 0.09, this.bend * 0.04);
 
     const hl = V(0.46, sh + 0.2, -0.3).lerp(V(0.48, sh - 0.24, -0.45), L);
     hl.y += bob * 1.5 + 0.2 * h; hl.lerp(V(0.45, sh + 0.7, 0), C);
@@ -255,16 +254,16 @@ export class Fencer {
 
     // Visage
     const u = this.head.userData, blink = (time + this.seed) % 3.4 < 0.12 ? 0.12 : 1, sq = Math.max(h, C * 0.9) > 0.3 ? 0.22 : blink * (1 + 0.15 * W);
-    u.eyes.forEach((e) => { e.scale.y = 1.25 * sq; });
+    u.eyes.forEach((e) => { e.scale.y = 1.05 * sq; });
     u.brows.forEach((b) => {
       const { s, y, tilt } = b.userData, angry = lerp(tilt, 0.45, Math.max(W, L));
       b.rotation.z = Math.PI / 2 + s * lerp(angry, -0.5, Math.max(h, S));
       b.position.y = y + 0.03 * Math.max(h, S) - 0.012 * W;
     });
     // Masque : baissé au combat, relevé au menu, envolé au KO
-    const mk = u.mask, f = this.fly, a = this.up;
-    mk.position.set(-1.1 * f, 0.13 * a + (f ? 3.2 * f - 2.6 * f * f : 0), -0.06 * a + 0.9 * f);
-    mk.rotation.set(-1.05 * a + sp.mask.x * 0.12 - 7 * f, 3 * f, sp.mask.x * 0.05 + 4 * f);
+    const mk = u.mask, a = this.up;
+    mk.position.set(0, 0.13 * a, -0.06 * a);
+    mk.rotation.set(-1.05 * a + sp.mask.x * 0.05, 0, 0);
     const m = u.mouth.scale;
     if (o.moustache) m.y = 0.5 + 1.1 * Math.max(h, L, C);
   }
