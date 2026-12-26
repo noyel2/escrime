@@ -42,6 +42,9 @@ npm install
 npm run dev     # développement
 npm test        # règles et équilibrage
 npm run build   # dist/index.html, un seul fichier
+
+# après avoir changé une épée, une tenue ou un masque (Playwright requis)
+npx vite build --mode vignettes --outDir /tmp/v && node tools/vignettes.cjs /tmp/v
 ```
 
 - `src/duel.js` : règles du duel, sans rendu
@@ -49,7 +52,9 @@ npm run build   # dist/index.html, un seul fichier
 - `src/foes.js` : caractère, difficulté et allure des adversaires
 - `src/career.js` : carrière, classement, tournois, gains (sans rendu)
 - `src/gear.js` : qualités, épées, tenues, masques
-- `src/ui.js`, `src/thumbs.js` : menus et vignettes de la boutique
+- `src/ui.js` : menus. Ils disent ce qu'ils veulent voir ; la 3D suit quand elle est prête, un clic n'attend jamais
+- `src/forge.js`, `src/atelier.js` : les corps sont sculptés sur d'autres cœurs, puis gardés sur le téléphone
+- `src/thumbs.js`, `tools/vignettes.cjs` : photographient les articles de la boutique dans `src/vignettes.webp`
 - `src/halls.js`, `src/arena.js` : les cinq salles
 - `src/audio.js` : sons, entièrement synthétisés
 - `src/sculpt.js` : sculpture des corps (volumes fondus) et attache au squelette

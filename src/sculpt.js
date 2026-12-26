@@ -9,20 +9,23 @@ export const smax = (a, b, k) => -smin(-a, -b, k);
 export function limb(a, b, r1, r2 = r1, bulge = 0, at = 0.4) {
   const [ax, ay, az] = a, dx = b[0] - ax, dy = b[1] - ay, dz = b[2] - az, dd = dx * dx + dy * dy + dz * dz;
   return (x, y, z) => {
-    const px = x - ax, py = y - ay, pz = z - az, t = max(0, min(1, (px * dx + py * dy + pz * dz) / dd));
-    const X = px - dx * t, Y = py - dy * t, Z = pz - dz * t, s = t * t * (3 - 2 * t);
-    return sqrt(X * X + Y * Y + Z * Z) - (r1 + (r2 - r1) * s) - (bulge ? bulge * exp(-((t - at) ** 2) / 0.045) : 0);
+    const px = x - ax, py = y - ay, pz = z - az; let t = (px * dx + py * dy + pz * dz) / dd; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const X = px - dx * t, Y = py - dy * t, Z = pz - dz * t, d = sqrt(X * X + Y * Y + Z * Z) - r1 - (r2 - r1) * t * t * (3 - 2 * t);
+    return bulge ? d - bulge * exp((t - at) * (at - t) / 0.045) : d;
   };
 }
 export function ball([cx, cy, cz], rx, ry = rx, rz = rx) {
   return (x, y, z) => {
     x -= cx; y -= cy; z -= cz;
-    const a = sqrt((x / rx) ** 2 + (y / ry) ** 2 + (z / rz) ** 2), b = sqrt((x / rx / rx) ** 2 + (y / ry / ry) ** 2 + (z / rz / rz) ** 2);
+    const X = x / rx, Y = y / ry, Z = z / rz, U = X / rx, W = Y / ry, T = Z / rz, a = sqrt(X * X + Y * Y + Z * Z), b = sqrt(U * U + W * W + T * T);
     return b < 1e-9 ? -min(rx, ry, rz) : a * (a - 1) / b;
   };
 }
 /** Fond une liste de [volume, douceur du raccord]. */
-export const melt = (parts) => (x, y, z) => { let d = 1e3; for (const [f, k] of parts) d = smin(d, f(x, y, z), k); return d; };
+export const melt = (parts) => {
+  const F = parts.map((p) => p[0]), K = parts.map((p) => p[1]), n = F.length;
+  return (x, y, z) => { let d = 1e3; for (let i = 0; i < n; i++) { const b = F[i](x, y, z), k = K[i], h = k - (d > b ? d - b : b - d); if (b < d) d = b; if (h > 0) d -= h * h / k * 0.25; } return d; };
+};
 
 /** Peau du volume : « surface nets », puis projection exacte et normales du champ. */
 export function skin(f, lo, hi, h) {
@@ -49,11 +52,14 @@ export function skin(f, lo, hi, h) {
     if (s !== F[id(i, j, k + 1)] < 0) quad(map[id(i - 1, j - 1, k)], map[id(i, j - 1, k)], map[id(i - 1, j, k)], map[id(i, j, k)], !s);
   }
   const p = new Float32Array(pos), nrm = new Float32Array(p.length), e = 0.003;
-  for (let i = 0; i < p.length; i += 3) for (let r = 0; r < 4; r++) {
-    const x = p[i], y = p[i + 1], z = p[i + 2]; if (r && r < 3 && abs(f(x, y, z)) < h * 0.03) { r = 2; continue; }   // déjà posé : on passe à la normale
-    const X = f(x + e, y, z) - f(x - e, y, z), Y = f(x, y + e, z) - f(x, y - e, z), Z = f(x, y, z + e) - f(x, y, z - e), l = sqrt(X * X + Y * Y + Z * Z) || 1;
-    if (r < 3) { const d = max(-h, min(h, f(x, y, z) / max(0.35, l / (2 * e)))) * 0.95; p[i] -= X / l * d; p[i + 1] -= Y / l * d; p[i + 2] -= Z / l * d; }
-    else { nrm[i] = X / l; nrm[i + 1] = Y / l; nrm[i + 2] = Z / l; }
+  for (let i = 0; i < p.length; i += 3) {
+    let x = p[i], y = p[i + 1], z = p[i + 2], v = f(x, y, z);
+    if (abs(v) > h * 0.03) {                                // la pente change à peine d'un pas à l'autre : on ne la mesure qu'une fois
+      const t = 0.0012, a = f(x + t, y - t, z - t), b = f(x - t, y - t, z + t), c = f(x - t, y + t, z - t), d = f(x + t, y + t, z + t), X = a - b - c + d, Y = c + d - a - b, Z = b + d - a - c, l = sqrt(X * X + Y * Y + Z * Z) || 1, g = max(0.35, l / (4 * t)) * l;
+      for (let r = 0; r < 3 && abs(v) > h * 0.03; r++) { const q = max(-h, min(h, v / g * l)) * 0.95 / l; x -= X * q; y -= Y * q; z -= Z * q; v = r < 2 ? f(x, y, z) : 0; }
+      p[i] = x; p[i + 1] = y; p[i + 2] = z;
+    }
+    const X = f(x + e, y, z) - f(x - e, y, z), Y = f(x, y + e, z) - f(x, y - e, z), Z = f(x, y, z + e) - f(x, y, z - e), l = sqrt(X * X + Y * Y + Z * Z) || 1; nrm[i] = X / l; nrm[i + 1] = Y / l; nrm[i + 2] = Z / l;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); geo.setIndex(idx);
@@ -74,7 +80,7 @@ export function tailor(rows, n = 2.4) {
 export function shade(geo, field, k = 1) {
   const p = geo.attributes.position, n = geo.attributes.normal, c = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
-    let o = 0; for (const [d, w] of [[0.02, 0.6], [0.08, 0.55]]) o += w * max(0, min(1, 1 - field(p.getX(i) + n.getX(i) * d, p.getY(i) + n.getY(i) * d, p.getZ(i) + n.getZ(i) * d) / d));
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), X = n.getX(i), Y = n.getY(i), Z = n.getZ(i), o = 0.6 * max(0, min(1, 1 - field(x + X * 0.02, y + Y * 0.02, z + Z * 0.02) / 0.02)) + 0.55 * max(0, min(1, 1 - field(x + X * 0.08, y + Y * 0.08, z + Z * 0.08) / 0.08));
     const a = max(0.3, 1 - o * k); c[i * 3] = a ** 0.85; c[i * 3 + 1] = a; c[i * 3 + 2] = a ** 0.95;      // une ombre chaude, jamais grise
   }
   geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
@@ -84,12 +90,16 @@ export function shade(geo, field, k = 1) {
  *  Attache chaque point aux os voisins. bones : { nom: [[a, b], …] }, dans l'ordre du squelette. */
 export function weigh(geo, order, segs, hold, level) {
   const p = geo.attributes.position, I = new Uint16Array(p.count * 4), W = new Float32Array(p.count * 4), names = Object.keys(segs);
-  const dist = (x, y, z, [a, b]) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz))); return sqrt((x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2 + (z - a[2] - dz * t) ** 2); };
+  const n = names.length, O = names.map((q) => order.indexOf(q)), lines = names.map((q) => segs[q].map(([a, b]) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; return [...a, ...d, d[0] * d[0] + d[1] * d[1] + d[2] * d[2]]; })), w = new Float64Array(n), first = level && level(0).map(([, q]) => names.indexOf(q)).filter((q) => q >= 0);
   for (let i = 0; i < p.count; i++) {
-    const w = names.map((n) => { let d = 9; for (const s of segs[n]) d = min(d, dist(p.getX(i), p.getY(i), p.getZ(i), s)); return [order.indexOf(n), (d + 0.012) ** -7 * (hold ? hold(n, p.getX(i), p.getY(i), p.getZ(i)) : 1)]; }); if (level) { let t = 0; for (const [, k] of level(0)) { const j = names.indexOf(k); if (j >= 0) { t += w[j][1]; } } for (const [v, k] of level(p.getY(i))) { const j = names.indexOf(k); if (j >= 0) w[j][1] = v * t; } }
-    w.sort((a, b) => b[1] - a[1]);
-    const sum = w.slice(0, 4).reduce((s, x) => s + x[1], 0);
-    w.length = Math.min(4, w.length); w.forEach(([b, v], k) => { I[i * 4 + k] = b; W[i * 4 + k] = v / sum; });
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    for (let j = 0; j < n; j++) {
+      let d = 81; for (const l of lines[j]) { const X = x - l[0], Y = y - l[1], Z = z - l[2]; let t = (X * l[3] + Y * l[4] + Z * l[5]) / l[6]; t = t < 0 ? 0 : t > 1 ? 1 : t; const a = X - l[3] * t, b = Y - l[4] * t, c = Z - l[5] * t, q = a * a + b * b + c * c; if (q < d) d = q; }
+      w[j] = (sqrt(d) + 0.012) ** -7; if (hold) w[j] *= hold(names[j], x, y, z);
+    }
+    if (level) { let t = 0; for (const j of first) t += w[j]; for (const [v, q] of level(y)) { const j = names.indexOf(q); if (j >= 0) w[j] = v * t; } }
+    let sum = 0; for (let k = 0; k < 4 && k < n; k++) { let m = 0; for (let j = 1; j < n; j++) if (w[j] > w[m]) m = j; I[i * 4 + k] = O[m]; W[i * 4 + k] = w[m]; sum += w[m]; w[m] = -1; }
+    for (let k = 0; k < 4 && k < n; k++) W[i * 4 + k] /= sum;
   }
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
   return geo;

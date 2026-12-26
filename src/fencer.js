@@ -8,14 +8,28 @@ const CREAM = '#fbf6ee';
 export { BLADE };
 
 /** Sculpter coûte cher, teindre presque rien : une forme déjà taillée se réutilise, et changer de tenue est immédiat. */
-const SHAPES = new Map();
+const SHAPES = new Map(), VOID = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), small = typeof navigator !== 'undefined' && navigator.deviceMemory <= 3;
+let list = null;
 function memo(key, make) {
-  let g = SHAPES.get(key); if (g) SHAPES.delete(key); else g = make(); SHAPES.set(key, g);
-  if (SHAPES.size > 130) { const [k, o] = SHAPES.entries().next().value; SHAPES.delete(k); o.dispose(); }      // encore à l'écran ? three.js le renverra de lui-même à la carte graphique
+  if (list) { list.push([key, make]); return VOID; }
+  let g = SHAPES.get(key); if (g) { SHAPES.delete(key); SHAPES.set(key, g); return g; }
+  return adopt(key, pack(make()));
+}
+/** Les formes d'un corps, sans rien sculpter : [nom, fabrique]. */
+export function gather(look) { const l = list = []; try { new Fencer(look); } finally { list = null; } return l; }
+/** Une forme légère, prête pour la carte graphique et pour voyager d'un cœur à l'autre : { a : attributs, i : triangles, s : sphère }. */
+export function pack(g) {
+  const a = {}, n = g.attributes.position.count, four = (src, T, k, last) => { const t = new T(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) t[i * 4 + c] = Math.round(Math.max(-1, Math.min(1, src[i * 3 + c])) * k); t[i * 4 + 3] = last; } return t; };
+  for (const [name, q] of Object.entries(g.attributes)) a[name] = name === 'normal' ? [four(q.array, Int16Array, 32767, 0), 4, true] : name === 'color' ? [four(q.array, Uint8Array, 255, 255), 4, true] : name === 'skinWeight' ? [Uint16Array.from(q.array, (v) => Math.round(v * 65535)), 4, true] : name === 'skinIndex' ? [Uint8Array.from(q.array), 4, false] : [q.array, q.itemSize, false];
+  g.computeBoundingSphere(); const { center: c, radius } = g.boundingSphere; return { a, i: g.index.array, s: [c.x, c.y, c.z, radius] };
+}
+/** Une forme arrive : elle rejoint la réserve. */
+export function adopt(key, { a, i, s }) {
+  if (SHAPES.has(key)) return SHAPES.get(key); const g = new THREE.BufferGeometry(); for (const n in a) g.setAttribute(n, new THREE.BufferAttribute(...a[n])); g.setIndex(new THREE.BufferAttribute(i, 1)); g.boundingSphere = new THREE.Sphere(V(s[0], s[1], s[2]), s[3]); g.userData.shared = true;
+  SHAPES.set(key, g); if (SHAPES.size > (small ? 130 : 280)) { const [k, o] = SHAPES.entries().next().value; SHAPES.delete(k); o.dispose(); }      // encore à l'écran ? three.js le renverra de lui-même à la carte graphique
   return g;
 }
-
-const shared = (g) => { for (const o of SHAPES.values()) if (o === g) return true; return false; };
+export const owns = (k) => (k ? SHAPES.has(k) : [...SHAPES.keys()]);
 
 /** Matière dont les motifs sont peints à partir de la pose de repos (vRest) : nets à toute distance. */
 function painted(color, paint, uniforms = {}, o = {}) {
@@ -39,7 +53,8 @@ const col = (c) => ({ value: new THREE.Color(c) });
 
 // ---------------------------------------------------------------- Épée
 const N = 22;
-const holes = (() => { let t; return () => t ||= (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#0a0a0e'; for (let r = 0; r < 4; r++) for (let i = 0; i < 20; i++) { x.beginPath(); x.ellipse((i + (r % 2) / 2 + 0.25) * 25.6, 26 + r * 25, 7.5, 8.5, 0, 0, 7); x.fill(); } const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return q; })(); })();
+const bare = typeof document === 'undefined';                // dans l'atelier, pas de toile : on n'y peint rien
+const holes = (() => { let t; return () => t ||= bare ? new THREE.Texture() : (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#0a0a0e'; for (let r = 0; r < 4; r++) for (let i = 0; i < 20; i++) { x.beginPath(); x.ellipse((i + (r % 2) / 2 + 0.25) * 25.6, 26 + r * 25, 7.5, 8.5, 0, 0, 7); x.fill(); } const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return q; })(); })();
 /** `o` : kind (coupe, ajouree, quillons, branches), cup, rim, grip, blade. La lame a toujours la même longueur : on choisit une épée, pas un avantage de portée. */
 export function epee(color, o = {}) {
   const g = new THREE.Group(), K = o.kind || 'coupe', metal = (c, r = 0.28) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: r, side: THREE.DoubleSide });
@@ -64,7 +79,8 @@ export function epee(color, o = {}) {
   mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl(o.grip || '#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
   const L = BLADE - 0.1;
   // Deux courbes : la lame plie quand elle touche (arc), et fouette sous les chocs (la pointe traîne)
-  g.setBend = (h, squash = 0, side = 0) => {
+  let bent = ''; g.setBend = (h, squash = 0, side = 0) => {
+    const now = `${h.toFixed(5)},${squash.toFixed(5)},${side.toFixed(5)}`; if (now === bent) return; bent = now;
     for (const [p, r] of [[geo.attributes.position, rest], [halo.geometry.attributes.position, edge]]) {
       for (let i = 0; i < p.count; i++) { const t = Math.max(0, r.getZ(i)), k = Math.sin(Math.PI * t ** 1.15); p.setXYZ(i, r.getX(i) + side * k, r.getY(i) + h * k, 0.1 + t * (L - squash)); }
       p.needsUpdate = true;
@@ -322,8 +338,9 @@ export class Fencer {
     root.add(this.handR, this.handL, this.cuff);
   }
   /** Rend sa mémoire : les formes partagées, elles, restent en réserve. */
-  dispose() { this.root.removeFromParent(); this.skeleton.dispose(); this.root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !shared(m.geometry)) m.geometry.dispose(); for (const q of [].concat(m.material || [])) q.dispose(); }); this.print.dispose(); }
+  dispose() { this.root.removeFromParent(); this.skeleton.dispose(); this.root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !m.geometry.userData.shared) m.geometry.dispose(); for (const q of [].concat(m.material || [])) q.dispose(); }); this.print.dispose(); }
   back(o) {
+    if (bare || list) return this.print = new THREE.Texture();
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 220;
     if (o.back) { let s = 200; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 6; } while (x.measureText(o.back).width > 480); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.back, 256, 118); }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; this.print = t; return t;

@@ -6,9 +6,10 @@ import { V } from './shapes.js';
 import { Duel, BOTTES } from './duel.js';
 import { FOES, CAST, soften, castOf } from './foes.js';
 import { Career, fencer } from './career.js';
-import { lookOf, tune } from './gear.js';
+import { lookOf, tune, RAYONS } from './gear.js';
 import { hub, gains, nb } from './ui.js';
 import { studio } from './thumbs.js';
+import * as forge from './forge.js';
 import { thumb } from './thumb.js';
 import { sfx, unlock, setMuted, muted } from './audio.js';
 
@@ -20,32 +21,65 @@ const store = {
 };
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* indisponible */ } };
 
+// --- Démarrage : le menu répond avant même que la 3D soit là -----------------
+const breathe = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); });
+const career = new Career(store), key = (l) => JSON.stringify(l);
+/** Ce que les menus veulent voir. La scène s'en approche dès qu'elle est prête, sans jamais retenir un clic. */
+const want = { look: null, key: '', foe: null, face: 'hero', view: 'corps', hall: 'club', since: 0 }; let live = false, sync = false, aided = store.get().aide !== false;
+let early = null; const when = (f) => { if (live) f(); else { early = f; document.body.classList.add('attend'); } };      // un doigt plus rapide que le chargement : on s'en souvient
+const wish = (look) => { want.look = look; want.key = key(look); };
+const ui = hub({
+  career, tap: () => sfx.tap(), view(v) { want.view = v; want.face = v === 'foe' ? 'foe' : 'hero'; }, hall(id) { if (want.hall !== id) { want.hall = id; want.since = performance.now(); } },
+  hero(x) { wish(!x ? lookOf(career.c) : x.build ? x : lookOf({ ...career.c, eq: { ...career.c.eq, ...x } })); }, foe(f) { want.foe = f; }, soon(l) { for (const x of l) forge.ask(x, false); },
+  gain(big) { sfx.bell(); buzz(big ? [12, 30, 20] : 10); if (live) { hero.springs.hop.v += 0.5; world.cheer(0, 0.5); } },
+  son(flip) { if (flip) son(); return !muted; },
+  aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
+  assaut() { const u = career.cup; when(() => start(fencer(u.foe), { tournoi: true, salle: u.salle, round: u.tour })); },
+  rapide(d) { when(() => start(castOf(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : castOf(d.moi), round: 'Assaut amical' })); },
+});
+if (store.get().muted) { setMuted(true); $('#son2').setAttribute('aria-checked', false); }
+$('#menu').hidden = false; ui.draw(); forge.open(); const body0 = forge.ask(want.look), fonts = Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
+await breathe();
+
 // --- Rendu ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, powerPreference: 'high-performance' });
-let ratio = Math.min(devicePixelRatio, coarse ? 1.75 : 2);
+const full = Math.min(devicePixelRatio, coarse ? 1.75 : 2); let ratio = Math.min(full, store.get().net || 9);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.16;
-await Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-const world = buildWorld(scene, coarse), FLOOR = 0.1, career = new Career(store), photo = studio(renderer, scene.environment);
+await breathe(); await fonts;
+const world = buildWorld(scene, coarse, want.hall), FLOOR = 0.1; world.mood();
+if (import.meta.env.MODE === 'vignettes') Object.assign(window, { __studio: studio(renderer, scene.environment), __rayons: RAYONS });
 
-let worn = JSON.stringify(lookOf(career.c)), hero = new Fencer(lookOf(career.c)); scene.add(hero.root);
-/** Ton escrimeur change de tenue : les formes déjà taillées resservent, c'est instantané. */
-function dress(look = lookOf(career.c)) {
-  const k = JSON.stringify(look); if (k === worn) return; worn = k; const old = hero; hero = new Fencer(look); scene.add(hero.root); hero.root.visible = old.root.visible; hero.root.position.copy(old.root.position); hero.root.rotation.copy(old.root.rotation); trails[0].f = hero; trails[0].pts.length = 0; old.dispose();
+/** Compile les matières à l'avance, par petits bouts, et les garde : la première image d'un costume ou d'une salle ne coince plus. */
+const pinned = new WeakSet();
+async function warm(root) {
+  if (sync) return; const seen = new Set(), l = []; root.traverse((o) => { for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); l.push(o); } });
+  let t = performance.now(); for (const o of l) { if (o.children.length) continue; renderer.compile(o, camera, scene); if (performance.now() - t > 5) { await breathe(); t = performance.now(); } }
+  await Promise.race([renderer.compileAsync(root, camera, scene), new Promise((r) => setTimeout(r, 2500))]);
+  for (const m of seen) { const p = renderer.properties.get(m).currentProgram; if (p && !pinned.has(p)) { pinned.add(p); p.usedTimes++; } }
 }
-// Les adversaires : trois sculptures gardées sous la main, les plus anciennes rendent leur mémoire
-const models = new Map(); let foe = null, rival = FOES[0];
-function model(o) {
-  let f = models.get(o.id); if (f) models.delete(o.id); else { f = new Fencer(o.look); f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = o.bounce; } models.set(o.id, f);
-  if (models.size > 3) for (const [id, m] of models) if (m !== foe && m !== f) { models.delete(id); m.dispose(); break; }
+/** Un escrimeur complet : formes de l'atelier, puis matières, puis seulement la scène. */
+async function raise(look) { if (!sync) await forge.ask(look); const f = new Fencer(look); if (!sync) await warm(f.root); return f; }
+
+await body0; let worn = want.key, hero = new Fencer(want.look); scene.add(hero.root);
+/** Ton escrimeur change de tenue. */
+function wear(f, k) { worn = k; const old = hero; hero = f; scene.add(hero.root); hero.root.visible = old.root.visible; hero.root.position.copy(old.root.position); hero.root.rotation.copy(old.root.rotation); trails[0].f = hero; trails[0].pts.length = 0; old.dispose(); }
+function dress(look = lookOf(career.c)) { const k = key(look); if (k !== worn) wear(new Fencer(look), k); }
+// Les adversaires : cinq sculptures gardées sous la main, les plus anciennes rendent leur mémoire
+const models = new Map(), coming = new Map(); let foe = new Fencer(want.look), rival = FOES[0]; foe.root.visible = false; scene.add(foe.root); const extra = foe;
+function enrol(o, f) {
+  f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = o.bounce; models.set(o.id, f);
+  if (models.size > 5) for (const [id, m] of models) if (m !== foe && m !== f) { models.delete(id); m.dispose(); break; }
   return f;
 }
+function model(o) { const f = models.get(o.id); if (!f) return enrol(o, new Fencer(o.look)); models.delete(o.id); models.set(o.id, f); return f; }
+function invite(o) { if (models.has(o.id)) return Promise.resolve(); let p = coming.get(o.id); if (!p) { p = raise(o.look).then((f) => { coming.delete(o.id); if (models.has(o.id)) f.dispose(); else enrol(o, f); }); coming.set(o.id, p); } return p; }
 function calmBody(f) { Object.assign(f, { lunge: 0, arm: 0, wind: 0, hurt: 0, stun: 0, parry: 0, cheer: 0, beat: 1, reach: 1, salute: 0, stand: 0, coil: 0, brace: 0, open: 0, winT: 0, kick: 0, fly: 0, flyT: 0, glide: 0, sag: 0, steel: 0, fleche: 0, gz: undefined }); f.rest0(); for (const s of Object.values(f.springs)) s.x = s.v = 0; }
 function showFoe(o, round = 'Assaut') {
-  if (foe) foe.root.visible = false;
+  foe.root.visible = false; if (foe === extra) extra.dispose();
   rival = o; foe = model(o);
   calmBody(foe); foe.root.visible = true; if (foeTrail) foeTrail.f = foe; else trails.push(foeTrail = new Trail(foe, '#ffb39a')); foeTrail.pts.length = 0; world.setRound(o, round);
 }
@@ -131,7 +165,7 @@ function events(type, x = {}) {
 
 let lastWin = null;
 const ROSTER = [...FOES, ...CAST.filter((f) => !FOES.includes(f))];
-let slide = 0, bout = null, aided = store.get().aide !== false;
+let slide = 0, bout = null;
 function touched(x) {
   lastTouch = x; overT = 0; for (const f of [hero, foe]) { f.win = f === lastWin?.[0] ? (lastWin[1] + 1 + Math.floor(Math.random() * 2)) % 3 : Math.floor(Math.random() * 3); f.winT = 0; } if (x.me !== x.him) { const f = x.me ? hero : foe; lastWin = [f, f.win]; } world.lamp(x.me, x.him); const out = duel.reason === 'sortie';
   if (!out) {
@@ -166,8 +200,16 @@ function enGarde(smooth) {
   call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
 }
 /** `o` : { tournoi, salle, moi (un autre escrimeur que le tien), round }. */
+let going = 0;
 function start(f, o = {}) {
-  if (typeof f === 'number') f = ROSTER[f]; bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); photo.clear();
+  if (typeof f === 'number') f = ROSTER[f]; if (sync) return launch(f, o);
+  const id = ++going, look = o.moi ? o.moi.look : lookOf(career.c), k = key(look), hall = o.salle || world.hall; forge.rest(false); $('#fade').classList.add('on', 'long'); mode = 'menu'; show(null);
+  Promise.all([new Promise((r) => setTimeout(r, 170)), k === worn ? 0 : raise(look), invite(f), hall === world.hall ? 0 : new Promise((r) => setTimeout(r, 170)).then(() => warm(world.prepare(hall)))]).then(([, suit]) => {
+    if (id !== going) return suit && suit.dispose(); if (suit) wear(suit, k); launch(f, o); $('#fade').classList.remove('on', 'long');
+  });
+}
+function launch(f, o) {
+  bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = f.name; $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   duel = new Duel(tune(soften(f, store.get().lost?.[f.id]), o.moi ? {} : career.qualites), events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
@@ -193,19 +235,25 @@ function finish(won) {
 /** Le hall : ton escrimeur, ou l'adversaire que tu regardes, et les menus par-dessus. */
 let shown = 'hero', view = 'corps', spin = 0;
 function lobby(tab, page) {
-  hush(); info(''); timers.clear(); paused(false); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
-  if (!foe) showFoe(rival); ui.go({ tab: tab || ui.S.tab, page: page || ui.S.page });
+  going++; forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
+  ui.go({ tab: tab || ui.S.tab, page: page || ui.S.page }); if (sync) settle();
 }
-const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? 1 : -1; spin = 0; };
-const ui = hub({
-  career, tap: () => sfx.tap(), view(v) { if (v !== 'foe') face('hero'); if (view !== v) spin = v === 'epee' || v === 'masque' ? 0.35 : 0; view = v; }, hall: (id) => { if (world.hall !== id) { $('#fade').classList.add('on'); after(0.17, () => { world.setHall(id); world.setRound(rival, 'Assaut'); after(0.05, () => $('#fade').classList.remove('on')); }); } },
-  hero(x) { dress(!x ? undefined : x.build ? x : lookOf({ ...career.c, eq: { ...career.c.eq, ...x } })); }, foe(f) { if (rival !== f || shown !== 'foe') { if (shown === 'foe') { shown = ''; } showFoe(f); foe.root.visible = true; face('foe'); } },
-  gain(big) { sfx.bell(); buzz(big ? [12, 30, 20] : 10); hero.springs.hop.v += 0.5; world.cheer(0, 0.5); }, vignette: (r, id, fn) => photo.ask(r, career.c, id, fn),
-  son(flip) { if (flip) son(); return !muted; },
-  aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
-  assaut() { const u = career.cup; start(fencer(u.foe), { tournoi: true, salle: u.salle, round: u.tour }); },
-  rapide(d) { start(castOf(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : castOf(d.moi), round: 'Assaut amical' }); },
-});
+const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? 1 : -1; spin = 0; }, frameAs = (v) => { if (view !== v) spin = v === 'epee' || v === 'masque' ? 0.35 : 0; view = v; };
+let sewing = '', moving = '';
+/** À chaque image du menu : si ce qu'on veut voir est prêt, on le montre ; sinon on le commande, et l'écran continue de vivre. */
+function settle() {
+  if (want.face === 'foe') {
+    const o = want.foe; if (rival !== o || shown !== 'foe') { if (!sync && !models.has(o.id)) invite(o); else { shown = shown === 'foe' ? '' : shown; showFoe(o); face('foe'); } } if (shown === 'foe' && rival === o) frameAs('foe');
+  } else {
+    if (want.key !== worn && sync) dress(want.look);
+    if (want.key !== worn && sewing !== want.key) { const k = sewing = want.key; raise(want.look).then((f) => { if (sewing === k) sewing = ''; if (want.key === k && mode === 'menu' && worn !== k) wear(f, k); else f.dispose(); }); }
+    if (want.key === worn || shown === 'hero') { face('hero'); frameAs(want.view); }
+  }
+  if (want.hall !== world.hall && !moving && (sync || performance.now() - want.since > 220)) {
+    const id = moving = want.hall, enter = () => { world.setHall(id); world.setRound(rival, 'Assaut'); moving = ''; }; if (sync) return enter();
+    const me = going; $('#fade').classList.add('on'); setTimeout(async () => { await warm(world.prepare(id)); if (me !== going) { moving = ''; return; } enter(); await breathe(); if (me === going) $('#fade').classList.remove('on'); }, 170);
+  }
+}
 // Le doigt fait tourner le personnage
 { let px = null; $('#c').addEventListener('pointerdown', (e) => { px = mode === 'menu' ? e.clientX : null; }); $('#c').addEventListener('pointermove', (e) => { if (px !== null && mode === 'menu') { spin += (e.clientX - px) * 0.011; px = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) $('#c').addEventListener(n, () => { px = null; }); }
 // La pause : reprendre, ou partir
@@ -345,6 +393,7 @@ const fx = $('#fx'), g = fx.getContext('2d'); let fxr = 1;
 const toScreen = (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
 const stroke = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
 function overlay(dt, now) {
+  if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 2.6) < 1 && !still) {      // la touche explose à l'écran
@@ -362,22 +411,30 @@ function overlay(dt, now) {
   if (stick) { g.beginPath(); g.arc(stick[0], stick[1], 30 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); stroke('rgba(255,255,255,.85)', 3 * u); }
 }
 function resize() {
-  renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  fit(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   fxr = Math.min(devicePixelRatio, 2); fx.width = innerWidth * fxr; fx.height = innerHeight * fxr; cut = true;
 }
 addEventListener('resize', () => { resize(); if (mode === 'menu') ui.draw(true); });
 
-let last = performance.now(), time = 0, heavy = 0, lite = false;
+let last = performance.now(), time = 0, beat = 0;
+/** Au menu, les ombres se contentent d'une image sur deux. */
+function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; renderer.render(scene, camera); }
+// La fluidité avant la définition : on mesure par paquets, on baisse d'un cran, on garde le réglage pour la prochaine fois
+let gaps = [], lite = false, before = 0, tries = 0, floor = 1;
+function pace(gap) {
+  if (gap > 120 || document.hidden || hold || ratio <= floor && lite) return; gaps.push(gap); if (gaps.length < 45) return;
+  const mid = gaps.sort((a, b) => a - b)[22]; gaps = []; if (mid < 18.5) { before = 0; return; }
+  if (before && mid > before * 0.93 && ++tries > 1) { floor = 9; lite = true; ratio = Math.min(full, 1.5); store.set({ net: ratio }); return fit(); }      // écran bridé à 30 images : inutile de sacrifier la netteté
+  before = mid; if (ratio > floor) { ratio = Math.max(floor, ratio * 0.84); store.set({ net: Math.max(1, ratio) }); fit(); } else { lite = true; world.lighten(); }
+}
+const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); };
 let manual = false, was = false;
 function frame(now) {
   if (manual) return;
-  const real = clamp((now - last) / 1000, 0, 0.05); last = now; if (!document.hidden && hold !== was) { was = hold; $('#stop').hidden = hold; }
-  if (!hold) advance(real, now); if (mode === 'menu') photo.step(); renderer.render(scene, camera); requestAnimationFrame(frame);
+  const gap = now - last, real = clamp(gap / 1000, 0, 0.05); last = now; pace(gap); if (!document.hidden && hold !== was) { was = hold; $('#stop').hidden = hold; }
+  if (mode === 'menu' && !$('#menu').hidden) settle(); if (!hold) advance(real, now); draw(); requestAnimationFrame(frame);
 }
 function advance(real, now) {
-  heavy = real > 0.024 ? heavy + 1 : Math.max(0, heavy - 1);
-  if (heavy > 60 && ratio <= 1 && !lite) { lite = true; world.lighten(); }
-  if (heavy > 24 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); heavy = 0; resize(); }   // la fluidité avant la définition
   let slow = 1; if (slows.length) { slow = slows[0][0]; if ((slows[0][1] -= real) <= 0) slows.shift(); }
   const dt = duel && mode === 'fight' ? duel.tick(real * slow) : real * slow; time += dt; if (reel) reel.t += real;
   for (const t of [...timers]) if ((t.t -= real) <= 0 && timers.delete(t)) t.f();
@@ -393,8 +450,9 @@ function advance(real, now) {
   world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
   for (const t of trails) t.update(dt);
 }
-if (store.get().muted) { setMuted(true); $('#son2').setAttribute('aria-checked', false); }
-resize(); lobby('jouer', 'accueil');
-if (import.meta.env.DEV || location.hash === '#test') window.__game = { cast: ROSTER, gesture, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, start, lobby, ui, photo, career, world, menu: (i) => { lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
-  tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { advance(1 / 60, last += 1000 / 60); if (until?.()) break; } renderer.render(scene, camera); return mode; }, store, renderer };
-requestAnimationFrame(frame);
+resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a'); trails.push(foeTrail); calmBody(hero);
+if (import.meta.env.DEV || location.hash === '#test') window.__game = { cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
+  tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
+await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
+// Tout le monde prend une avance pendant que tu regardes les menus
+for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false));

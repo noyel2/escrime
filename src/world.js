@@ -5,7 +5,7 @@ import { NIGHT, stage, buildArena } from './arena.js';
 
 // La lumière et la piste. Tout est noir, sauf l'endroit où l'on se bat.
 const MINE = new THREE.Color('#2f6bff'), HIS = new THREE.Color('#ff2d3f'), PURE = new THREE.Color('#fff4df');
-export function buildWorld(scene, small) {
+export function buildWorld(scene, small, first = 'arene') {
   const c = new THREE.Color(), night = new THREE.Color(NIGHT);
   scene.background = night; scene.fog = new THREE.Fog(NIGHT, 12, 34);
   // Une douche blanche, et deux contre-jours froids qui détachent les silhouettes du noir
@@ -13,7 +13,7 @@ export function buildWorld(scene, small) {
   key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1536 : 2048); key.shadow.radius = 3; key.shadow.normalBias = 0.022; key.shadow.bias = -0.0004;
   Object.assign(key.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 16 });
   scene.add(hemi, key, key.target, rim, rim.target, rim2, rim2.target);
-  let arena = buildArena(scene, small, 'arene'), id = 'arene', light = false; const tint = { key: new THREE.Color('#fff3e0'), rim: new THREE.Color('#cfe0ff'), rim2: new THREE.Color('#ffe2bd') };
+  let arena = buildArena(scene, small, first), id = first, light = false; const built = new Map([[first, arena]]); const tint = { key: new THREE.Color('#fff3e0'), rim: new THREE.Color('#cfe0ff'), rim2: new THREE.Color('#ffe2bd') };
 
   // Piste : graphite mat, tracés fins, deux filets de lumière sur les bords
   const base = new THREE.MeshStandardMaterial({ color: '#0c0d12', roughness: 0.35 }), W = 2.0;
@@ -37,14 +37,18 @@ export function buildWorld(scene, small) {
 
   let on = 1, goal = 1, glow = 0, foc = 0; const side = [new THREE.Color(PURE), new THREE.Color(PURE)];
   return {
-    /** Change de salle : murs, sol, public, couleur du soir. */
-    setHall(n) {
-      if (n === id) return; arena.dispose(); id = n; arena = buildArena(scene, small, n); if (light) arena.lighten(); const { H } = arena;
-      night.set(H.night); scene.fog.color.set(H.night); [scene.fog.near, scene.fog.far] = H.fog; for (const k in tint) tint[k].set(H[k]); key.color.copy(tint.key); hemi.color.set(H.sky);
+    /** Monte une salle en coulisse, invisible ; les trois dernières restent debout. */
+    prepare(n) {
+      let a = built.get(n); if (a) built.delete(n); else { a = buildArena(scene, small, n); a.root.visible = false; if (light) a.lighten(); } built.set(n, a);
+      if (built.size > 3) for (const [k, o] of built) if (o !== arena && o !== a) { built.delete(k); o.dispose(); break; }
+      return a.root;
     },
+    /** Change de salle : murs, sol, public, couleur du soir. */
+    setHall(n) { if (n === id) return; this.prepare(n); arena.root.visible = false; id = n; arena = built.get(n); arena.root.visible = true; this.mood(); },
+    mood() { const { H } = arena; night.set(H.night); scene.fog.color.set(H.night); [scene.fog.near, scene.fog.far] = H.fog; for (const k in tint) tint[k].set(H[k]); key.color.copy(tint.key); hemi.color.set(H.sky); },
     get hall() { return id; }, get loud() { return arena.H.loud; },
     setRound(f, round) { accent.value.set(f.light); arena.round({ round }, f.look.color); arena.score(f.name, null, null, f.light); },
-    score: (...a) => arena.score(...a), cheer: (...a) => arena.cheer(...a), lighten() { light = true; arena.lighten(); }, gold: (v) => arena.gold(v),
+    score: (...a) => arena.score(...a), cheer: (...a) => arena.cheer(...a), lighten() { light = true; for (const a of built.values()) a.lighten(); }, gold: (v) => arena.gold(v),
     lamp(me, him) { arena.lamps(me, him); side.forEach((q, i) => q.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : PURE)); },
     strike(me, him, z, k) { glow = k; arena.strike(me && him ? '#ffffff' : me ? '#2f6bff' : '#ff2d3f', z, k); },
     /** Noir de scène : on ne voit que des silhouettes ; puis la lumière tombe d'un coup. */

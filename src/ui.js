@@ -1,7 +1,7 @@
 // Les menus : jouer, boutique, escrimeur, classement. Ton escrimeur reste à l'écran et porte tout de suite ce que tu regardes.
 import { BOTTES } from './duel.js';
 import { CAST, castOf } from './foes.js';
-import { RAYONS, QUALITES, CORPS, PEAUX, CHEVEUX, TEINTES, COULEURS, item } from './gear.js';
+import { RAYONS, QUALITES, CORPS, PEAUX, CHEVEUX, TEINTES, COULEURS, item, lookOf } from './gear.js';
 import { fencer, blason, medaille, MEDAILLES, TOURS, BLASONS, placeOf } from './career.js';
 import { HALLS } from './halls.js';
 
@@ -14,10 +14,12 @@ const PIC = {
   boutique: svg('<path d="M5 8h14l1 12H4z"/><path d="M9 8V6.500a3 3 0 0 1 6 0V8"/>', line), escrimeur: svg('<path d="M6 10a6 6.500 0 0 1 12 0v3.500a6 6 0 0 1-12 0z"/><path d="M6.300 9.500h11.400M6.100 13.500h11.800M12 4v15.500M9 4.400v14.500M15 4.400v14.500"/>', line),
   jouer: svg('<path d="M4 20 19 4M20 20 5 4M4.500 15.500l4 4M19.500 15.500l-4 4"/>', line), classement: svg('<path d="M9 20V5h6v15M3 20v-9h6M15 13h6v7M2 20h20"/>', line), cadenas: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', line),
 };
+/** Les articles sont photographiés d'avance, tous sur une planche : la boutique s'ouvre d'un coup. */
+const vignette = (r, id) => { const y = Object.keys(RAYONS).filter((q) => q !== 'couleur').indexOf(r), x = RAYONS[r].findIndex((q) => q.id === id); return `background-position:${x / 11 * 100}% ${y / 2 * 100}%`; };
 export const ecus = (n) => `<span class="or">${num(n)}${ECU}</span>`;
 export const ecusson = (niv) => { const [, c] = blason(niv); return `<svg viewBox="0 0 32 36" class="blason" aria-hidden="true"><path d="M3 3h26v15c0 8-6 12.500-13 15.500C9 30.500 3 26 3 18z" fill="${c}" stroke="#ffffffb0" stroke-width="2"/><text x="16" y="21.500" text-anchor="middle" font-size="14.500" font-weight="800" fill="#12141b">${niv}</text></svg>`; };
 
-/** h : { career, tap, view(nom), hero(tenue d'essai ou null), foe(tireur ou null), hall(id), assaut(), rapide(choix), vignette(rayon, id, fait) } */
+/** h : { career, tap, view(nom), hero(tenue d'essai ou null), foe(tireur ou null), hall(id), assaut(), rapide(choix), soon(tenues) } */
 export function hub(h) {
   const k = h.career, S = { top: 0.5, tab: 'jouer', page: 'accueil', rayon: 'epees', vu: null, volet: 'qualites', liste: 'monde', vise: null, duel: { moi: 'moi', lui: 'gaston', salle: 'arene' } }, c = () => k.c;
   const panel = $('#panel'), nav = $('#tabs');
@@ -55,7 +57,7 @@ export function hub(h) {
       if (r === 'couleur') { h.hero(null); return `${onglets}<div class="teintes">${COULEURS.map(([n, a], i) => `<button aria-label="${n}" aria-pressed="${c().eq.couleur === i}" data-a="couleur:${i}" style="--c:${a}"></button>`).join('')}</div><p class="note">${COULEURS[c().eq.couleur][0]}</p>`; }
       const x = item(r, S.vu ?? c().eq[r]), a = c().own[r].includes(x.id), on = c().eq[r] === x.id; h.hero({ [r]: x.id });
       const effet = r === 'epees' ? Object.entries(x.q).map(([q, n]) => `<span>${QUALITES.find(([i]) => i === q)[1]} +${n}</span>`).join('') || 'Sobre et franche' : x.b ? `Le public adore : <span>gains +${x.b} %</span>` : 'Simple et juste';
-      return `${onglets}<div class="rail">${l.map((y) => `<button class="objet" aria-pressed="${y.id === x.id}" data-a="voir:${y.id}"><img alt="" data-v="${y.id}"><b>${nb(y.n)}</b>${c().eq[r] === y.id ? '<i>Équipé</i>' : c().own[r].includes(y.id) ? '<i>À toi</i>' : y.won ? `<i>${PIC.cadenas}</i>` : ecus(y.p)}</button>`).join('')}</div>
+      return `${onglets}<div class="rail">${l.map((y) => `<button class="objet" aria-pressed="${y.id === x.id}" data-a="voir:${y.id}"><i class="vig" style="${vignette(r, y.id)}"></i><b>${nb(y.n)}</b>${c().eq[r] === y.id ? '<i>Équipé</i>' : c().own[r].includes(y.id) ? '<i>À toi</i>' : y.won ? `<i>${PIC.cadenas}</i>` : ecus(y.p)}</button>`).join('')}</div>
         <p class="note">${effet}</p><button class="big" data-a="${a ? 'porter' : 'acheter'}:${x.id}" ${on || (!a && (x.won || c().or < x.p)) ? 'disabled' : ''}>${on ? 'Équipé' : a ? 'Équiper' : x.won ? x.how : c().or < x.p ? `Il te manque ${num(x.p - c().or)} écus` : `Acheter ${ecus(x.p)}`}</button>`;
     },
     escrimeur() {
@@ -81,7 +83,6 @@ export function hub(h) {
     S.top = panel.getBoundingClientRect().top / innerHeight;
     if (y) { panel.scrollTop = y[0]; if ($('.rail')) $('.rail').scrollLeft = y[1] || 0; if ($('.monde')) $('.monde').scrollTop = y[2] || 0; } else panel.scrollTop = 0;
     if (!keep) { const on = panel.querySelector('.rail [aria-pressed=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.clientWidth / 2 + on.clientWidth / 2; const me = panel.querySelector('.monde .moi'); if (me) me.parentNode.scrollTop = me.offsetTop - me.parentNode.clientHeight / 2; }
-    for (const i of panel.querySelectorAll('img[data-v]')) h.vignette(S.rayon, i.dataset.v, (src) => { i.src = src; });
   }
   const go = (o) => { Object.assign(S, o); draw(); };
   const ACT = {
@@ -96,7 +97,9 @@ export function hub(h) {
   $('#menu').addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; h.tap(); const [a, ...x] = b.dataset.a.split(':'); ACT[a](...x); });
   panel.addEventListener('input', (e) => { if (e.target.id === 'nom') { c().nom = e.target.value.trim().slice(0, 12); k.save(); } });
   $('#niv').onclick = () => { h.tap(); go({ tab: 'escrimeur', volet: 'qualites' }); }; $('#or').onclick = () => { h.tap(); go({ tab: 'boutique', vu: null }); };
-  return { draw, go, S, get duel() { return S.duel; } };
+  /** Les silhouettes que tu pourrais prendre d'un doigt : à préparer d'avance. */
+  const stock = () => [...CORPS.map((_, i) => lookOf({ ...c(), corps: i })), ...RAYONS.tenues.map((t) => lookOf({ ...c(), eq: { ...c().eq, tenues: t.id } }))];
+  return { draw, go, S, stock, get duel() { return S.duel; } };
 }
 
 /** Ce que rapporte un assaut, posé ligne à ligne. */

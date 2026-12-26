@@ -36,7 +36,7 @@ main section{box-shadow:inset 0 0 0 1px #ffffff1a;pointer-events:auto;width:100%
 .big:active{background:#a81022}.big:disabled{background:#2a2d37;color:#9a9ca6}
 .plain{width:100%;font-weight:600;opacity:.75;font-size:16px}
 @media(prefers-reduced-motion:reduce){.bump,#call.on{animation-timing-function:step-end}}
-@media(max-height:560px){#panel{padding:10px 12px;gap:7px;scroll-padding:10px}.objet img{height:40px!important;object-fit:contain}.big{min-height:48px;font-size:19px}#call{top:84px;left:28px;right:auto;width:26%;font-size:34px;text-align:left}main{align-items:flex-start;justify-content:center;gap:8px;padding-top:8px}main section,main h1{width:46%}main h1{font-size:44px}main section{padding:12px 16px 2px}#tip{min-height:0;margin-bottom:8px}#final{font-size:34px}.big{min-height:52px}#verdict{padding:12px 20px}#verdict h2{font-size:26px}}
+@media(max-height:560px){#panel{padding:10px 12px;gap:7px;scroll-padding:10px}.objet .vig{zoom:.55}.big{min-height:48px;font-size:19px}#call{top:84px;left:28px;right:auto;width:26%;font-size:34px;text-align:left}main{align-items:flex-start;justify-content:center;gap:8px;padding-top:8px}main section,main h1{width:46%}main h1{font-size:44px}main section{padding:12px 16px 2px}#tip{min-height:0;margin-bottom:8px}#final{font-size:34px}.big{min-height:52px}#verdict{padding:12px 20px}#verdict h2{font-size:26px}}
 .aide{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;font-weight:600;font-size:16px;color:inherit;background:none}
 .aide i{position:relative;width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.22);transition:background .2s}
 .aide i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
@@ -72,7 +72,7 @@ main section{box-shadow:inset 0 0 0 1px #ffffff1a;pointer-events:auto;width:100%
 .pas{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;background:#ffffff10;border-radius:18px;position:relative;min-height:60px}.pas small{position:absolute;top:5px;left:0;right:0;font-size:12.500px;opacity:.65}.pas button{font-size:32px;min-height:60px;padding-bottom:5px}.pas b{font-weight:800;font-size:18px;padding-top:15px;line-height:1.15}.pas i{display:block;font-style:normal;font-weight:500;font-size:13.500px;opacity:.8}
 .seg{display:flex;background:#ffffff12;border-radius:16px;padding:3px}.seg button{flex:1;min-height:42px;border-radius:13px;font-weight:600;font-size:15px}.seg [aria-selected=true]{background:#f4f1ea;color:#14161d}
 .rail{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:2px 14px;touch-action:pan-x}
-.objet{flex:none;width:104px;border-radius:18px;background:#ffffff10;padding:6px 6px 9px;display:grid;justify-items:center;align-content:start;gap:2px;font-size:14px}.objet img{width:92px;height:76px;object-fit:contain;border-radius:12px;background:#ffffff0c}.objet b{font-weight:600;line-height:1.15;min-height:32px;display:grid;place-items:center}.objet i{font-style:normal;opacity:.75;font-size:13px;line-height:18px}.objet i svg{width:16px;height:16px}.objet .or{font-size:14px;line-height:18px}.objet[aria-pressed=true]{background:#ffffff26;box-shadow:inset 0 0 0 2px #f4f1ea}
+.objet{flex:none;width:104px;border-radius:18px;background:#ffffff10;padding:6px 6px 9px;display:grid;justify-items:center;align-content:start;gap:2px;font-size:14px}.objet b{font-weight:600;line-height:1.15;min-height:32px;display:grid;place-items:center}.objet i{font-style:normal;opacity:.75;font-size:13px;line-height:18px}.objet i svg{width:16px;height:16px}.objet .or{font-size:14px;line-height:18px}.objet[aria-pressed=true]{background:#ffffff26;box-shadow:inset 0 0 0 2px #f4f1ea}
 .teintes{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.teintes button{width:48px;height:48px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px #ffffff30}.teintes [aria-pressed=true]{box-shadow:0 0 0 3px #14161d,0 0 0 6px #f4f1ea}.petit{gap:4px;flex-wrap:nowrap}.petit button{width:44px;min-width:0;height:44px;min-height:0;background:radial-gradient(circle,var(--c) 0 15px,transparent 15.500px);box-shadow:none}.petit [aria-pressed=true]{box-shadow:inset 0 0 0 2px #f4f1ea}
 .niv{display:flex;align-items:center;gap:12px;text-align:left}.niv .blason{width:36px}.niv div{flex:1}.niv b{font-weight:600;font-size:16px}.niv strong{background:var(--go);color:#1a1408;border-radius:14px;padding:5px 12px;font-size:15px}
 .jauge{display:block;height:8px;border-radius:4px;background:#ffffff20;overflow:hidden;margin-top:4px}.jauge u{display:block;height:100%;background:var(--go);border-radius:4px;transition:width .5s}
@@ -89,3 +89,14 @@ main section{box-shadow:inset 0 0 0 1px #ffffff1a;pointer-events:auto;width:100%
 @media(prefers-reduced-motion:reduce){#gains li{animation:none}}
 @media(max-height:560px){#menu{align-items:flex-start;padding-bottom:70px}#panel{width:50%;max-height:calc(100dvh - 140px);margin:auto 0 0}#end section{max-height:78dvh}.monde{max-height:none}}
 @media(min-width:900px) and (min-height:561px){#menu{align-items:flex-start;padding-left:6vw}#haut{max-width:none;padding-right:5vw}#panel{max-height:calc(100dvh - 240px);margin:auto 0}}
+
+/* Boutique : toutes les vignettes tiennent sur une seule planche */
+.objet .vig{width:92px;height:76px;border-radius:12px;opacity:1;background:#1c1f28 url(./vignettes.webp) 0 0/1104px 228px no-repeat}
+/* La réponse au doigt est immédiate, quoi que fasse la 3D */
+button{user-select:none;-webkit-user-select:none}#menu button:active:not(:disabled),#end button:active,#pause button:active{transform:scale(.97);filter:brightness(1.18)}
+#panel,#tabs{contain:layout paint}.monde button{content-visibility:auto;contain-intrinsic-size:auto 44px}
+/* Pendant qu'une salle se monte : un filet de lumière, comme une lame */
+#fade::after{content:"";position:absolute;left:50%;top:50%;width:120px;height:2px;margin-left:-60px;border-radius:2px;background:linear-gradient(90deg,transparent,#fff,transparent);opacity:0}#fade.long::after{animation:lame 1.1s .35s ease-in-out infinite}
+@keyframes lame{0%{opacity:0;transform:translateX(-60px) scaleX(.3)}50%{opacity:.8}100%{opacity:0;transform:translateX(60px) scaleX(.3)}}
+#c{opacity:0;transition:opacity .35s}.prete #c{opacity:1}
+.attend .big{animation:pouls .7s ease-in-out infinite alternate}@keyframes pouls{to{filter:brightness(.7)}}
