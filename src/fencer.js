@@ -4,7 +4,7 @@ import { limb, ball, melt, smin, smax, skin, weigh } from './sculpt.js';
 
 const { lerp, clamp } = THREE.MathUtils;
 const CREAM = '#fbf6ec';
-export const BLADE = 1.06, STRIDE = 0.56;      // de la main à la pointe ; longueur d'un pas
+export const BLADE = 1.06;      // de la main à la pointe
 
 /** Matière dont les motifs sont peints à partir de la pose de repos (vRest) : nets à toute distance. */
 function painted(color, paint, uniforms = {}, o = {}) {
@@ -174,7 +174,7 @@ function rig(b) {
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, stand: 0, masked: true, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9 });
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, bend: 0, beat: 1, stand: 0, masked: true, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, lock: 0, shove: 0, dip: 0, flex: 0, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     this.chestY = (b.leg * 0.86 + b.tor * 0.62);
@@ -257,63 +257,117 @@ export class Fencer {
   }
   put(name, a, b, ref) { const m = this.bones[BONES.indexOf(name)].matrix; frame(a, b, ref, m); m.multiply(NONE); }
 
-  /** Pose complète. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
-  update(time) {
-    const { o, R, lunge: L, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, beat: B, salute: G, stand: T } = this, b = o.build, sp = this.springs;
-    const w = time * 3 + this.seed, calm = (1 - L) * (1 - W), rest = 1 - T, live = rest * calm * (1 - G) * (1 - S), beat2 = time * 6.8 + this.seed, spring = Math.abs(Math.sin(beat2)) * live, bob = Math.sin(w) * 0.003 * T + (spring - 0.5) * 0.045 * live;   // toujours sur les pointes
-    const ph = this.step - Math.floor(this.step), foot = (from) => { const k = clamp((ph - from) / 0.42, 0, 1); return [(k * k * (3 - 2 * k) - ph) * STRIDE, Math.sin(k * Math.PI) * 0.05]; };
-    const [fz, fy] = foot(0.04), [bz, by] = foot(0.5), up = Math.max(T, G), walk = Math.abs(Math.sin(this.step * Math.PI * 2)) * 0.014 + sp.hop.x;
+  /** Bond : les deux pieds quittent le sol ensemble. */
+  leap(dir) { for (const f of Object.values(this.feet)) { f.t = 0; f.dur = 0.25; f.lift = 0.1; f.from = f.s; f.heel = 0; } this.springs.hop.v += 0.75; this.springs.lean.v += dir * 1.6; }
+  /** Ressort vectoriel : la masse traîne, dépasse, se pose. */
+  follow(name, goal, k, z, dt, snap = 0) {
+    const q = this.soft[name] ||= { x: goal.clone(), v: V() }, w = Math.sqrt(k), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, a = V();
+    for (let i = 0; i < n; i++) { a.copy(goal).sub(q.x).multiplyScalar(k).addScaledVector(q.v, -2 * z * w); q.v.addScaledVector(a, h); q.x.addScaledVector(q.v, h); }
+    return q.x.clone().lerp(goal, snap);
+  }
+  /** Oublie tout élan : la prochaine pose est immédiate. */
+  rest0() { this.soft = {}; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
+  plant(dt) {
+    const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
+    const goal = { R: s + fwd + lerp(0.27 + 0.72 * L * (1 - 0.35 * F) - 0.03 * this.wind, 0.04, up), L: s + lerp(-0.3 - 0.04 * L - 0.22 * F * L, -0.04, up) };
+    for (const k of ['R', 'L']) if (!(Math.abs(feet[k].s - goal[k]) < 1.6)) Object.assign(feet[k], { s: goal[k], y: 0, t: 1, dur: 0.1, lift: 0, from: goal[k], heel: 0 });
+    const lead = vz >= 0 ? ['R', 'L'] : ['L', 'R']; this.idle = Math.abs(vz) < 0.25 ? (this.idle || 0) + dt : 0;
+    for (const k of lead) {
+      const f = feet[k], o = feet[k === 'R' ? 'L' : 'R'], e = goal[k] - f.s;
+      if (f.t >= 1 && Math.abs(e) > (this.idle > 0.12 ? 0.045 : 0.15) && (o.t >= 0.55 || Math.abs(e) > 0.42)) {
+        const big = Math.abs(e) > 0.3 || L > 0.15; Object.assign(f, { t: 0, from: f.s, dur: clamp(0.2 - Math.abs(vz) * 0.03, 0.11, 0.2), lift: big ? 0.075 : clamp(Math.abs(e) * 0.32, 0.018, 0.06), heel: k === 'R' && vz >= 0 ? 1 : 0 });
+      }
+      if (f.t < 1) {
+        f.t = Math.min(1, f.t + dt / f.dur); const q = f.t, m = q * q * (3 - 2 * q), to = goal[k] + clamp(vz, -3, 3) * 0.085 * (1 - L);
+        f.s = lerp(f.from, to, m); f.y = Math.sin(q * Math.PI) * f.lift; if (f.t >= 1) { f.y = 0; this.land = k; }
+      }
+    }
+    return goal;
+  }
 
-    // Appuis : garde fléchie, fente, ou debout au repos
-    const toe = Math.max(0, spring - 0.45) * 0.045, an = 0.085, ar = V(-0.07, an + fy + toe, 0.25 + 0.72 * L + fz).lerp(V(-b.hw * 0.72, an, 0.05), up), al = V(0.09, an + by + toe * 0.7, -0.27 - 0.05 * L + bz).lerp(V(b.hw * 0.8, an, -0.03), up);
-    const hip = V(0.02 + 0.018 * T * Math.sin(time * 0.9 + this.seed), lerp(lerp(R.H * 0.86, R.H * 0.66, L) - 0.03 * W, R.H * 0.985, up) + bob + walk, (0.36 * L - 0.07 * W - 0.1 * h + 0.03 * live * Math.sin(beat2) + 0.028 * this.vz * rest) * (1 - up));
-    const yaw = lerp(0.72 + 0.12 * L - 0.1 * W, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5, lean = (0.06 + 0.2 * L - 0.05 * W - 0.4 * h - 0.14 * S + 0.045 * this.vz) * (1 - up) - 0.02 * T + sp.lean.x;
-    const eP = new THREE.Euler(lean * 0.4, yaw, 0.02 * T, 'YXZ'), eC = new THREE.Euler(0, yaw * 0.82 + sp.yaw.x * 0.5, 0, 'YXZ');
-    const pel = new THREE.Matrix4().makeRotationFromEuler(eP).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel);
-    const tip = new THREE.Matrix4().makeRotationX(lean).multiply(new THREE.Matrix4().makeRotationFromEuler(eC)), waist = P(R.waist);
+  /** Pose complète. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
+  update(time, dt = 1 / 60) {
+    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D, lock: X } = this, b = o.build, sp = this.springs;
+    this.plant(dt);
+    const up = Math.max(T, G), rest = 1 - T, act = Math.max(L, AR), free = rest * (1 - act) * (1 - W * 0.7) * (1 - G) * (1 - S) * (1 - X);
+    // Sautillement irrégulier : personne ne rebondit comme un métronome
+    const mood = 0.62 + 0.38 * Math.sin(time * 0.83 + this.seed) * Math.sin(time * 1.37 + this.seed * 2), pep = this.pep * mood;
+    this.ph = (this.ph || this.seed) + dt * (5.2 + 2.2 * this.pep + Math.min(3, Math.abs(this.vz)));
+    const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
+    const an = 0.085, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.02 * pep * free;
+    const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
+    const ar = V(lerp(-0.07, -b.hw * 0.72, up), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up), an + fl.y + tip0 * 0.8 + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
+
+    // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
+    const mid = (rs + ls) / 2, low = lerp(lerp(R.H * 0.865, R.H * 0.7, L) - 0.045 * W - 0.05 * X - 0.05 * Q - 0.03 * S, R.H * 0.985, up) - Math.max(0, spread - 0.56 - 0.76 * L) * 0.16;
+    const hipGoal = V(0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.035 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
+      low + (bounce * 0.024 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D,
+      (0.02 + 0.33 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.34 * L) + 0.035 * sway * free * pep - 0.12 * h - 0.06 * S) * (1 - up) + 0.45 * mid * up);
+    const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
+    const stepTwist = clamp((rs - ls - 0.52 - 0.8 * L) * 0.35, -0.2, 0.2);
+    const yaw = lerp(0.74 + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.16 * sd * Q - 0.12 * B * S;
+    const lean = (0.07 + 0.2 * L + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.2 * X * (1 + this.shove) + 0.02 * bounce * pep * free) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
+    const roll = (0.05 * sd * Q + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
+    const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.4, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel);
+    const tip = new THREE.Matrix4().makeRotationX(lean).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, yaw * 0.84 - stepTwist * 0.8 + sp.yaw.x * 0.5 + 0.12 * AR, roll, 'YXZ'))), waist = P(R.waist);
     tip.setPosition(waist); const K = (v) => v.clone().sub(R.waist).applyMatrix4(tip);
     const zP = V(0, 0, 1).transformDirection(pel), zC = V(0, 0, 1).transformDirection(tip), neck = K(R.neck);
     this.put('pelvis', hip, waist, zP); this.put('chest', waist, neck, zC);
-    const breathe = 1 + 0.008 * Math.sin(w * 0.8) * T; this.bones[1].matrix.scale(V(breathe, 1, breathe));
+    const air = 1 + 0.01 * breathe; this.bones[1].matrix.scale(V(air, 1, air));
 
-    // Jambes
-    for (const [k, a, pole, turn] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T], ['L', al, V(lerp(1, 0.18, up), 0.1, lerp(0.35, 1, up)), lerp(1.35, 0.3, up)]]) {
+    // Jambes : la pointe se lève à la fente et le talon se pose ; le talon arrière pousse
+    for (const [k, a, pole, turn, f] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T, fr], ['L', al, V(lerp(1, 0.18, up), 0.1, lerp(0.35, 1, up)), lerp(1.35, 0.3, up), fl]]) {
       const hp = P(R['hp' + k]), [kn, end, ref] = bend(hp, a, R.thigh, R.shin, pole);
       this.put('thigh' + k, hp, kn, ref); this.put('shin' + k, kn, end, ref);
-      const m = this.bones[BONES.indexOf('foot' + k)].matrix, roll = k === 'R' ? -0.5 * 4 * L * (1 - L) : 0.35 * L;
-      m.makeRotationFromEuler(new THREE.Euler(k === 'R' ? roll : 0, turn, k === 'L' ? -0.25 * L : 0, 'YXZ')).setPosition(end);
+      const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe = k === 'R' ? (f.heel ? -0.55 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) + tip0 * 9 : 0.5 * sw + tip0 * 7;
+      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(toe + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0), turn, k === 'L' ? -0.22 * L * (1 - F) : 0, 'YXZ')).setPosition(end);
     }
 
-    // Main armée
-    const sh = hip.y + b.tor * 0.84, hr = V(-0.1 + 0.17 * sd, sh - 0.17, 0.5);
-    hr.lerp(V(0.27 * sd - 0.05, sh - 0.02, 0.33), W); hr.lerp(V(-0.06 + 0.1 * sd, sh + (this.target.y - sh) * 0.3, 0.48 + 0.72 * this.reach), L);
-    hr.lerp(V(-0.08 + 0.4 * sd, sh - 0.06, 0.56), Q * (1 - L)); hr.lerp(V(-0.08 + 0.48 * B, sh + 0.06, 0.3), Math.max(S * 0.95, h * 0.7) * (1 - L));
-    hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(V(-b.sw - 0.1, sh + 0.5, 0.1), C);
-    hr.y += bob;
-    const sR = K(R.shR), dir = this.target.clone().sub(hr);
-    if (W < 1 && L < 1) dir.normalize().lerp(V(0.08 - 0.12 * sd, 0.42, 0.9).normalize(), (1 - Math.max(W, L)) * 0.5);
-    dir.normalize().lerp(V(0.5 * sd, 0.7, 0.75), Q * (1 - L) * 0.85).lerp(V(0.85 * B, 0.5, 0.3), Math.max(S, h * 0.7) * (1 - L)).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(V(-0.12, 1, 0.12), C).normalize();
-    const grip = hr.clone().addScaledVector(dir, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
+    // Main armée : elle part avant le corps, vit en garde, pare large
+    const sh = hip.y + b.tor * 0.84, wa = free * 0.02;
+    const hr = V(-0.1 + 0.17 * sd + wa * Math.sin(time * 2.7 + this.seed), sh - 0.17 + wa * Math.sin(time * 3.4), 0.5 + 0.035 * sway * free + 0.03 * bounce * pep * free);
+    hr.lerp(V(0.2 * sd - 0.05, sh - 0.06, 0.36), W); hr.lerp(V(-0.06 + 0.1 * sd, sh + (this.target.y - sh) * 0.3, 0.48 + 0.72 * this.reach), AR);
+    hr.lerp(V(-0.08 + 0.43 * sd, sh - 0.03, 0.5), Q * (1 - AR)); hr.lerp(V(-0.08 + 0.5 * B, sh + 0.12, 0.26), Math.max(S * 0.95, h * 0.7) * (1 - AR * AR));
+    hr.lerp(V(0.02 + 0.03 * Math.sin(time * 31) + 0.05 * this.shove, sh + 0.05, 0.44), X); hr.y -= 0.06 * this.dip; hr.lerp(V(-0.28, sh - 0.52, 0.3), D);
+    hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(V(-b.sw - 0.06, sh + 0.52, 0.14), C);
+    const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
+    dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
+    dir.y -= 0.75 * this.dip; dir.normalize().lerp(V(0.62 * sd, 0.62, 0.62), Q * (1 - AR) * 0.9).lerp(V(0.9 * B, 0.55, 0.15), Math.max(S, h * 0.7) * (1 - AR * AR)).lerp(V(0.16, 0.95, 0.24), X).lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(V(-0.12, 1, 0.12), C).normalize();
+    const exact = clamp(AR * 2 - 1, 0, 1) * (1 - S) * (1 - Math.min(1, this.dip * 1.4)), stiff = AR > 0.02 ? 1500 : Q > 0.3 ? 1100 : 420;
+    const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
+    const sR = K(R.shR), grip = hand.clone().addScaledVector(point, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
     this.put('armR', sR, eR, pR); this.put('foreR', eR, wR, pR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
-    this.handR.position.copy(wR).addScaledVector(dir, 0.045);
-    this.handR.quaternion.setFromUnitVectors(Z, dir); this.weapon.setBend(this.bend * 0.09, this.bend * 0.04);
+    this.handR.position.copy(wR).addScaledVector(point, 0.045);
+    this.handR.quaternion.setFromUnitVectors(Z, point); const flex = this.soft.dir.v; this.flex = clamp(flex.y * -0.004, -0.07, 0.07) * (1 - this.bend); this.weapon.setBend(this.bend * 0.09 + this.flex, this.bend * 0.04);
 
-    // Bras arrière : levé en garde, tendu en fente, masque sous le bras au repos
-    const hl = V(0.33, sh + 0.03, -0.36).lerp(V(0.26, sh - 0.12, -0.62), L); hl.y += bob * 1.5 + 0.12 * h;
+    // Bras arrière : balancier souple, projeté en arrière dans la fente
+    const hl = V(0.34, sh - 0.02 + 0.03 * sway * free, -0.33).lerp(V(0.3, sh - 0.3, -0.62), Math.max(L, AR * 0.6)); hl.y += 0.18 * h + 0.16 * S - 0.03 * bounce * pep * free; hl.x += 0.12 * S; hl.z += 0.05 * this.vz * free;
+    hl.lerp(V(0.4, sh - 0.2, -0.24), Math.max(Q * 0.7, X)); hl.lerp(V(0.3, sh - 0.55, 0.12), D);
     hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(V(b.sw + 0.12, sh + 0.46, 0.04), C);
-    const sL = K(R.shL), [eL, wL, pL] = bend(sL, hl, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
+    const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
+    const sL = K(R.shL), [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
     this.put('armL', sL, eL, pL); this.put('foreL', eL, wL, pL);
-    const fl = wL.clone().sub(eL).normalize(), curl = V(0, 1, 0).lerp(fl, 0.75 + 0.25 * Math.max(L, C, T)).normalize();
-    this.handL.position.copy(wL).addScaledVector(fl, 0.004); this.handL.quaternion.setFromRotationMatrix(frame(V(), curl.negate(), V(0.3, 0.2, 1), new THREE.Matrix4()));
+    const fo = wL.clone().sub(eL).normalize(), curl = V(0, 1, 0).lerp(fo, 0.75 + 0.25 * Math.max(L, C, T, D)).normalize();
+    this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(frame(V(), curl.negate(), V(0.3, 0.2, 1), new THREE.Matrix4()));
 
-    // Tête et regard
-    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.15 + 0.1 * b.head, 0.012 + 0.03 * L));
-    hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + sp.nod.x * 0.6 + 0.02 * Math.sin(w * 0.4) * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7), 'YXZ');
-    const blink = (time + this.seed) % 3.6 < 0.11 ? 1 : 0, effort = Math.max(W, L, 0.35 * rest), joy = C;
-    u.lids.forEach((l) => { l.rotation.x = lerp(lerp(-0.42, -0.2, effort), 0.6, Math.max(blink, joy * 0.3, h)); });
+    // Tête : le regard reste sur l'autre pendant que le corps travaille
+    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.15 + 0.1 * b.head, 0.012 + 0.03 * L + 0.02 * D));
+    hd.rotation.set(0.02 + 0.03 * L + 0.2 * h + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
+    const blink = (time + this.seed) % 3.6 < 0.11 ? 1 : 0, effort = Math.max(W, act, X, 0.35 * rest), joy = C;
+    u.lids.forEach((l) => { l.rotation.x = lerp(lerp(-0.42, -0.2, effort), 0.6, Math.max(blink, joy * 0.3, h, D * 0.8)); });
     u.brows.forEach((q) => { const s = q.userData.s; q.rotation.z = s * (0.3 * effort - 0.14 * joy - 0.3 * h); q.position.y = 0.066 - 0.006 * effort + 0.008 * joy; });
     u.mask.visible = u.under.visible = this.masked; u.free.visible = !this.masked; this.held.visible = !this.masked && T > 0.5 && C < 0.3;
     if (this.held.visible) { this.held.position.set(b.sw + 0.045, R.H + 0.17, 0.09); this.held.rotation.set(0.15, 0.75, 0.12); }
+  }
+  /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
+  capture() {
+    const a = new Float32Array(232); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
+    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, this.bend * 0.09 + this.flex, this.bend * 0.04], i); return a;
+  }
+  replay(a, b, k) {
+    const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2]);
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1);

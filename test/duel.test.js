@@ -1,73 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Duel, REACH, TOUCHES } from '../src/duel.js';
+import { Duel, REACH, TOUCHES, PISTE } from '../src/duel.js';
 import { FOES } from '../src/foes.js';
 
-const make = (over = {}, calm = true) => { const ev = []; const d = new Duel({ ...FOES[0], reflex: 0, change: 0, track: 0, riposte: 0, ...over }, (t, x) => ev.push([t, x])); d.calm = calm; return [d, ev]; };
-const run = (d, s) => { for (let i = 0; i < s * 120 && !d.over; i++) d.step(1 / 120); };
-const at = (d, gap, g) => { d.me.z = -gap / 2; d.him.z = gap / 2; d.him.g = d.him.want = g; d.shift = 99; };
-const last = (ev) => ev.at(-1);
+const make = (o = {}, rng = () => 0.5) => { const ev = [], d = new Duel({ ...FOES[2], ...o }, (t, x) => ev.push([t, x || {}]), rng); d.calm = true; return [d, ev]; };
+const at = (d, gap, g = 0.7) => { d.me.z = -gap / 2; d.him.z = gap / 2; d.him.g = d.him.want = g; };
+const run = (d, s, f) => { for (let t = 0; t < s; t += 1 / 60) { f?.(d); d.tick(1 / 60); } };
+const has = (ev, n) => ev.some((e) => e[0] === n), last = (ev) => ev.findLast((e) => e[0] === 'touch')?.[1];
+const until = (d, f, max = 4) => { for (let t = 0; t < max && !f(); t += 1 / 120) d.tick(1 / 120); assert.ok(f(), 'attendu : ' + f); };
 
-test('fente à portée dans la ligne ouverte : touche', () => { const [d, ev] = make(); at(d, 2.2, -0.75); d.lunge(1); run(d, 0.4); assert.equal(last(ev)[0], 'touch'); assert.ok(last(ev)[1].me); });
-test('fente dans la ligne fermée : parée', () => { const [d, ev] = make(); at(d, 2.2, 0.75); d.lunge(1); run(d, 0.4); assert.ok(ev.some((e) => e[0] === 'parried')); assert.ok(!d.over); });
-test('fente hors de portée : trop court', () => { const [d, ev] = make(); at(d, REACH + 1.1, -0.75); d.lunge(1); run(d, 0.6); assert.ok(ev.some((e) => e[0] === 'short')); });
-test('aller chercher sa lame pare, puis la riposte touche', () => {
-  const [d, ev] = make(); at(d, 2.3, 0); d.prepare(1, 'attaque', -1); run(d, 0.3); d.input.hand = -1; run(d, 0.55); assert.ok(ev.some((e) => e[0] === 'parade'));
-  d.lunge(); run(d, 0.4); assert.ok(last(ev)[1].me); assert.equal(d.stats.ripostes, 1); assert.match(d.phrase('Gaston'), /ta parade, ta riposte/);
-});
-test('ne pas bouger : il touche', () => { const [d, ev] = make(); at(d, 2.3, 0); d.prepare(1, 'attaque', -1); run(d, 1); assert.ok(last(ev)[1].him); });
-test('rompre fait tomber son attaque trop court, et il reste à découvert', () => {
-  const [d, ev] = make(); at(d, 2.4, 0); d.prepare(1, 'attaque', -1); d.input.walk = -1; run(d, 0.85); assert.ok(ev.some((e) => e[0] === 'foeShort')); assert.ok(d.him.open);
-  d.me.z = d.him.z - 2.8; d.me.v = 0; d.input.walk = 0; d.lunge(); run(d, 0.4); assert.ok(last(ev)[1].me, 'la riposte doit porter');
-});
-test('feinte : il suit la lame avec retard, l’autre ligne s’ouvre', () => {
-  const [d, ev] = make({ track: 1 }); at(d, 2.2, 0.75); d.seen = 1; d.input.hand = -1; run(d, 0.15); d.lunge(-1); run(d, 0.4); assert.ok(last(ev)[1].me);
-});
-test('dégagement : parer trop tôt laisse passer', () => {
-  const [d, ev] = make({ change: 1 }); at(d, 2.2, 0); d.prepare(1, 'attaque', -1); d.input.hand = -1; run(d, 1.2); assert.ok(ev.some((e) => e[0] === 'change')); assert.ok(last(ev)[1].him);
-});
-test('sortir de la piste donne la touche', () => { const [d, ev] = make({}, false); d.input.walk = -1; d.foe.tempo = [99, 99]; run(d, 9); assert.deepEqual(d.score, [0, 1]); });
+test('avancer et reculer ne lancent jamais d’attaque', () => { const [d, ev] = make(); d.input.walk = 1; run(d, 1); d.input.walk = -1; run(d, 1); d.dash(1); run(d, 0.6); d.dash(-1); run(d, 0.6); assert.ok(!has(ev, 'lunge')); });
+test('à portée, garde ouverte : la fente touche', () => { const [d, ev] = make(); d.force.guard = 0; at(d, 2.3); d.lunge(); run(d, 0.6); assert.ok(last(ev).me); assert.equal(last(ev).botte, 'fente'); });
+test('de trop loin, on tombe court ; après un bond avant, on touche', () => { const [d, ev] = make(); d.force.guard = 0; at(d, 3.9); d.lunge(); run(d, 0.6); assert.ok(has(ev, 'short')); run(d, 0.5); at(d, 3.9); d.dash(1); run(d, 0.28); d.lunge(); run(d, 0.8); assert.equal(last(ev).botte, 'bond'); });
+test('il ferme : le temps s’étire, et changer de côté touche', () => { const [d, ev] = make(); d.force.guard = 1; at(d, 2.3); d.lunge(); until(d, () => d.ask?.type === 'degage'); d.tick(1 / 120); assert.ok(d.pace < 0.5); const a = d.ask; assert.ok(d.sweep(a.dir)); run(d, 1); assert.equal(last(ev).botte, 'uneDeux'); });
+test('il ferme et on ne fait rien : paré', () => { const [d, ev] = make(); d.force.guard = 1; at(d, 2.3); d.lunge(); run(d, 1.6); assert.ok(has(ev, 'parried')); assert.ok(!last(ev)); });
+test('changer du mauvais côté ne sert à rien', () => { const [d] = make(); d.force.guard = 1; at(d, 2.3); d.lunge(); until(d, () => d.ask?.type === 'degage'); assert.ok(!d.sweep(-d.ask.dir)); });
+test('son attaque ralentit le temps, la parade dans le bon sens ouvre la riposte', () => { const [d, ev] = make({ chain: 0, trick: 0, counter: 0 }); at(d, 2.4); d.prepare('fente', 1, -1); until(d, () => d.ask?.type === 'parade'); d.tick(1 / 120); assert.ok(d.pace < 0.6); assert.ok(d.sweep(-1)); assert.ok(d.him.open); d.lunge(); run(d, 1); assert.ok(last(ev).me && !last(ev).him); assert.equal(last(ev).botte, 'riposte'); });
+test('la parade tardive est parfaite et coupe l’enchaînement', () => { for (const [q, ok] of [[0.1, false], [0.7, true]]) { const [d, ev] = make({ trick: 0 }); at(d, 2.4); d.prepare('fente', 1, 1, 2); until(d, () => d.ask?.type === 'parade' && d.ask.q > q); d.sweep(1); assert.equal(ev.findLast((e) => e[0] === 'parade')[1].perfect, ok); assert.equal(d.him.open, ok); assert.equal(d.him.state, ok ? 'parried' : 'prep'); } });
+test('du mauvais côté, on est touché ; l’adversaire facile pardonne', () => { const [d, ev] = make({ trick: 0 }); at(d, 2.4); d.prepare('fente', 1, 1, 0); until(d, () => d.ask?.type === 'parade'); assert.ok(!d.sweep(-1)); assert.ok(!d.sweep(1)); run(d, 1.2); assert.ok(last(ev).him); const [e] = make({ trick: 0, assist: true }); at(e, 2.4); e.prepare('fente', 1, 1, 0); until(e, () => e.ask?.type === 'parade'); assert.ok(e.sweep(-1)); });
+test('feinte : parer trop tôt le fait changer de côté, et on peut encore parer', () => { const [d, ev] = make({ chain: 0 }); at(d, 2.4); d.prepare('fente', 1, 1, 0); d.him.trick = true; until(d, () => d.ask?.type === 'parade'); assert.ok(d.ask.feint); assert.ok(!d.sweep(1)); assert.ok(has(ev, 'change')); assert.equal(d.ask.dir, -1); assert.ok(d.sweep(-1)); });
+test('le bond arrière esquive une fente, pas une flèche', () => { for (const [k, ok] of [['fente', true], ['fleche', false]]) { const [d, ev] = make({ trick: 0 }); at(d, 2.5); d.prepare(k, 1, 1, 0); until(d, () => d.ask?.type === 'parade'); assert.ok(d.dash(-1)); run(d, 1); assert.equal(has(ev, 'foeShort'), ok, k); assert.equal(!!last(ev)?.him, !ok, k); if (ok) { d.lunge(); run(d, 0.8); assert.equal(last(ev).botte, 'esquive'); } } });
+test('la flèche se pare', () => { const [d, ev] = make({ trick: 0 }); at(d, 4); d.prepare('fleche', 1, 1); until(d, () => d.ask?.type === 'parade'); assert.ok(d.sweep(1)); assert.ok(has(ev, 'parade')); });
+test('battre sa lame : toujours possible, dans les deux sens, et sa garde finit par céder', () => { const [d, ev] = make({ evade: 0, solid: 1 }); at(d, 2.3); let k = 0; while (!has(ev, 'broken') && k < 30) { assert.ok(d.sweep(k++ % 2 ? 1 : -1)); run(d, 0.12); } assert.ok(k > 5 && k < 20, 'coups : ' + k); assert.ok(d.him.open); });
+test('corps à corps : alterner vite repousse, ne rien faire perd', () => { for (const go of [true, false]) { const [d, ev] = make(); d.calm = false; d.next = 99; at(d, 1.75); d.startBind(); let k = 0; run(d, 2.6, () => { if (go && k++ % 8 === 0) d.sweep(k % 16 < 8 ? 1 : -1); }); assert.equal(ev.find((e) => e[0] === 'unbind')[1].won, go); } });
+test('contre-attaque : tôt elle touche, tard elle coûte la touche', () => { for (const [w, ok] of [[0.02, true], [0.8, false]]) { const [d, ev] = make({ stop: 1, trick: 0 }); at(d, 2.35); d.prepare('fente', 1.6, 1, 0); until(d, () => d.him.t >= d.him.dur * w); d.lunge(); run(d, 1.2); assert.equal(!!last(ev).me, ok); assert.equal(!!last(ev).him, !ok); } });
+test('feinte voulue : changer de côté dès le départ', () => { const [d, ev] = make({ follow: 0 }, () => 0.9); d.force.guard = 1; at(d, 2.3); d.lunge(); d.tick(1 / 60); assert.ok(d.sweep(-d.me.line)); run(d, 0.8); assert.equal(last(ev).botte, 'uneDeux'); });
+test('sortir de la piste donne la touche', () => { const [d, ev] = make(); d.me.z = -PISTE + 0.1; d.him.z = -PISTE + 4; d.input.walk = -1; run(d, 0.6); assert.ok(last(ev).him); });
+test('à quatre partout, le double est annulé', () => { const [d, ev] = make(); d.calm = false; d.score = [4, 4]; d.touch(true, true); assert.ok(last(ev).annulled); assert.deepEqual(d.score, [4, 4]); });
 
-test('élision du nom', () => { const [d] = make(); d.log = [['lui', 'attaque', 1]]; assert.equal(d.phrase('Odile'), 'Attaque d’Odile.'); assert.equal(d.phrase('Momo'), 'Attaque de Momo.'); });
-test('un peu loin, la fente part avec un pas et touche', () => { const [d, ev] = make(); d.rng = () => 0.99; at(d, REACH + 0.4, -0.75); d.lunge(1); run(d, 0.6); assert.ok(last(ev)[1].me); });
-test('balayer sa lame ouvre sa garde', () => { const [d, ev] = make({ evade: 0 }); at(d, 2.3, 0.75); assert.ok(d.sweep(1)); d.lunge(-1); run(d, 0.4); assert.ok(last(ev)[1].me); assert.match(d.why(last(ev)[1]), /écarté sa lame/); });
-test('taper sa lame marche dans les deux sens, à la suite', () => { const [d, ev] = make({ evade: 0 }); d.rng = () => 0.99; at(d, 2.3, 0.75); for (let i = 0; i < 12; i++) { assert.ok(d.sweep(i % 2 ? 1 : -1)); run(d, 0.12); } assert.equal(ev.filter((e) => e[0] === 'beat').length, 12); });
-test('sa lame poussée à droite couvre la droite', () => { const [d, ev] = make({ evade: 0 }); at(d, 2.3, 0); d.rng = () => 0.99; d.sweep(1); d.lunge(1); run(d, 0.3); assert.ok(ev.some((e) => e[0] === 'parried')); });
-test('taper sa lame pendant son attaque la dévie', () => { const [d, ev] = make({ change: 0 }); at(d, 2.3, 0); d.input.hand = 0; d.prepare(1, 'attaque', -1); run(d, 0.3); d.sweep(1); assert.ok(ev.some((e) => e[0] === 'parade')); assert.ok(d.him.open); });
-test('la main se touche de plus loin, la jambe de plus près', () => { for (const [z, gap, ok] of [['main', REACH + 0.25, true], ['jambe', 2.1, true]]) { const [d, ev] = make(); at(d, gap, 0.75); d.lunge(1, z); run(d, 0.5); assert.equal(!!last(ev)[1].me, ok, z); } });
-test('avancer ne déclenche jamais d’attaque', () => { const [d, ev] = make(); d.input.walk = 1; run(d, 4); assert.ok(!ev.some((e) => e[0] === 'lunge')); assert.ok(d.gap < REACH); });
-test('chaque touche a son explication', () => { const [d, ev] = make(); at(d, 2.3, 0); d.input.hand = 1; d.prepare(1, 'attaque', -1); run(d, 1); assert.match(d.why(last(ev)[1]), /à droite, la sienne est venue à gauche/); });
-
-function bout(foe, k) {
-  let q = [], n = 0, time = 0;
-  const later = (w, f) => q.push([w, f]), r = () => k.react + (Math.random() - 0.5) * k.jit;
-  const d = new Duel(foe, (t, x) => {
-    if (k.spam || k.sweep) return;
-    const dodge = Math.random() < 0.2;
-    if (t === 'prepare') later(r(), () => { if (dodge) d.flee = d.time + 0.55; else d.input.hand = x.line * (Math.random() < k.err ? -1 : 1); });
-    if (t === 'change') later(r(), () => { d.input.hand = x.line; });
-    if (t === 'parade' || t === 'foeShort') later(r() * 0.8, () => { if (d.inReach) d.lunge(); });
-  });
-  while (Math.max(...d.score) < TOUCHES && n++ < 2e5) {
-    if (d.over) { d.enGarde(); q = []; d.flee = 0; }
-    if (k.sweep) { d.input.walk = d.gap > 2.3 ? 1 : 0; if (!q.length && d.gap < 2.4) { d.sweep(Math.random() < 0.5 ? 1 : -1); if (d.him.state === 'beaten') later(0.24 + Math.random() * 0.12, () => d.lunge(d.opening)); else later(0.3, () => {}); } }
-    else if (k.spam) { d.input.walk = 1; if (d.inReach && d.me.state === 'guard') d.lunge(1); }
+// Quatre joueurs simulés, en temps réel, contre chacun
+const bots = {
+  debutant: { react: [0.36, 0.8], right: 0.75, plan: (d, r) => (r < 0.75 ? d.lunge() : d.sweep(r < 0.88 ? 1 : -1)), every: [0.6, 1.4] },
+  bon: { react: [0.24, 0.46], right: 0.92, plan: (d, r) => (r < 0.35 ? d.sweep(r < 0.18 ? 1 : -1) : d.gap < REACH + 0.3 ? d.lunge() : r < 0.8 ? d.dash(1) : 0), every: [0.4, 0.9] },
+  fonceur: { mash: (d) => d.lunge(), every: [0.12, 0.2] },
+  balayeur: { mash: (d, r) => (r < 0.75 ? d.sweep(r < 0.375 ? 1 : -1) : d.lunge()), every: [0.1, 0.16] },
+};
+function bout(foe, bot) {
+  const d = new Duel(foe), R = Math.random, dt = 1 / 60, rnd = ([a, b]) => a + R() * (b - a); let t = 0, next = 0.3, seen = '', wait = 0, act = null, last = 1; const st = { n: 0, ex: 0, asks: 0 };
+  d.emit = (k, x) => { if (k === 'touch') { st.n++; st.ex += x.n; } };
+  while (t < 400) {
+    if (d.over) { if (Math.max(...d.score) >= TOUCHES) break; d.enGarde(); next = t + 0.3; seen = ''; act = null; }
+    d.input.walk = d.gap > REACH + (bot.mash ? 0 : 0.25) ? 1 : d.gap < 2.05 && !bot.mash ? -0.6 : 0;
+    if (bot.mash) { if (t > next) { bot.mash(d, R()); next = t + rnd(bot.every); } }
     else {
-      const wary = d.him.state === 'prep' || d.him.state === 'lunge';
-      d.input.walk = d.flee > d.time ? -1 : d.gap > 2.45 ? 0.8 : d.gap > REACH - 0.05 && !wary && Math.random() < 0.3 ? 0.5 : d.gap < 2.15 ? -0.6 : 0;
-      if (!q.length && !wary && d.inReach && d.me.state === 'guard' && Math.random() < k.drive) {
-        const s = -Math.sign(d.him.g) || 1;
-        if (Math.random() < k.smart) { d.sweep(-s); later(0.22, () => d.lunge(d.opening)); } else d.lunge(Math.random() < 0.5 ? 1 : -1);
-      }
+      const a = d.ask, key = a ? a.type + (a.dir || '') + (a.feint ? 'f' : '') : '';
+      if (key !== seen) { seen = key; act = null; if (a) { st.asks++; wait = t + rnd(bot.react); act = a; } }
+      if (act?.type === 'bind') { if (t > wait) { d.sweep(last = -last); wait = t + (bot.react[0] < 0.25 ? 0.14 : 0.2); } }
+      else if (act && t >= wait) { const right = R() < bot.right; if (act.type === 'touche') d.lunge(); else if (act.feint && right) { act = null; continue; } else d.sweep(right ? act.dir : -act.dir); act = null; next = t + 0.25; }
+      else if (!a && t > next && !['prep'].includes(d.him.state)) { bot.plan(d, R()); next = t + rnd(bot.every); }
     }
-    d.step(1 / 120); time += 1 / 120;
-    for (const e of [...q]) if ((e[0] -= 1 / 120) <= 0) { q.splice(q.indexOf(e), 1); e[1](); }
+    d.tick(dt); t += dt;
   }
-  return [d.score[0] > d.score[1], time];
+  return { won: d.score[0] > d.score[1], t, ...st };
 }
-test('équilibrage : la lecture du jeu paie, foncer ne paie pas', () => {
-  const rate = (f, k) => { let w = 0, s = 0; for (let i = 0; i < 250; i++) { const [a, b] = bout(f, k); w += a; s += b; } return [Math.round(w / 2.5), Math.round(s / 250)]; };
-  const rows = FOES.map((f) => { const a = rate(f, { react: 0.36, jit: 0.2, err: 0.18, drive: 0.01, smart: 0.3 }), b = rate(f, { react: 0.25, jit: 0.1, err: 0.05, drive: 0.012, smart: 0.85 }); return { nom: f.name, debutant: a[0], secondes: a[1], bon: b[0], fonceur: rate(f, { spam: true })[0], balayeur: rate(f, { sweep: true })[0] }; });
+test('équilibrage : lire le jeu paie, marteler ne paie pas', () => {
+  const rows = FOES.map((f) => { const o = { nom: f.name }; for (const [n, b] of Object.entries(bots)) { const g = Array.from({ length: 100 }, () => bout(f, b)); o[n] = g.filter((x) => x.won).length; if (n === 'bon') { const touches = g.reduce((a, x) => a + x.n, 0); o.secParTouche = +(g.reduce((a, x) => a + x.t, 0) / touches).toFixed(1); o.echange = +(g.reduce((a, x) => a + x.ex, 0) / touches).toFixed(1); o.gestesDemandes = +(g.reduce((a, x) => a + x.asks, 0) / touches).toFixed(1); } } return o; });
   console.table(rows);
-  assert.ok(rows[0].debutant > 60); assert.ok(rows[4].debutant < 65); assert.ok(rows[4].bon > 30); for (const x of rows.slice(1)) assert.ok(x.fonceur < 45, x.nom); for (const x of rows.slice(2)) assert.ok(x.balayeur < 85, x.nom);
+  assert.ok(rows[0].debutant > 65, 'Gaston accueille'); assert.ok(rows[4].debutant < 35, 'Anselme résiste');
+  for (const x of rows) assert.ok(x.bon > 60, x.nom + ' : un bon joueur gagne');
+  for (const x of rows.slice(2)) { assert.ok(x.fonceur < 30, x.nom + ' : foncer'); assert.ok(x.balayeur < 45, x.nom + ' : marteler'); }
 });

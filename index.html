@@ -9,14 +9,15 @@
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<canvas id="c" aria-label="Assaut d'escrime en 3D. Glisse pour te déplacer et bloquer, tape pour attaquer."></canvas>
+<canvas id="c" aria-label="Assaut d'escrime en 3D. Monte et descends pour te déplacer, glisse de côté pour parer, tape pour attaquer."></canvas>
 <canvas id="fx"></canvas>
 <div id="vig"></div>
 <div id="fade"></div>
-<header id="board" hidden><div id="me"><b>Toi</b><strong id="s0">0</strong></div><div id="him"><strong id="s1">0</strong><b id="foeName"></b></div></header>
+<header id="board" hidden><div id="me"><b>Toi</b><strong id="s0">0</strong></div><div id="him"><strong id="s1">0</strong><b id="foeName"></b><i id="garde" title="Sa garde"><u></u></i></div></header>
 <button id="mute" aria-label="Couper le son" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/><path class="off" d="M17 9.500l5 5m0-5l-5 5"/></svg></button>
 <div id="call" role="status"></div>
 <div id="hint" role="status"></div>
+<div id="info" role="status"></div>
 <div id="verdict" role="status"><h2></h2><p></p><p id="why"></p><small id="skipr">Touche l'écran pour passer</small></div>
 <div id="lesson" hidden><div><div id="dots"></div><p id="ltext"></p></div><button id="skip">Passer</button></div>
 <main id="menu" hidden>
