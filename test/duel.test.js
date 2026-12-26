@@ -18,6 +18,9 @@ test('ne rien faire : on se fait toucher', () => { const [d] = make({ drop: 0 })
 test('balayer trop tôt ne pare pas', () => {
   const [d, ev] = make({ drop: 0 }); until(d, 'wind'); d.swipe(1); assert.equal(d.o.state, 'wind'); assert.ok(ev.includes('early'));
 });
+test('prise en main : balayer trop tôt ne bloque jamais la suite', () => {
+  const [d] = make({ drop: 0 }); d.script = true; d.attack(); d.swipe(1); d.swipe(1); until(d, 'strike'); d.swipe(1); assert.equal(d.o.state, 'open');
+});
 test('piquer à côté ne touche pas, piquer sans ouverture est paré', () => {
   const [d, ev] = make(); d.tap(true); run(d, 0.2); assert.ok(ev.includes('saved')); d.reset(); d.open(); d.tap(false); run(d, 0.2); assert.deepEqual(d.score, [0, 0]);
 });

@@ -91,7 +91,7 @@ function events(type, x) {
   else if (type === 'closed') { target = null; rally(); }
   else if (type === 'wind') { target = null; foe.side = -duel.o.side; }
   else if (type === 'fake') { call('Feinte !', 'small', 0.6); sfx.whoosh(0, 0.3); }
-  else if (type === 'strike') { sfx.warn(duel.o.side * 0.7); sfx.stomp(); foe.glow = 1; }
+  else if (type === 'strike') { sfx.warn(duel.o.side * 0.7); sfx.stomp(); foe.glow = 1; if (tr.length) from = [...tr.at(-1)]; }
   else if (type === 'clash') {
     foe.beat = x.dir; me.shake = 0.7; me.roll = x.dir;
     sfx.clash(x.dir, 1.1, duel.rally); buzz(25); burst(cross, ['#fff', '#ffe28a', '#ffb52e'], 12, 2.3);
@@ -170,7 +170,7 @@ function teach(type) {
 
 // --- Le pouce : l'épée le suit ; un geste vif balaye, un appui pique ------
 const cv = $('#c'), trail = { pts: [], gold: 0 };
-let id = null, down = null, tr = [], lastSwipe = 0, hot = false;
+let id = null, down = null, from = null, tr = [], lastSwipe = 0, hot = false;
 const unit = () => clamp(Math.min(innerWidth, innerHeight * 0.62) / 390, 0.7, 1.7);
 const cross = V();
 const toScreen = (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
@@ -193,7 +193,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (id !== null || mode !== 'fight') return;
   const x = e.clientX, y = e.clientY;
   id = e.pointerId; try { cv.setPointerCapture(id); } catch { /* pointeur déjà parti */ }
-  down = [x, y, e.timeStamp]; tr = [[x, y, e.timeStamp]]; hot = false; trail.pts = [[x, y, performance.now()]];
+  down = [x, y, e.timeStamp]; tr = [[x, y, e.timeStamp]]; hot = false; from = [x, y, e.timeStamp]; trail.pts = [[x, y, performance.now()]];
   follow(x, y);
   // Sur la cible : on pique dès l'appui, sans attendre
   if (onTarget(x, y)) { hot = true; aimAt.copy(foe.spot(target.spot)); duel.tap(true); }
@@ -202,11 +202,12 @@ cv.addEventListener('pointermove', (e) => {
   if (e.pointerId !== id) return;
   const x = e.clientX, y = e.clientY, t = e.timeStamp, u = unit();
   follow(x, y); trail.pts.push([x, y, performance.now()]); tr.push([x, y, t]);
-  while (tr.length > 2 && t - tr[0][2] > 110) tr.shift();
+  while (tr.length > 2 && t - tr[0][2] > 120) tr.shift();
   if (hot && down && t - down[2] > 180) { hot = false; tr = [[x, y, t]]; }   // après une pique, on peut balayer sans lever le pouce
-  const [ax, ay, at] = tr[0], d = Math.hypot(x - ax, y - ay);
-  if (hot || d < 34 * u || d / Math.max(8, t - at) < 0.3 * u || t - lastSwipe < 240 || mode !== 'fight') return;
-  lastSwipe = t; hot = false; down = null;
+  // Quand sa lame brille, tout mouvement compte, même lent : pas de seuil de vitesse
+  const strike = duel?.o.state === 'strike', [ax, ay, at] = strike ? from : tr[0], d = Math.hypot(x - ax, y - ay);
+  if (hot || d < 28 * u || (!strike && d / Math.max(8, t - at) < 0.22 * u) || (!strike && t - lastSwipe < 240) || mode !== 'fight') return;
+  lastSwipe = t; hot = false; down = null; from = [x, y, t];
   const [p, q] = bladeLine(), near = Math.min(distSeg([x, y], p, q), distSeg([ax, ay], p, q), distSeg([(x + ax) / 2, (y + ay) / 2], p, q)) < 105 * u;
   const m = world3((x + ax) / 2, (y + ay) / 2, foe.root.position.z - 0.9); cross.copy(m);
   sfx.whoosh((x / innerWidth) * 2 - 1, 0.22);

@@ -36,8 +36,8 @@ export class Duel {
   swipe(dir, near = true) {
     const { o, p, foe } = this;
     if (this.over || p.state === 'thrust') return;
-    // Gribouiller ne marche pas : chaque geste de trop prolonge l'attente
-    if (p.lock > 0) { if (p.early) p.lock = Math.max(p.lock, 0.32); return; }
+    // Gribouiller ne marche pas contre les bons : chaque geste de trop prolonge l'attente
+    if (p.lock > 0 && !this.script) { if (p.early && !foe.assist) p.lock = Math.max(p.lock, 0.3); return; }
     p.early = false;
     if (o.state === 'strike') {
       this.clashes++; this.rally++;
@@ -45,7 +45,8 @@ export class Duel {
       this.emit('clash', { dir, parry: true, again, late: o.t / o.dur > 0.72 });
       if (again) { this.chain++; this.attack(true); } else { this.chain = 0; this.open(dir); }
     } else if (o.state === 'wind') {
-      p.lock = 0.4; p.early = true; this.emit('early');
+      if (this.script) return;              // prise en main : jamais de pénalité
+      p.lock = foe.assist ? 0.12 : 0.36; p.early = true; this.emit('early');
     } else if (o.state === 'idle' && near && !this.script) {
       p.lock = 0.2;
       if (this.chance(foe.slip)) { this.emit('slip', { dir }); this.attack(true); }
@@ -56,7 +57,7 @@ export class Duel {
   /** Appui du doigt. on : sur la cible. */
   tap(on) {
     const { o, p } = this;
-    if (this.over || p.state === 'thrust' || p.lock > 0) return;
+    if (this.over || p.state === 'thrust' || (p.lock > 0 && !this.script)) return;
     if (o.state === 'open') {
       Object.assign(p, { state: 'thrust', t: 0, done: false, on, saved: on && !this.script && this.rally < 4 && this.chance(this.foe.save) });
       this.emit('thrust', { on });
