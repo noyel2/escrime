@@ -2,7 +2,7 @@
 // les muscles les tirent vers une intention, les chocs et les corps les en écartent. Rien n'est décidé à l'avance.
 // Repère : x vers la droite de l'écran, y vers le haut, z du joueur vers l'adversaire. Mètres, secondes.
 export const BLADE = 1.06;                    // de la main à la pointe
-const THICK = 0.02, SHELL = 0.088, WH = 1, WT = 5;   // épaisseur utile, coquille, inverses de masse main / pointe
+const THICK = 0.012, SHELL = 0.088, WH = 1, WT = 5;   // épaisseur utile, coquille, inverses de masse main / pointe
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -53,7 +53,7 @@ export class Sword {
 /** Contact des deux lames. Rend l'impulsion du choc, ou null. `mem` retient de quel côté elles se trouvent. */
 export function cross(a, b, mem) {
   const [s, t, d] = closest(a.h, a.t, b.h, b.t), l = len(d), was = mem.d; let n, deep;
-  const through = was && dot(was, d) < 0 && len(was) + l < 0.12;      // passées l'une à travers l'autre entre deux instants
+  const through = was && dot(was, d) <= 1e-9 && len(was) + l < 0.12;      // passées l'une à travers l'autre entre deux instants
   if (through) { n = unit(was); deep = THICK + l; } else { n = l > 1e-6 ? unit(d) : [1, 0, 0]; deep = THICK - l; }
   if (deep <= 0) { mem.d = d; mem.on = false; return null; }
   const wa = a.w(s), wb = b.w(t), W = wa + wb, vr = sub(a.v(s), b.v(t)), vn = dot(vr, n);

@@ -1,12 +1,12 @@
 // Une salle qui retient son souffle : pas, acier, sonnerie. Tout est synthétisé.
-let ctx, out, noise;
+let ctx, out, veil, noise;
 export let muted = false;
 export function setMuted(m) { muted = m; if (out) out.gain.value = m ? 0 : 0.6; }
 export function unlock() {
   if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    out = ctx.createGain(); out.connect(ctx.createDynamicsCompressor()).connect(ctx.destination); setMuted(muted);
+    out = ctx.createGain(); veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = 18000; out.connect(veil).connect(ctx.createDynamicsCompressor()).connect(ctx.destination); setMuted(muted);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Rumeur de la salle
@@ -43,7 +43,11 @@ export const sfx = {
   hit() { tone(170, 0.8, 0.001, 0.24, 'sine', 38); tone(1480, 0.12, 0.002, 0.5, 'triangle', 1480, 0.05); tone(2220, 0.1, 0.002, 0.6, 'triangle', 2220, 0.12); hiss(1200, 0.3, 0.001, 0.06, 300, 0.7); },
   buzzer(me) { tone(me ? 880 : 660, 0.1, 0.004, 0.9, 'square', me ? 880 : 660); },
   crowd(k = 1) { for (let i = 0; i < 5; i++) hiss(480 + i * 260, 0.09 * k, 0.25, 1.3 + i * 0.15, 620 + i * 240, 1.8, i * 0.04, i / 2 - 1); for (let i = 0; i < 26 * k; i++) hiss(1500 + Math.random() * 1500, 0.05, 0.001, 0.03, 1200, 1.5, 0.2 + Math.random() * 1.6, Math.random() * 2 - 1); },
-  slow(pan = 0, up = 1) { tone(520 * up, 0.13, 0.004, 0.5, 'triangle', 150 * up, 0, pan); hiss(2400, 0.12, 0.01, 0.5, 260, 1.2, 0, pan); },
+  /** Le temps se suspend : le son s'étouffe, un cœur bat. Il repart : tout se rouvre d'un claquement. */
+  time(on, quiet) {
+    if (!ctx) return; const n = ctx.currentTime, f = veil.frequency; f.cancelScheduledValues(n); f.setValueAtTime(Math.max(300, f.value), n); f.exponentialRampToValueAtTime(on ? 420 : 18000, n + (on ? 0.07 : 0.03)); if (quiet) return;
+    if (on) { tone(150, 0.6, 0.004, 0.5, 'sine', 42); for (const t of [0.24, 0.42, 0.78]) tone(62, 0.55, 0.004, 0.13, 'sine', 40, t); } else hiss(900, 0.28, 0.02, 0.12, 5200, 0.9);
+  },
   bell() { [1568, 2349, 3136].forEach((f, i) => tone(f, 0.12, 0.002, 0.9 - i * 0.2, 'sine', f, i * 0.045)); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },

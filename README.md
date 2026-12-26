@@ -7,10 +7,15 @@ Ton épée suit ton pouce :
 - **Glisser à gauche ou à droite** : la lame va là, aussi loin et aussi vite que le doigt. C'est ce qui pare, bat sa
   lame, ou passe dessous en pleine attaque.
 - **Taper n'importe où** : attaquer. Le tireur va chercher la distance tout seul.
-- **Monter ou descendre** : avancer, reculer. D'un coup sec : bondir.
+- **Doigt sur le côté, monter ou descendre** : la lame monte ou descend aussi. La tape part à cette hauteur : masque, corps, jambe.
+- **Partir vers le haut ou le bas** : avancer, reculer. D'un coup sec : bondir. Le premier geste choisit entre l'épée et
+  les jambes, les deux ne se mélangent pas.
 
 Aucune flèche, aucune consigne : tout se lit sur les lames. Il attaque du côté que la tienne laisse ouvert ; pousse-la
 vers la sienne pour l'écarter, puis tape.
+
+Tout va à vitesse réelle, sauf un ralenti rare et franc : l'image perd ses couleurs entre deux bandes noires quand sa pointe
+part, et ton premier geste relance le temps.
 
 Rien n'est joué d'avance. Les deux épées sont simulées 540 fois par seconde : elles se heurtent, glissent, s'écartent
 selon la vitesse, le bras de levier et la poigne, et ne se traversent jamais. Une touche n'existe que si la pointe

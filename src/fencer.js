@@ -29,11 +29,11 @@ export function epee(color) {
   const steel = new THREE.MeshStandardMaterial({ color: '#eef3f7', metalness: 0.55, roughness: 0.2, side: THREE.DoubleSide });
   mesh(lathe([[0.012, 0.03], [0.05, 0.026], [0.075, 0], [0.081, -0.028]]), steel, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]);
   mesh(new THREE.TorusGeometry(0.081, 0.004, 8, 40), vinyl(color), g, V(0, 0, 0.057));
-  const geo = new THREE.CylinderGeometry(0.008, 0.015, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
+  const geo = new THREE.CylinderGeometry(0.0032, 0.0078, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
   const blade = mesh(geo, steel, g); blade.frustumCulled = false;
   // Un liseré sombre : la lame se lit sur une veste blanche comme sur la piste
-  const rim = mesh(new THREE.CylinderGeometry(0.0135, 0.0205, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b2140', side: THREE.BackSide }), g), edge = rim.geometry.attributes.position.clone(); rim.frustumCulled = rim.castShadow = false;
-  const tip = mesh(new THREE.SphereGeometry(0.021, 14, 10), vinyl(color), g);
+  const rim = mesh(new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b2140', side: THREE.BackSide }), g), edge = rim.geometry.attributes.position.clone(); rim.frustumCulled = rim.castShadow = false;
+  const tip = mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g);
   mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl('#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
   const L = BLADE - 0.1;
   // Deux courbes : la lame plie quand elle touche (arc), et fouette sous les chocs (la pointe traîne)

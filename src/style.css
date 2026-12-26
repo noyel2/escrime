@@ -3,6 +3,8 @@
 :root{--ink:#1b2140;--paper:#fffaf0;--me:#2f6bff;--him:#ee2338;--go:#0b9d58}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#f4694c;color:#fff;font:500 17px/1.35 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#c{transition:filter .05s}
+#c.slow{filter:saturate(.22) contrast(1.12) brightness(.94)}
 #fx,#fade,#vig{pointer-events:none}
 #vig{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,#1b214000 60%,#1b214038 115%)}
 #fade{position:fixed;inset:0;background:var(--paper);opacity:0;transition:opacity .16s}#fade.on{opacity:1}

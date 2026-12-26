@@ -23,7 +23,7 @@ test('avancer, reculer, bouger la lame ne lancent jamais d’attaque', () => { c
 test('voie libre : la fente touche, à toutes les distances', () => { for (const gap of [1.8, 2.2, 2.5, 2.8, 3, 3.6, 4.4]) { const [d, ev] = make(); at(d, gap); d.lunge(); run(d, 2); assert.ok(last(ev)?.me, 'écart ' + gap); const h = last(ev).hits[0]; assert.ok(h.p[2] < d.him.z + 0.1 && h.into > 0.5); } });
 test('une touche, c’est la pointe sur le corps', () => { const [d, ev] = make(); at(d, 2.5); d.lunge(); until(d, () => d.over); const h = last(ev).hits[0], [, a, b, r] = d.bodies[1].parts.find((x) => x[0] === h.zone) || d.forearm(1); assert.ok(Math.abs(len(closest(h.p, [...h.p.slice(0, 2), h.p[2] + 1e-4], a, b)[2]) - r) < 0.06); });
 test('pousser sa lame du bon côté l’écarte ; ne rien faire, partir à l’envers ou trop tard ne l’écarte pas', () => {
-  for (const line of [1, -1]) for (const [hand, wait, ok] of [[line, 0.1, true], [line, 0.3, true], [-line, 0.1, false], [0, 0, false], [line, 1.02, false]]) { const [d, ev] = make(); at(d, 2.6); attack(d, line); run(d, wait); if (hand) hold(d, hand); run(d, 2); assert.equal(has(ev, 'parade'), ok, `ligne ${line} main ${hand} après ${wait}`); assert.equal(!!last(ev)?.him, !ok); if (ok) assert.ok(has(ev, 'clash')); }
+  for (const line of [1, -1]) for (const [hand, wait, ok] of [[line, 0.1, true], [line, 0.3, true], [-line, 0.1, false], [0, 0, false], [line, 1.5, false]]) { const [d, ev] = make(); at(d, 2.6); attack(d, line); run(d, wait); if (hand) hold(d, hand); run(d, 2); assert.equal(has(ev, 'parade'), ok, `ligne ${line} main ${hand} après ${wait}`); assert.equal(!!last(ev)?.him, !ok); if (ok) assert.ok(has(ev, 'clash')); }
 });
 test('après la parade, taper riposte et touche', () => { for (const line of [1, -1]) { const [d, ev] = make(); at(d, 2.6); attack(d, line); run(d, 0.25); hold(d, line); until(d, () => has(ev, 'parade')); hold(d, 0); d.lunge(); run(d, 1.2); assert.ok(last(ev)?.me && !last(ev).him); assert.match(last(ev).botte, /riposte|parfaite/i); } });
 test('il pare pour de vrai : sa lame rencontre la mienne et ma pointe sort de la ligne', () => { const [d, ev] = make(); at(d, 2.5); d.guard = 1; d.lunge(); run(d, 1.5); assert.ok(has(ev, 'clash')); assert.ok(has(ev, 'parried')); assert.ok(!last(ev)); });
@@ -33,6 +33,15 @@ test('battre sa lame desserre sa main, et le choc dépend de la vitesse', () => 
 test('pouce au repos, il tient sa distance', () => { const [d] = make(); d.calm = false; d.next = 1e9; d.foe.speed = 0; d.foe.dance = 0; d.me.z = -2; d.him.z = 2; run(d, 2); assert.ok(d.gap < 3.1); d.me.z = -0.9; d.him.z = 0.9; run(d, 2); assert.ok(d.gap > 2.1); });
 test('sortir de la piste donne la touche', () => { const [d, ev] = make(); d.me.z = -PISTE + 0.1; d.him.z = -PISTE + 4; d.input.walk = -1; run(d, 0.6); assert.ok(last(ev).him); });
 test('à quatre partout, le double est annulé', () => { const [d, ev] = make(); d.calm = false; d.score = [4, 4]; d.touch(true, true); assert.ok(last(ev).annulled); assert.deepEqual(d.score, [4, 4]); });
+
+const aimAt = (d, x, y) => { hold(d, x); d.input.high = y; d.input.blade = true; };
+test('la tape part à la hauteur de la lame : masque, corps, jambe', () => { for (const [y, z] of [[1, 'tete'], [0, 'corps'], [-1, 'jambe']]) { const [d, ev] = make(); at(d, 2.3); run(d, 0.4, () => aimAt(d, 0.8, y)); d.lunge(); run(d, 1.2, () => aimAt(d, 0.8, y)); assert.equal(last(ev)?.hits[0].zone, z); } });
+test('une attaque basse passe sous une lame haute, et se pare en bas', () => { for (const line of [1, -1]) for (const [y, ok] of [[-1, true], [1, false]]) { const [d, ev] = make(); at(d, 2.6); attack(d, line); d.him.hiW = -0.75; run(d, 0.1); run(d, 2.4, () => aimAt(d, line, y)); assert.equal(has(ev, 'parade'), ok, `ligne ${line} hauteur ${y}`); } });
+test('tenir sa lame du bon côté dès le départ protège, ligne et distance comprises', () => { for (const line of [1, -1]) for (const g of [2.1, 2.5, 2.9]) { const [d, ev] = make(); at(d, g); d.slowWait = 99; attack(d, line); hold(d, line); run(d, 1.5, () => hold(d, line)); assert.ok(has(ev, 'parade'), `ligne ${line} écart ${g}`); } });
+test('un seul ralenti, net, espacé, que le premier geste interrompt', () => {
+  const [d, ev] = make(); at(d, 2.6); attack(d, 1); until(d, () => d.slowT > 0); assert.ok(d.tick(1 / 60) < 0.0025, 'le temps se fige'); run(d, 0.2); assert.ok(d.slowT > 0); hold(d, 1); d.tick(1 / 60); assert.equal(d.slowT, 0); assert.ok(d.tick(1 / 60) > 0.016, 'vitesse réelle aussitôt'); run(d, 1.2); assert.ok(has(ev, 'parade'));
+  let slow = 0, all = 0; for (const f of FOES) { const q = new Duel(f, (t, x) => { slow += t === 'slow' && x.on; }); for (let k = 0; k < 3600; k++) { q.tick(1 / 60); all += q.slowT > 0; if (q.over) q.enGarde(); } } assert.ok(all / 18000 < 0.33, 'part du temps ralentie ' + all / 18000);
+});
 
 // Quatre joueurs simulés : ils ne voient que ce qu'on voit à l'écran, les lames, et n'ont qu'un pouce
 const bots = { debutant: { react: [0.4, 0.8], right: 0.72, every: [0.7, 1.6], pass: 0.1 }, bon: { react: [0.24, 0.42], right: 0.93, every: [0.4, 1], pass: 0.75 }, fonceur: { mash: (d) => d.lunge(), every: [0.12, 0.2] }, balayeur: { mash: (d, r, k) => (r < 0.75 ? hold(d, k % 2 ? 1 : -1) : d.lunge()), every: [0.1, 0.16] } };
@@ -44,9 +53,9 @@ function bout(foe, bot) {
     if (bot.mash) { if (t > next) { bot.mash(d, R(), k++); next = t + rnd(bot.every); } }
     else {
       const h = d.him, key = h.state === 'lunge' || h.state === 'prep' ? 'a' + h.line : d.me.state === 'lunge' && h.plan?.on ? 'g' + d.me.line : '';
-      if (key !== seen) { seen = key; if (key[0] === 'a') { const s = h.line * (R() < bot.right ? 1 : -1); act = [t + rnd(bot.react), () => { hold(d, s); rel = t + 0.35; }]; } else if (key[0] === 'g' && R() < bot.pass) { const s = -d.me.line; act = [t + rnd(bot.react) * 0.6, () => { hold(d, s); rel = t + 0.25; }]; } }
+      if (key !== seen) { if (rel > 1e8 && key[0] !== 'a') rel = t + 0.05; seen = key; if (key[0] === 'a') { const s = h.line * (R() < bot.right ? 1 : -1); act = [t + rnd(bot.react), () => { hold(d, s); if (bot.right > 0.9 && Math.abs(h.hi) > 0.3) { d.input.high = Math.sign(h.hi) * 0.8; d.input.blade = true; } rel = 1e9; }]; } else if (key[0] === 'g' && R() < bot.pass) { const s = -d.me.line; act = [t + rnd(bot.react) * 0.6, () => { hold(d, s); rel = t + 0.25; }]; } }
       if (act && t >= act[0]) { act[1](); act = null; next = Math.max(next, t + 0.4); } else if (!act && !key && t > next) { if (R() < 0.3) { hold(d, -Math.sign(d.me.b)); rel = t + 0.15; } else if (d.gap < REACH + 0.6 || R() < 0.4) d.lunge(); next = t + rnd(bot.every); }
-      if (rel && t > rel) { d.input.held = false; rel = 0; }
+      if (rel && t > rel) { d.input.held = d.input.blade = false; rel = 0; }
     }
     d.tick(1 / 60); t += 1 / 60;
   }
@@ -57,5 +66,5 @@ test('équilibrage : lire les lames paie, marteler ne paie pas', () => {
   console.table(rows);
   assert.ok(rows[0].debutant > 60, 'Gaston accueille'); assert.ok(rows[4].debutant < 35, 'Anselme résiste');
   for (const x of rows) assert.ok(x.bon > 60, x.nom + ' : un bon joueur gagne');
-  for (const x of rows.slice(2)) { assert.ok(x.fonceur < 50, x.nom + ' : foncer'); assert.ok(x.balayeur < 75 && x.balayeur < x.bon - 5, x.nom + ' : marteler'); }
+  for (const x of rows.slice(2)) { assert.ok(x.fonceur < 50, x.nom + ' : foncer'); assert.ok(x.balayeur < 75 && x.balayeur < x.bon - 10, x.nom + ' : marteler'); }
 });
