@@ -7,6 +7,16 @@ const { lerp, clamp } = THREE.MathUtils;
 const CREAM = '#fbf6ee';
 export { BLADE };
 
+/** Sculpter coûte cher, teindre presque rien : une forme déjà taillée se réutilise, et changer de tenue est immédiat. */
+const SHAPES = new Map();
+function memo(key, make) {
+  let g = SHAPES.get(key); if (g) SHAPES.delete(key); else g = make(); SHAPES.set(key, g);
+  if (SHAPES.size > 130) { const [k, o] = SHAPES.entries().next().value; SHAPES.delete(k); o.dispose(); }      // encore à l'écran ? three.js le renverra de lui-même à la carte graphique
+  return g;
+}
+
+const shared = (g) => { for (const o of SHAPES.values()) if (o === g) return true; return false; };
+
 /** Matière dont les motifs sont peints à partir de la pose de repos (vRest) : nets à toute distance. */
 function painted(color, paint, uniforms = {}, o = {}) {
   const m = cloth(color, o);
@@ -29,21 +39,33 @@ const col = (c) => ({ value: new THREE.Color(c) });
 
 // ---------------------------------------------------------------- Épée
 const N = 22;
-export function epee(color) {
-  const g = new THREE.Group();
-  const steel = new THREE.MeshStandardMaterial({ color: '#eef3f7', metalness: 0.55, roughness: 0.2, side: THREE.DoubleSide });
-  mesh(lathe([[0.012, 0.03], [0.05, 0.026], [0.075, 0], [0.081, -0.028]]), steel, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]);
-  mesh(new THREE.TorusGeometry(0.081, 0.004, 8, 40), vinyl(color), g, V(0, 0, 0.057));
+const holes = (() => { let t; return () => t ||= (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#0a0a0e'; for (let r = 0; r < 4; r++) for (let i = 0; i < 20; i++) { x.beginPath(); x.ellipse((i + (r % 2) / 2 + 0.25) * 25.6, 26 + r * 25, 7.5, 8.5, 0, 0, 7); x.fill(); } const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return q; })(); })();
+/** `o` : kind (coupe, ajouree, quillons, branches), cup, rim, grip, blade. La lame a toujours la même longueur : on choisit une épée, pas un avantage de portée. */
+export function epee(color, o = {}) {
+  const g = new THREE.Group(), K = o.kind || 'coupe', metal = (c, r = 0.28) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: r, side: THREE.DoubleSide });
+  const steel = new THREE.MeshStandardMaterial({ color: o.blade || '#eef3f7', metalness: 0.55, roughness: 0.2, side: THREE.DoubleSide }), cup = metal(o.cup || '#e4e9ee'), rim = o.rim ? metal(o.rim) : K === 'coupe' ? vinyl(color) : cup;
+  if (K === 'ajouree') { cup.map = holes(); cup.roughness = 0.35; }
+  const arc = (r, t, from, len, at, rot) => mesh(new THREE.TorusGeometry(r, t, 8, 30, len).rotateZ(from), cup, g, at, rot), knob = (r, at) => mesh(new THREE.SphereGeometry(r, 16, 12), cup, g, at);
+  if (K === 'quillons') {                                   // épée de cour : double coquille, deux quillons, un arc de jointure
+    mesh(lathe([[0.012, 0.012], [0.04, 0.012], [0.062, 0.002], [0.066, -0.006]]).scale(1.15, 1, 0.8), cup, g, V(0, 0, 0.078), [Math.PI / 2, 0, 0]);
+    mesh(new THREE.CapsuleGeometry(0.0052, 0.15, 6, 12), cup, g, V(0, 0, 0.052), [0, 0, Math.PI / 2]); for (const x of [-0.08, 0.08]) knob(0.0105, V(x, 0, 0.052));
+    arc(0.076, 0.0048, Math.PI, Math.PI, V(0, -0.004, -0.024), [0, Math.PI / 2, 0]);
+  } else if (K === 'branches') {                            // rapière : des anneaux d'acier s'enroulent devant la main
+    mesh(lathe([[0.012, 0.02], [0.034, 0.018], [0.05, 0.004], [0.054, -0.004]]), cup, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]);
+    arc(0.074, 0.0046, 0, Math.PI * 2, V(0, 0, 0.056)); arc(0.06, 0.004, 0, Math.PI * 2, V(0, 0, 0.078)); arc(0.068, 0.0042, -0.6, 3.4, V(0, -0.008, 0.03), [0.5, 0.25, 0]);
+    mesh(new THREE.CapsuleGeometry(0.005, 0.21, 6, 12), cup, g, V(0, 0, 0.05), [0, 0, Math.PI / 2 + 0.12]); for (const s of [-1, 1]) knob(0.011, V(s * 0.109, -s * -0.013, 0.05));
+    arc(0.08, 0.0048, Math.PI, Math.PI, V(0, -0.004, -0.026), [0, Math.PI / 2, 0]);
+  } else { mesh(lathe([[0.012, 0.03], [0.05, 0.026], [0.075, 0], [0.081, -0.028]]), cup, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]); mesh(new THREE.TorusGeometry(0.081, 0.004, 8, 40), rim, g, V(0, 0, 0.057)); }
   const geo = new THREE.CylinderGeometry(0.0032, 0.0078, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
   const blade = mesh(geo, steel, g); blade.frustumCulled = false;
   // Un liseré sombre : la lame se lit sur une veste blanche comme sur la piste
-  const rim = mesh(new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b2140', side: THREE.BackSide }), g), edge = rim.geometry.attributes.position.clone(); rim.frustumCulled = rim.castShadow = false;
-  const tip = mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g);
-  mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl('#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
+  const halo = mesh(new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b2140', side: THREE.BackSide }), g), edge = halo.geometry.attributes.position.clone(); halo.frustumCulled = halo.castShadow = false;
+  const tip = mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g); if (K !== 'coupe' || o.cup) mesh(new THREE.SphereGeometry(0.019, 16, 12), K === 'coupe' || K === 'ajouree' ? rim : cup, g, V(0, 0, -0.112));
+  mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl(o.grip || '#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
   const L = BLADE - 0.1;
   // Deux courbes : la lame plie quand elle touche (arc), et fouette sous les chocs (la pointe traîne)
   g.setBend = (h, squash = 0, side = 0) => {
-    for (const [p, r] of [[geo.attributes.position, rest], [rim.geometry.attributes.position, edge]]) {
+    for (const [p, r] of [[geo.attributes.position, rest], [halo.geometry.attributes.position, edge]]) {
       for (let i = 0; i < p.count; i++) { const t = Math.max(0, r.getZ(i)), k = Math.sin(Math.PI * t ** 1.15); p.setXYZ(i, r.getX(i) + side * k, r.getY(i) + h * k, 0.1 + t * (L - squash)); }
       p.needsUpdate = true;
     }
@@ -69,7 +91,7 @@ function makeHead(o) {
     [limb([0, -0.02, -0.025], [0, -0.25, -0.03], b.neck * 0.78, b.neck * 0.8), 0.05],
   ]);
   const tone = new THREE.Color(o.skin), warm = tone.clone().lerp(new THREE.Color('#e2523c'), 0.3), lip = tone.clone().lerp(new THREE.Color('#b8323a'), F ? 0.6 : 0.32);
-  mesh(skin(face, [-0.15, -0.21, -0.17], [0.15, 0.19, 0.18], HR), painted(o.skin, `
+  mesh(memo(['face', J, b.neck, F].join(), () => skin(face, [-0.15, -0.21, -0.17], [0.15, 0.19, 0.18], HR)), painted(o.skin, `
     float ax = abs(p.x);
     c = mix(c, uWarm, .55 * exp(-(pow(ax-.06,2.)+pow(p.y+.028,2.))/.0009) * step(0.,p.z) + .5*exp(-(p.x*p.x+pow(p.y+.016,2.))/.0005)*step(.1,p.z) + .4*smoothstep(.108,.125,ax));
     c = mix(c, uLip, (1.-smoothstep(.75,1.05,length(vec2(p.x/.034,(p.y+.067-ax*ax*9.)/.0075))))*step(.07,p.z)); c *= 1.-.55*line(p.y+.066-ax*ax*9.,.0011)*(1.-edge(ax-.036))*step(.07,p.z);`, { uWarm: { value: warm }, uLip: { value: lip } }, { roughness: 0.55 }), g);
@@ -87,7 +109,7 @@ function makeHead(o) {
   if (S === 'queue') top.push([limb([0, 0.12, -0.12], [0, 0.13, -0.175], 0.034, 0.03), 0.02], [limb([0, 0.13, -0.18], [0, -0.08, -0.225], 0.042, 0.016, 0.012, 0.4), 0.02], [limb([0.03, 0.15, 0.06], [-0.1, 0.085, 0.062], 0.022, 0.017), 0.03], [limb([-0.1, 0.085, 0.062], [-0.115, -0.02, 0.045], 0.016, 0.008), 0.02], [limb([0.03, 0.15, 0.06], [0.104, 0.08, 0.058], 0.022, 0.014), 0.03], [limb([0.104, 0.08, 0.058], [0.115, -0.02, 0.045], 0.014, 0.007), 0.02]);
   if (S === 'carre') for (const s of [-1, 1]) top.push([limb([s * 0.1, 0.07, 0.0], [s * 0.112, -0.075, 0.018], 0.036, 0.032), 0.04], [limb([s * 0.05, 0.05, -0.1], [s * 0.055, -0.085, -0.085], 0.05, 0.04), 0.05], [limb([-0.045, 0.145, 0.055], [s * 0.088, 0.09, 0.066], 0.022, 0.02), 0.03]);
   const cap = S === 'boucles' ? 0.004 : 0;
-  const wig = (l) => mesh(skin((x, y, z) => smax(smin(smax(crown(x, y, z) - cap, line(x, y, z), 0.014), l(x, y, z), 0.022), z + 0.035 + y * 0.2, 0.01), [-0.18, -0.16, -0.29], [0.18, 0.24, 0.14], HR), hair, g);
+  const wig = (l) => mesh(memo('hair' + S + F, () => skin((x, y, z) => smax(smin(smax(crown(x, y, z) - cap, line(x, y, z), 0.014), l(x, y, z), 0.022), z + 0.035 + y * 0.2, 0.01), [-0.18, -0.16, -0.29], [0.18, 0.24, 0.14], HR)), hair, g);
   parts.under = wig(S === 'queue' ? melt(top.slice(0, 2)) : S === 'carre' ? melt([top[1], top[4]]) : S === 'boucles' ? melt(top.filter((_, i) => i > 12)) : () => 9);   // tassés sous le masque
   const mask = makeMask(o); g.add(mask); parts.mask = mask;
   g.scale.setScalar(b.head * HEAD); g.userData = parts;
@@ -99,6 +121,12 @@ function makeHead(o) {
 const PAINT = {
   nu: '', bandes: 't = max(t, line(ax-.036,.016));', moustache: 'vec2 m = vec2(ax-.034, p.y+.03+ax*ax*7.); t = max(t, 1.-edge(length(m*vec2(1.,2.1-ax*8.))-.036));',
   sabre: 't = max(t, line(p.x*.8+p.y*.6-.02,.022)); t = max(t, line(p.x*.8+p.y*.6+.034,.007));', chevron: 't = max(t, line(p.y-ax*.9+.03,.017)); t = max(t, line(p.y-ax*.9-.022,.008));', croix: 't = max(t, line(ax,.011)); t = max(t, line(p.y-.035,.011));', moitie: 't = max(t, edge(p.x-.006));',
+  losange: 'float lo = ax*1.5+abs(p.y-.02); t = max(t, line(lo-.092,.011)); t = max(t, 1.-edge(lo-.052));', damier: 't = max(t, edge(sin(p.x*68.)*sin((p.y-.02)*68.)));',
+  larme: 't = max(t, 1.-edge(length(vec2(ax-.052,p.y+.022))-.016)); t = max(t, (1.-edge(abs(ax-.052)-.0155*clamp((.058-p.y)/.075,0.,1.)))*step(-.022,p.y)*step(p.y,.058)); t = max(t, line(length(vec2(p.x,p.y+.045))-.052,.005)*step(p.y,-.075));',
+  loup: 'float lu = (p.y-.036-ax*.22)/(.05+ax*.1), eye1 = length(vec2(ax-.053,(p.y-.044)*1.8))-.025; t = max(t, (1.-edge(abs(lu)-1.+.55*exp(-ax*ax*900.)*step(lu,0.)))*edge(eye1)); t = max(t, line(eye1-.007,.0022)*.0);',
+  flamme: 'float fz = abs(fract(p.x*10.5)-.5)*2., fh = -.075+(.03+.13*exp(-p.x*p.x*160.))*pow(1.-fz,1.4)+.012*sin(p.x*90.); t = max(t, 1.-edge(p.y-fh));',
+  soleil: 'float sr = length(vec2(p.x,p.y-.012)); t = max(t, 1.-edge(sr-.046));', corbeau: 'float ey = length(vec2((ax-.05)*.8-(p.y-.04)*.35,(p.y-.04)*1.9+(ax-.05)*.9))-.019; t = max(t, 1.-edge(ey)); t = max(t, line(ax-.012-(.02-p.y)*.1,.0035)*step(-.12,p.y)*step(p.y,-.005));',
+  crane: 't = max(t, 1.-edge(length(vec2((ax-.048),(p.y-.032)*1.05))-.033)); t = max(t, (1.-edge(ax-.02*clamp((.0-p.y)/.035,0.,1.)))*step(-.035,p.y)*step(p.y,.0)); t = max(t, line(fract(p.x*55.)-.5,.09)*step(ax,.05)*step(-.098,p.y)*step(p.y,-.062)); t = max(t, line(p.y+.08,.0025)*step(ax,.052));',
 };
 /** Un vrai masque : treillis d'acier bombé et opaque, jonc, coque matelassée, large bavette souple, languette et sangle. */
 function makeMask(o) {
@@ -108,22 +136,22 @@ function makeMask(o) {
   const shell = (x, y, z) => smax(smax(pad(x, y, z), slant(y, z) - 0.02, 0.01), -0.088 - slant(y, z), 0.012);
   const all = (x, y, z) => Math.min(cage(x, y, z), shell(x, y, z), bib(x, y, z));
   // Treillis : acier sombre, mailles fines, arête centrale, motif peint
-  mesh(shade(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.13 - y, 0.01), [-0.17, -0.16, -0.08], [0.17, 0.2, 0.2], 0.0085), all, 0.8), painted(M.mesh || '#7d8594', `
+  mesh(memo('cage' + zb, () => shade(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.13 - y, 0.01), [-0.17, -0.16, -0.08], [0.17, 0.2, 0.2], 0.0085), all, 0.8)), painted(M.mesh || '#7d8594', `
       float ax = abs(p.x), t = 0.; ${PAINT[M.motif || 'nu']} c = mix(c, uP, t*.92);
       vec2 q = vec2(atan(p.x, p.z+.06)*23., (p.y-abs(p.x)*.1)*165.), w = fwidth(q); float far = 1.-smoothstep(.2,.7,max(w.x,w.y));
       vec2 g = abs(fract(q)-.5)*2.; float hole = smoothstep(.25,.55,1.-g.x)*smoothstep(.25,.55,1.-g.y);
       c = mix(c*.72, mix(c*1.25, c*.2, hole), far);`, { uP: col(M.color || o.trim) }, { roughness: 0.5, metalness: 0.25, sheen: 0, vertexColors: true }), m);
   // Coque matelassée et jonc de couleur autour du treillis
-  mesh(shade(skin(shell, [-0.19, -0.2, -0.12], [0.19, 0.22, 0.1], 0.0085), all, 0.7), painted(M.shell || CREAM, `
+  mesh(memo('shell' + zb, () => shade(skin(shell, [-0.19, -0.2, -0.12], [0.19, 0.22, 0.1], 0.0085), all, 0.7)), painted(M.shell || CREAM, `
       float s = p.z + p.y*.16 - .012; c = mix(c, uA, edge(s-.001)); gHgt -= .004*fold(s-.001,.004); gHgt -= .003*fold(s+.045,.004); c *= 1.-.2*line(s+.045,.0014);`, { uA: col(o.color) }, { vertexColors: true }), m);
   // Bavette : épaisse, arrondie, bordée d'un galon
-  mesh(shade(skin(bib, [-0.18, -0.37, -0.12], [0.18, -0.05, 0.2], 0.009), all, 0.8), painted(M.bib || CREAM, `
+  mesh(memo('bib' + zb, () => shade(skin(bib, [-0.18, -0.37, -0.12], [0.18, -0.05, 0.2], 0.009), all, 0.8)), painted(M.bib || CREAM, `
       float e = p.y+.17+.13*clamp((p.z+.02)/.13,0.,1.)-p.x*p.x*3.-.018;
       c = mix(c, uA, 1.-edge(e)); gHgt -= .004*fold(e,.004); c *= 1.-.22*line(e-.012,.0012);
       if (p.z>0.) { float w = length(vec2(p.x/.07,(p.y+.1)/.135))-1.; c *= 1.-.16*line(w,.012); gHgt -= .003*fold(w*.09,.004); }`, { uA: col(o.color) }, { vertexColors: true }), m);
   // Languette souple qui tient la nuque, sangle
   const dark = cloth('#2b2f3a'), tongue = melt([[limb([0, 0.18, -0.04], [0, 0.14, -0.125], 0.008), 0.005], [limb([0, 0.14, -0.125], [0, 0.062, -0.162], 0.008), 0.005], [limb([0, 0.062, -0.162], [0, -0.012, -0.16], 0.008), 0.005]]);
-  mesh(skin((x, y, z) => tongue(Math.sign(x) * Math.max(0, Math.abs(x) - 0.022), y, z), [-0.06, -0.07, -0.21], [0.06, 0.22, 0.0], 0.008), dark, m);
+  mesh(memo('tongue', () => skin((x, y, z) => tongue(Math.sign(x) * Math.max(0, Math.abs(x) - 0.022), y, z), [-0.06, -0.07, -0.21], [0.06, 0.22, 0.0], 0.008)), dark, m);
   mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, -0.7, 0, 0.7, 1].map((t) => V(t * 0.137, 0.012, -0.03 - Math.sqrt(1 - t * t) * 0.138))), 40, 0.0095, 8), cloth(o.color), m);
   return m;
 }
@@ -134,13 +162,13 @@ function glove(mat, side) {
   const f = [[limb([side * 0.008, 0, -0.056], [side * 0.022, 0.004, 0.012], 0.029, 0.029), 0.012], [ball([side * 0.006, 0.002, -0.012], 0.031, 0.034, 0.042), 0.02]];
   for (let i = 0; i < 4; i++) { const z = 0.04 - i * 0.0235, q = 0.0128 - (i === 3 ? 0.0016 : 0), a = [side * 0.034, -0.006, z - 0.004], b = [side * 0.016, -0.036, z + 0.002], c = [-side * 0.017, -0.031, z + 0.002], d = [-side * 0.027, -0.006, z - 0.003]; f.push([limb(a, b, q * 1.05, q), 0.01], [limb(b, c, q, q), 0.005], [limb(c, d, q, q * 0.88), 0.005]); }
   f.push([limb([side * 0.012, 0.018, -0.03], [-side * 0.004, 0.032, 0.012], 0.0185, 0.015), 0.014], [limb([-side * 0.004, 0.032, 0.012], [-side * 0.003, 0.0265, 0.05], 0.0145, 0.0118), 0.006]);
-  return new THREE.Mesh(skin(melt(f), [-0.075, -0.07, -0.1], [0.075, 0.07, 0.08], 0.0058), mat);
+  return new THREE.Mesh(memo('glove' + side, () => skin(melt(f), [-0.075, -0.07, -0.1], [0.075, 0.07, 0.08], 0.0058)), mat);
 }
 function openHand(mat, side) {
   const f = [[ball([0, -0.042, 0], 0.034, 0.046, 0.0185), 0.01], [limb([0, 0.03, 0], [0, -0.03, 0], 0.024, 0.027), 0.025]];
   for (let i = 0; i < 4; i++) { const x = side * (0.0245 - i * 0.0165), l = [0.03, 0.035, 0.033, 0.026][i], k = 0.004 * i; f.push([limb([x, -0.072, 0], [x * 1.04, -0.078 - l, 0.008 + k], 0.0105, 0.0098), 0.012], [limb([x * 1.04, -0.078 - l, 0.008 + k], [x, -0.08 - l * 1.85, 0.03 + k], 0.0098, 0.0082), 0.006]); }
   f.push([limb([side * 0.024, -0.022, 0.006], [side * 0.045, -0.058, 0.024], 0.0145, 0.012), 0.016], [limb([side * 0.045, -0.058, 0.024], [side * 0.043, -0.088, 0.034], 0.0115, 0.0092), 0.006]);
-  return new THREE.Mesh(skin(melt(f), [-0.08, -0.18, -0.05], [0.08, 0.06, 0.07], 0.0055), mat);
+  return new THREE.Mesh(memo('open' + side, () => skin(melt(f), [-0.08, -0.18, -0.05], [0.08, 0.06, 0.07], 0.0055)), mat);
 }
 
 /** Poing fermé, mêmes repères que la main ouverte : doigts vers -y, paume vers +z, pouce du côté `side`. */
@@ -148,10 +176,10 @@ function fist(mat, side) {
   const f = [[ball([0, -0.042, 0.002], 0.035, 0.044, 0.023), 0.01], [limb([0, 0.03, 0], [0, -0.03, 0], 0.024, 0.027), 0.025]];
   for (let i = 0; i < 4; i++) { const x = side * (0.0265 - i * 0.0175), k = [0, 0.003, 0.002, -0.003][i]; f.push([limb([x, -0.066, 0.002], [x, -0.09 - k, 0.026], 0.0125, 0.012), 0.008], [limb([x, -0.09 - k, 0.026], [x, -0.066, 0.05], 0.012, 0.0112), 0.005], [limb([x, -0.066, 0.05], [x, -0.044, 0.036], 0.0112, 0.01), 0.005]); }
   f.push([limb([side * 0.026, -0.022, 0.012], [side * 0.036, -0.054, 0.042], 0.0145, 0.0125), 0.014], [limb([side * 0.036, -0.054, 0.042], [side * 0.004, -0.066, 0.064], 0.0125, 0.0105), 0.006]);
-  return new THREE.Mesh(skin(melt(f), [-0.08, -0.15, -0.05], [0.08, 0.06, 0.1], 0.0055), mat);
+  return new THREE.Mesh(memo('fist' + side, () => skin(melt(f), [-0.08, -0.15, -0.05], [0.08, 0.06, 0.1], 0.0055)), mat);
 }
-/** Le poignet d'un vrai bras. `pole` : où pointe le coude ; roll : 0 pouce vers l'épaule, + pronation, - supination, jamais plus d'un quart de tour. Rend l'axe du pouce. */
-const TURN = 1.4, thumbOf = (fo, pole, roll, left) => pole.clone().negate().addScaledVector(fo, pole.dot(fo)).normalize().applyAxisAngle(fo, clamp(roll, -TURN, TURN) * (left ? 1 : -1));
+/** Le poignet d'un vrai bras. `axe` : la charnière du coude, définie même bras replié ; roll : 0 pouce vers l'épaule, + pronation, - supination, jamais plus d'un quart de tour. Rend l'axe du pouce. */
+const TURN = 1.4, thumbOf = (fo, axe, roll, left) => fo.clone().cross(axe).normalize().applyAxisAngle(fo, clamp(roll, -TURN, TURN) * (left ? 1 : -1));
 
 // ---------------------------------------------------------------- Corps
 const BONES = ['pelvis', 'chest', 'armR', 'foreR', 'armL', 'foreL', 'thighR', 'shinR', 'thighL', 'shinL', 'footR', 'footL', 'belly', 'clavR', 'clavL'];
@@ -165,7 +193,7 @@ function frame(a, b, ref, out = new THREE.Matrix4()) {
 function bend(a, c, l1, l2, pole) {
   const d = c.clone().sub(a), D = clamp(d.length(), 0.05, (l1 + l2) * 0.9995); d.normalize();
   const x = (D * D + l1 * l1 - l2 * l2) / (2 * D), side = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
-  return [a.clone().addScaledVector(d, x).addScaledVector(side, Math.sqrt(Math.max(0, l1 * l1 - x * x))), a.clone().addScaledVector(d, D), side];
+  return [a.clone().addScaledVector(d, x).addScaledVector(side, Math.sqrt(Math.max(0, l1 * l1 - x * x))), a.clone().addScaledVector(d, D), side, d.clone().cross(side)];
 }
 
 function rig(b) {
@@ -184,6 +212,10 @@ function rig(b) {
 /** Les coupes de veste : de grands aplats nets, comme de vrais panneaux de tissu. */
 const CUTS = {
   uni: '',
+  ceinture: 'c = mix(c, uA, line(p.y-uE.x-uE.y*.17,.032)*(1.-arm)); c = mix(c, uB, line(abs(p.y-uE.x-uE.y*.17)-.038,.004)*(1.-arm)); c = mix(c, uA, arm*line(al-uD.z*.75,.022)); c = mix(c, uB, arm*line(abs(al-uD.z*.75)-.029,.0035));',
+  galon: 'c = mix(c, uB, line(ax-uE.z*.56-(k-.4)*(k-.4)*.1,.0045)*(1.-arm)); c = mix(c, uB, line(hem-.03,.004)*(1.-arm)); c = mix(c, uB, arm*line(abs(al-uD.w*.72)-.012,.0035)); c = mix(c, uB, line(k*uE.y-1.045*uE.y,.004)*(1.-arm));',
+  eclair: 'float zg = abs(fract(p.y*4.6)-.5)*.17, ec = p.x*.8+(p.y-uD.y)*.35+.11+zg-.04; c = mix(c, uA, line(ec,.036)*(1.-arm)); c = mix(c, uB, line(abs(ec)-.043,.005)*(1.-arm)); c = mix(c, uA, arm*step(p.x,0.)*edge(al-uD.z*.3));',
+  arlequin: 'float aq = sin(p.x*26.+p.y*17.)*sin(p.x*26.-p.y*17.); c = mix(c, uA, edge(aq)*(1.-arm)); c = mix(c, uB, line(aq,.05)*(1.-arm)); c = mix(c, uA, arm*step(0.,p.x)); c = mix(c, uB, arm*step(p.x,0.)*line(al-uD.z*.6,.02));',
   flancs: 'float fl = ax-uE.z*.62-(k-.4)*(k-.4)*.08; float w1 = edge(fl)*(1.-step(uD.x*.97,ax)*step(.62,k)); c = mix(c, uA, w1*(1.-arm)); gHgt -= .004*fold(fl,.005)*(1.-arm); c = mix(c, uA, arm*line(al-uD.z*.62,.03)); c = mix(c, uB, arm*line(al-uD.z*.62-.042,.006));',
   diagonale: 'float dg = p.x*.62+(min(p.y,uD.y+.02)-uD.y)*.62+.05; float a1 = edge(dg); c = mix(c, uA, a1*(1.-arm)); c = mix(c, uB, line(dg+.018,.006)*(1.-arm)); gHgt -= .004*fold(dg,.005)*(1.-arm); c = mix(c, uA, arm*step(0.,p.x));',
   manches: 'c = mix(c, uA, edge(s1)*step(.5,k)*(1.-arm)+arm); c = mix(c, uW, arm*line(al-uD.z*.5,.018)); c = mix(c, uB, arm*line(al-uD.z*.5-.03,.005)); c = mix(c, uB, arm*line(al-uD.z*.5+.03,.005)); c = mix(c, uA, (1.-edge(hem-.022)));',
@@ -197,7 +229,7 @@ export class Fencer {
     Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, coil: 0, brace: 0, open: 0, win: 0, winT: 0, steel: 0, bow: [0, 0, 0], full: 0, tired: 0, dL: 0, pvz: 0, pL: 0, way: { ...WAY, ...o.way }, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], sink: [260, 17] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
-    const G = 0.0145; this.chestY = (b.leg * 0.86 + b.tor * 0.62);
+    const vest0 = o.dress?.gilet, body = JSON.stringify([b, vest0 ? [vest0.t, vest0.neck, vest0.slope, vest0.lowK] : 0]), G = 0.0145; this.chestY = (b.leg * 0.86 + b.tor * 0.62);
     const y = (k) => b.leg + b.tor * k, F = o.femme ? 1 : 0;
 
     // Squelette à plat : chaque os reçoit directement son repère
@@ -207,7 +239,7 @@ export class Fencer {
     this.bones = BONES.map(() => { const q = new THREE.Bone(); q.matrixAutoUpdate = false; root.add(q); return q; });
     this.skeleton = new THREE.Skeleton(this.bones, BONES.map((n) => this.rest[n].clone().invert()));
     const ss = (v, a, c) => { const t = clamp((v - y(a)) / (y(c) - y(a)), 0, 1); return t * t * (3 - 2 * t); }, floor3 = (yy) => { const lo = 1 - ss(yy, 0.02, 0.4), hi = ss(yy, 0.36, 0.78); return [[lo, 'pelvis'], [Math.max(0, 1 - lo - hi), 'belly'], [hi, 'chest']]; };
-    const wear = (geo, mat, segs) => { const m = new THREE.SkinnedMesh(weigh(geo, BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1)), segs.chest && floor3), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
+    const wear = (geo, mat, segs, key) => { const m = new THREE.SkinnedMesh(memo(body + key, () => weigh(geo(), BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1)), segs.chest && floor3)), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
     const S = {}; for (const k of ['R', 'L']) Object.assign(S, { ['arm' + k]: [[A(R['sh' + k]), A(R['el' + k])]], ['fore' + k]: [[A(R['el' + k]), A(R['wr' + k])]], ['thigh' + k]: [[A(R['hp' + k]), A(R['kn' + k])]], ['shin' + k]: [[A(R['kn' + k]), A(R['an' + k])]] });
     const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.1), 0]]], belly: [[[0, y(0.28), 0], [0, y(0.48), 0]], [[-b.ww * 0.5, y(0.34), 0], [b.ww * 0.5, y(0.34), 0]]], chest: [[[0, y(0.66), 0], [0, y(1), 0]], [[-b.cw * 0.5, y(0.68), 0], [b.cw * 0.5, y(0.68), 0]]],
       clavR: [[[-b.sw * 0.5, y(0.9), 0], [-b.sw * 0.92, y(0.86), 0]]], clavL: [[[b.sw * 0.5, y(0.9), 0], [b.sw * 0.92, y(0.86), 0]]] };
@@ -242,14 +274,14 @@ export class Fencer {
     const kn = R.knR.y, cuffY = low.R.y - b.calf * 0.55, legs = melt(br), over = (x) => (dress.gilet ? y(-0.05) : hem(x)), breech = (x, yy, z) => smax(smax(legs(x, yy, z) + 0.05 * Math.max(0, Math.min(1, (yy - over(x) + 0.004) / 0.045)) - 0.0035 * crease(yy + z * 0.3, cuffY + 0.07, 0.04, 90), yy - over(x) - 0.04, 0.014), cuffY - yy, 0.015);
     const sock = melt(so), upper = melt(up), slab = melt(sole), shoe = (x, yy, z) => smin(smax(upper(x, yy, z), 0.02 - yy, 0.006), slab(x, yy, z), 0.004);
     // Gilet ou plastron : une épaisseur de plus, avec ses vraies emmanchures
-    const V0 = dress.gilet && { t: 0.02, neck: y(0.76), slope: 1.3, low: y(-0.06), tip: 0.45, ...dress.gilet }; if (V0 && V0.low === undefined) V0.low = y(-0.06);
+    const V0 = dress.gilet && { t: 0.02, neck: y(0.76), slope: 1.3, low: y(-0.06), tip: 0.45, ...dress.gilet }; if (V0) V0.low = y(V0.lowK ?? -0.06);
     const vest = V0 && ((x, yy, z) => {
       const ax = Math.abs(x), hole = Math.hypot((ax - b.sw * 1.12) * 1.05, (yy - y(0.8)) * 0.72) - b.arm * 1.42; let d = smax(trunkCut(x, yy, z) - V0.t, yy - y(0.985), 0.01); d = smin(d, smax(jacketBody(x, yy, z) - V0.t * 0.8, ax - b.sw * 0.8, 0.02), 0.02);
       d = smax(d, -hole, 0.016); if (z > 0) d = smax(d, (yy - V0.neck - ax * V0.slope) * 0.55, 0.016);
       return smax(d, V0.low - 0.035 * Math.exp(-((ax / 0.1) ** 2)) * Math.max(0, Math.min(1, z * 12)) - yy, 0.018);
     });
     const field = (x, yy, z) => { let d = 9; if (yy > y(-0.3)) { d = jacket(x, yy, z); if (vest) d = Math.min(d, vest(x, yy, z)); } if (yy < y(0.25)) d = Math.min(d, breech(x, yy, z)); if (yy < kn + 0.05) d = Math.min(d, sock(x, yy, z)); if (yy < 0.24) d = Math.min(d, shoe(x, yy, z)); return d; };
-    const garb = (f, lo, hi, h, color, paint, u, segs, m) => wear(shade(skin(f, lo, hi, h), field), painted(color, paint, u, { vertexColors: true, ...m }), segs);
+    let layer = 0; const garb = (f, lo, hi, h, color, paint, u, segs, m) => wear(() => shade(skin(f, lo, hi, h), field), painted(color, paint, u, { vertexColors: true, ...m }), segs, 'L' + layer++);
     const U = { uA: col(o.color), uB: col(o.trim), uW: col(CREAM), uD: { value: new THREE.Vector4(b.sw, y(0.86), R.up, L) }, uE: { value: new THREE.Vector4(y(0), y(1) - y(0), b.cw, b.hw) }, uBack: { value: this.back(o) }, uG: col(dress.glove || CREAM) };
     const body4 = { ...trunk, armR: S.armR, foreR: S.foreR, armL: S.armL, foreL: S.foreL, thighR: S.thighR, thighL: S.thighL }, trunk3 = { ...trunk, thighR: S.thighR, thighL: S.thighL }, shins = { thighR: S.thighR, shinR: S.shinR, thighL: S.thighL, shinL: S.shinL };
     garb(jacket, [-X, y(-0.32), -0.3], [X, y(1.2), 0.34], G, dress.jacket || CREAM, `
@@ -263,10 +295,10 @@ export class Fencer {
         c = mix(c, uA, edge(k-1.055)*(1.-arm)); gHgt -= .004*fold(k*uE.y-1.055*uE.y,.004)*(1.-arm);
         if (p.z<0.) { vec2 q = vec2(.5-p.x/.27, (k-.5)*uE.y/.125+.5); if (q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) c = mix(c, ${dress.print || 'uA'}, texture2D(uBack,q).a); }`, U, body4);
     if (vest) {
-      garb(vest, [-b.sw - 0.12, y(-0.2), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color, `
+      garb(vest, [-b.sw - 0.12, y(-0.2), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color || o.color, `
         float ax = abs(p.x), k = (p.y-uE.x)/uE.y; ${V0.paint}`, U, trunk3, { roughness: V0.rough || 0.8 });
       // Boutons : ils vivent sur la cage
-      for (const [bx, bk] of V0.buttons || []) { let z = 0.35; while (z > 0 && vest(bx, y(bk), z) > 0) z -= 0.002; const q = new THREE.SphereGeometry(0.0125, 16, 10).scale(1, 1, 0.55).translate(bx, y(bk), z + 0.002); wear(q, new THREE.MeshStandardMaterial({ color: V0.metal || o.trim, metalness: 0.5, roughness: 0.35 }), trunk3); }
+      for (const [bx, bk] of V0.buttons || []) { let z = 0.35; while (z > 0 && vest(bx, y(bk), z) > 0) z -= 0.002; const q = new THREE.SphereGeometry(0.0125, 16, 10).scale(1, 1, 0.55).translate(bx, y(bk), z + 0.002); wear(() => q, new THREE.MeshStandardMaterial({ color: V0.metal || o.trim, metalness: 0.5, roughness: 0.35 }), trunk3, 'b' + bx + bk); }
     }
     const W = b.hw + 0.17;
     garb(breech, [-W, cuffY - 0.03, -0.27], [W, y(0.12), 0.26], G, dress.breeches || CREAM, `
@@ -281,7 +313,7 @@ export class Fencer {
 
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
-    this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), -1), wp = this.weapon = epee(o.color); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
+    this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), -1), wp = this.weapon = epee(o.color, o.sword); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
     this.handL = new THREE.Group(); this.palm = openHand(vinyl(o.skin), 1); this.fist = fist(vinyl(o.skin), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true;
     // Crispin du gant, aligné sur l'avant-bras
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
@@ -289,10 +321,12 @@ export class Fencer {
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
     root.add(this.handR, this.handL, this.cuff);
   }
+  /** Rend sa mémoire : les formes partagées, elles, restent en réserve. */
+  dispose() { this.root.removeFromParent(); this.skeleton.dispose(); this.root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !shared(m.geometry)) m.geometry.dispose(); for (const q of [].concat(m.material || [])) q.dispose(); }); this.print.dispose(); }
   back(o) {
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 220;
     if (o.back) { let s = 200; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 6; } while (x.measureText(o.back).width > 480); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.back, 256, 118); }
-    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 8; this.print = t; return t;
   }
   jolt(k = 1, zone = 'corps') {
     const s = this.springs, r = Math.random() < 0.5 ? -1 : 1;
@@ -320,7 +354,7 @@ export class Fencer {
     return q.x.clone().lerp(goal, snap);
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.soft = {}; this.swiv = {}; this.wrist = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.aimed = null; this.soft = {}; this.swiv = {}; this.wrist = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -435,13 +469,16 @@ export class Fencer {
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
     // En combat, la main et la lame sont celles de la simulation, au millimètre
     if (this.steel > 0 && this.sword) { const { h, d } = this.sword; hand.lerp(h, this.steel); point.lerp(d, this.steel).normalize(); if (this.steel > 0.99) { this.soft.hand.x.copy(h); this.soft.dir.x.copy(d); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); } }
+    // Hors du fer, le poignet tourne : il ne saute jamais d'un côté à l'autre
+    if (this.steel < 0.99 && this.aimed) { const an = this.aimed.angleTo(point), max = 13 * dt; if (an > max) { const ax = this.aimed.clone().cross(point); if (ax.lengthSq() < 1e-4) ax.set(1, 0, 0).cross(this.aimed); point.copy(this.aimed).applyAxisAngle(ax.normalize(), max); } }
+    this.aimed = (this.aimed || V()).copy(point);
     const sR = this.now.SH.R, poleR = V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C), hold = () => { const g = hand.clone().addScaledVector(point, -0.045); return bend(sR, g, R.up, R.fore, this.swiv.R); };
-    this.elbow('R', sR, hand.clone().addScaledVector(point, -0.045), poleR, dt); let [eR, wR, pR] = hold();
-    for (let i = 0; i < 3; i++) { const fo = wR.clone().sub(eR).normalize(), an = Math.acos(clamp(fo.dot(point), -1, 1)), lim = 1.2 + 0.25 * this.steel; if (an <= lim) break; const ax = fo.clone().cross(point).normalize(); point.copy(fo).applyAxisAngle(ax, lim); [eR, wR, pR] = hold(); }      // un poignet ne plie pas plus que ça
+    this.elbow('R', sR, hand.clone().addScaledVector(point, -0.045), poleR, dt); let [eR, wR, pR, nR] = hold();
+    for (let i = 0; i < 3; i++) { const fo = wR.clone().sub(eR).normalize(), an = Math.acos(clamp(fo.dot(point), -1, 1)), lim = 1.2 + 0.25 * this.steel; if (an <= lim) break; const ax = fo.clone().cross(point).normalize(); point.copy(fo).applyAxisAngle(ax, lim); [eR, wR, pR, nR] = hold(); }      // un poignet ne plie pas plus que ça
     this.sleeve('R', sR, eR, wR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
     { // La main suit l'avant-bras, puis s'incline avec la poignée : pouce au-dessus, ongles à peine tournés vers le haut
-      const fo = wR.clone().sub(eR).normalize(), up = thumbOf(fo, pR, -0.3 + 0.5 * T + 0.3 * C, false).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(fo, point)).normalize();
+      const fo = wR.clone().sub(eR).normalize(), up = thumbOf(fo, nR, -0.3 + 0.5 * T + 0.3 * C, false).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(fo, point)).normalize();
       this.handR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(point), up, point)); } const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente
@@ -450,12 +487,12 @@ export class Fencer {
     hl.lerp(this.now.hipL, Math.max(G, T)); hl.lerp(Wi === 1 ? this.now.SH.L.clone().add(V(0.13, 0.05 - 0.2 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.27)) : Wi === 2 ? V(b.sw + 0.42, sh + 0.02 + 0.03 * Math.sin(wt * 3), 0.12) : V(b.sw + 0.12, sh + 0.46 + 0.06 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.04), C);
     const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
     const sL = this.now.SH.L, near = R.up * 0.95 - Math.hypot(back.y - sL.y, back.z - sL.z), away = sL.x + Math.sqrt(Math.max(0, (R.up * 0.95) ** 2 - (R.up * 0.95 - near) ** 2)); if (near > 0 && back.x < away) back.x = away;      // la main contourne l'épaule, jamais au travers
-    const [eL, wL, pL] = bend(sL, back, R.up, R.fore, this.elbow('L', sL, back, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.6), Math.max(T, G, this.way.akimbo ? 1 - Math.max(sweep, E, h, S) : 0)).lerp(Wi === 1 ? V(0.55, -1, 0) : V(0.8, 0, -0.6), C), dt));
+    const [eL, wL, pL, nL] = bend(sL, back, R.up, R.fore, this.elbow('L', sL, back, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.6), Math.max(T, G, this.way.akimbo ? 1 - Math.max(sweep, E, h, S) : 0)).lerp(Wi === 1 ? V(0.55, -1, 0) : V(0.8, 0, -0.6), C), dt));
     this.sleeve('L', sL, eL, wL);
     // Main libre : [rotation de l'avant-bras, cassure du poignet] selon ce que fait le corps
     const g2 = [...this.way.wrist], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
     to([-0.5, 0.15], Math.max(sweep, AR * 0.35)); to([0.5, 0.35], E); to([0.7, 0.1], Math.max(h, S) * 0.7); to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
-    const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = thumbOf(fo, pL, w2[0], true), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
+    const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = thumbOf(fo, nL, w2[0], true), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
     this.fist.visible = Wi === 1 && C > 0.35; this.palm.visible = !this.fist.visible;
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };

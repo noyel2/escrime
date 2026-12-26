@@ -1,6 +1,6 @@
 # Touché !
 
-Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Premier à cinq touches.
+Jeu d'escrime mobile en 3D, jouable au pouce, Premier à cinq touches.
 
 Ton pouce place ton épée :
 
@@ -24,6 +24,17 @@ Rien n'est joué d'avance. Les deux épées sont simulées 540 fois par seconde 
 selon la vitesse, le bras de levier et la poigne, et ne se traversent jamais. Une touche n'existe que si la pointe
 arrive sur le corps, droite et appuyée. La lame affichée est la lame simulée.
 
+## Autour du duel
+
+- **Carrière** : cent tireurs au classement mondial, des saisons de huit semaines, des tournois à élimination directe.
+  Une défaite par tournoi se rattrape au repêchage. Un rival se retrouve, un défi pimente chaque assaut.
+- **Partie rapide** : une salle, un tireur, un adversaire. Battre une tête connue en carrière permet de l'incarner.
+- **Boutique** : épées, tenues, masques, couleurs. Les épées donnent des qualités, les tenues et les masques rapportent des écus.
+- **Escrimeur** : cinq qualités à monter, et une médaille par façon de toucher (bronze, argent, or).
+- **Cinq salles** : salle d'armes, château, opéra, verrière, grande arène.
+
+La carrière ne touche jamais aux règles : sans qualité, le duel est exactement le même.
+
 Au clavier : flèches et Espace.
 
 ```bash
@@ -36,8 +47,12 @@ npm run build   # dist/index.html, un seul fichier
 - `src/duel.js` : règles du duel, sans rendu
 - `src/steel.js` : physique des épées (chocs, levier, flexion, pointe sur le corps)
 - `src/foes.js` : caractère, difficulté et allure des adversaires
+- `src/career.js` : carrière, classement, tournois, gains (sans rendu)
+- `src/gear.js` : qualités, épées, tenues, masques
+- `src/ui.js`, `src/thumbs.js` : menus et vignettes de la boutique
+- `src/halls.js`, `src/arena.js` : les cinq salles
 - `src/audio.js` : sons, entièrement synthétisés
 - `src/sculpt.js` : sculpture des corps (volumes fondus) et attache au squelette
-- `src/fencer.js`, `src/world.js` : personnages animés, piste et studio
+- `src/fencer.js`, `src/world.js` : personnages animés, piste et lumière
 - `src/thumb.js` : gestes du pouce
-- `src/main.js` : caméra, ralenti, menus
+- `src/main.js` : caméra, ralenti, déroulé

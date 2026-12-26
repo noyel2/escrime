@@ -4,7 +4,11 @@ import { buildWorld } from './world.js';
 import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
 import { Duel, BOTTES } from './duel.js';
-import { FOES, soften } from './foes.js';
+import { FOES, CAST, soften, castOf } from './foes.js';
+import { Career, fencer } from './career.js';
+import { lookOf, tune } from './gear.js';
+import { hub, gains, nb } from './ui.js';
+import { studio } from './thumbs.js';
 import { thumb } from './thumb.js';
 import { sfx, unlock, setMuted, muted } from './audio.js';
 
@@ -25,17 +29,25 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.0
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.16;
 await Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
-const world = buildWorld(scene, coarse), FLOOR = 0.1;
+const world = buildWorld(scene, coarse), FLOOR = 0.1, career = new Career(store), photo = studio(renderer, scene.environment);
 
-const HERO = { build: { leg: 0.92, tor: 0.55, sw: 0.194, cw: 0.182, cd: 0.13, ww: 0.146, wd: 0.112, hw: 0.152, hd: 0.125, arm: 0.068, fore: 0.052, thigh: 0.094, calf: 0.061, neck: 0.06, head: 1, jaw: 0.083 }, skin: '#efb493', hair: '#4a2c1c', style: 'meche', brow: 1.05, color: '#2563eb', trim: '#142a63', eye: '#5a3a22', back: 'FRA', mask: { motif: 'nu' }, dress: { cut: 'flancs', sole: '#2563eb' } };
-const hero = new Fencer(HERO); scene.add(hero.root);
-const models = []; let foe = null, index = 0;
-const model = (i) => models[i] ||= (() => { const f = new Fencer(FOES[i].look); f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = FOES[i].bounce; return f; })();
+let worn = JSON.stringify(lookOf(career.c)), hero = new Fencer(lookOf(career.c)); scene.add(hero.root);
+/** Ton escrimeur change de tenue : les formes déjà taillées resservent, c'est instantané. */
+function dress(look = lookOf(career.c)) {
+  const k = JSON.stringify(look); if (k === worn) return; worn = k; const old = hero; hero = new Fencer(look); scene.add(hero.root); hero.root.visible = old.root.visible; hero.root.position.copy(old.root.position); hero.root.rotation.copy(old.root.rotation); trails[0].f = hero; trails[0].pts.length = 0; old.dispose();
+}
+// Les adversaires : trois sculptures gardées sous la main, les plus anciennes rendent leur mémoire
+const models = new Map(); let foe = null, rival = FOES[0];
+function model(o) {
+  let f = models.get(o.id); if (f) models.delete(o.id); else { f = new Fencer(o.look); f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = o.bounce; } models.set(o.id, f);
+  if (models.size > 3) for (const [id, m] of models) if (m !== foe && m !== f) { models.delete(id); m.dispose(); break; }
+  return f;
+}
 function calmBody(f) { Object.assign(f, { lunge: 0, arm: 0, wind: 0, hurt: 0, stun: 0, parry: 0, cheer: 0, beat: 1, reach: 1, salute: 0, stand: 0, coil: 0, brace: 0, open: 0, winT: 0, kick: 0, fly: 0, flyT: 0, glide: 0, sag: 0, steel: 0, fleche: 0, gz: undefined }); f.rest0(); for (const s of Object.values(f.springs)) s.x = s.v = 0; }
-function showFoe(i) {
+function showFoe(o, round = 'Assaut') {
   if (foe) foe.root.visible = false;
-  foe = model(i);
-  calmBody(foe); foe.root.visible = true; if (foeTrail) foeTrail.f = foe; else trails.push(foeTrail = new Trail(foe, '#ffb39a')); foeTrail.pts.length = 0; world.setRound(FOES[i]);
+  rival = o; foe = model(o);
+  calmBody(foe); foe.root.visible = true; if (foeTrail) foeTrail.f = foe; else trails.push(foeTrail = new Trail(foe, '#ffb39a')); foeTrail.pts.length = 0; world.setRound(o, round);
 }
 // Étincelles au contact des lames
 const bits = Array.from({ length: 60 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff' })); m.visible = false; m.userData = { v: V(), t: 1, life: 0.3, r: 0.01 }; scene.add(m); return m; });
@@ -75,10 +87,10 @@ const trails = [new Trail(hero, '#7fb0ff')]; let foeTrail = null;
 let slows = []; const slowmo = (...l) => { slows = l; };
 function call(text, d = 1) { const e = $('#call'); e.textContent = text; e.className = ''; e.style.setProperty('--d', d + 's'); void e.offsetWidth; e.className = 'on'; }
 const hush = () => { $('#call').className = ''; };
-const board = () => { world.score(FOES[index].name, ...duel.score, FOES[index].light); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
+const board = () => { world.score(rival.name, ...duel.score, rival.light); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
 const show = (id) => { for (const s of ['menu', 'end']) $('#' + s).hidden = s !== id; };
 const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
-const nb = (t) => t.replace(/ ([?!:»])/g, '\u00a0$1').replace('« ', '«\u00a0');
+
 
 // --- Déroulement ---------------------------------------------------------
 let ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, overT = 0;
@@ -118,7 +130,8 @@ function events(type, x = {}) {
 }
 
 let lastWin = null;
-const known = () => Object.keys(store.get().bottes || {}).length;
+const ROSTER = [...FOES, ...CAST.filter((f) => !FOES.includes(f))];
+let slide = 0, bout = null, aided = store.get().aide !== false;
 function touched(x) {
   lastTouch = x; overT = 0; for (const f of [hero, foe]) { f.win = f === lastWin?.[0] ? (lastWin[1] + 1 + Math.floor(Math.random() * 2)) % 3 : Math.floor(Math.random() * 3); f.winT = 0; } if (x.me !== x.him) { const f = x.me ? hero : foe; lastWin = [f, f.win]; } world.lamp(x.me, x.him); const out = duel.reason === 'sortie';
   if (!out) {
@@ -131,9 +144,9 @@ function touched(x) {
   }
   world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz([30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
   if (!out) call(x.me && x.him ? 'Double !' : x.me ? nb((BOTTES[x.botte] || 'Touché') + ' !') : 'Touché…', 1.1);
-  let fresh = 0; if (x.botte) { const b = store.get().bottes || {}; if (!b[x.botte]) { store.set({ bottes: { ...b, [x.botte]: 1 } }); fresh = known(); } }
-  after(0.3, () => sfx.crowd(x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35)); after(0.45, board);
-  const note = x.annulled ? 'Quatre partout : la prochaine touche décide.' : fresh ? `Nouvelle botte ${fresh}/${Object.keys(BOTTES).length} : ${BOTTES[x.botte]}` : !x.me || out || x.him ? duel.why(x) : x.n > 4 ? `Échange de ${x.n} actions` : '';
+  let fresh = null; if (x.me && !x.him) for (const h of x.hits) if (!h.who) bout.bag[h.zone] = 1; if (x.botte) { bout.bag[x.botte] = 1; if (bout.moi) { fresh = career.botte(x.botte); if (fresh) bout.bottes.push(fresh); } }
+  after(0.3, () => sfx.crowd((x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35) * world.loud)); after(0.45, board);
+  const note = x.annulled ? 'Quatre partout : la prochaine touche décide.' : fresh ? `${fresh.medaille === 1 ? 'Nouvelle botte' : fresh.medaille === 2 ? 'Botte en argent' : 'Botte en or'} : ${BOTTES[x.botte]}` : !x.me || out || x.him ? duel.why(x) : x.n > 4 ? `Échange de ${x.n} actions` : '';
   if (note) after(0.65, () => info(nb(note)));
   const film = !out && tape.length > 20 && (x.end || (x.me && !x.him && x.n >= 5));      // on ne revoit que les belles phrases
   after(note && !x.me ? 2.1 : note ? 2 : 1.85, () => { if (mode !== 'fight') return; if (!film) return next(); hush(); info(''); reel = { t: 0, from: tape[0].t, to: tape.at(-1).t }; mode = 'replay'; call('Ralenti', 0.9); after(2.7, next); });
@@ -149,41 +162,56 @@ function next() {
 function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
   if (smooth) [hero, foe].forEach((f, i) => { f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } cutSteel = !smooth; overT = 0;
-  if (Math.max(...duel.score) === 4) { sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
+  if (Math.max(...duel.score) === 4) { if (world.loud > 0.6) sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
   call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
 }
-function start(i) {
-  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; index = i; showFoe(i); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = FOES[i].name;
-  duel = new Duel(soften(FOES[i], store.get().lost?.[i]), events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
+/** `o` : { tournoi, salle, moi (un autre escrimeur que le tien), round }. */
+function start(f, o = {}) {
+  if (typeof f === 'number') f = ROSTER[f]; bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); photo.clear();
+  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = f.name; $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
+  duel = new Duel(tune(soften(f, store.get().lost?.[f.id]), o.moi ? {} : career.qualites), events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
 function salute() {
-  const f = FOES[index]; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
-  $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.style; $('#why').textContent = nb(f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
+  const f = rival; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
+  $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
   world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(2.3, begin);
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
-  mode = 'end'; hush(); $('#board').hidden = true; const f = FOES[index], last = index === FOES.length - 1, st = duel.stats, s = store.get();
-  store.set({ lost: { ...s.lost, [index]: won ? 0 : (s.lost?.[index] || 0) + 1 } });
-  if (won) { store.set({ rank: Math.max(s.rank || 0, index + 1) }); sfx.crowd(1.4); }
-  $('#etitle').textContent = won ? (last ? 'Champion' : 'Victoire') : 'Défaite';
+  mode = 'end'; hush(); $('#board').hidden = true; const f = rival, st = duel.stats, s = store.get(), { o } = bout;
+  store.set({ lost: { ...s.lost, [f.id]: won ? 0 : (s.lost?.[f.id] || 0) + 1 } }); if (won) sfx.crowd(1.4 * world.loud);
+  const r = bout.tournoi ? career.encaisse(career.resultat(won, { parades: st.parades, echange: st.echange, recu: duel.score[1], bag: bout.bag })) : career.rapide(won); r.bottes = bout.bottes;
+  $('#etitle').textContent = r.titre ? 'Titre !' : won ? 'Victoire' : r.repechage ? 'Repêchage' : 'Défaite';
   $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`;
-  $('#quote').textContent = nb(`${f.name} : « ${won ? f.win : f.lose} »`);
-  $('#stats').innerHTML = [[st.parades, 'parades'], [st.echange, 'plus long échange'], [`${known()}/${Object.keys(BOTTES).length}`, 'bottes trouvées']].map(([v, a]) => `<span><b>${v}</b>${a}</span>`).join('');
-  $('#again').textContent = won && !last ? `${FOES[index + 1].round} : ${FOES[index + 1].name}` : 'Revanche';
-  $('#again').onclick = () => { sfx.tap(); start(won && !last ? index + 1 : index); };
-  calmBody(foe); calmBody(hero); star = won ? hero : foe; world.cheer(won ? 0 : 1, 3); world.gold(won); cut = true; show('end');
+  $('#quote').textContent = nb(r.repechage ? 'Une seconde chance : gagne le repêchage et tu restes en course.' : `${f.name} : « ${won ? f.win : f.lose} »`);
+  $('#gains').innerHTML = gains(career, r); const go = $('#again'), home = $('#home'), suite = bout.tournoi && career.cup;
+  go.textContent = suite ? career.cup.tour : bout.tournoi ? 'Continuer' : 'Revanche'; home.textContent = bout.tournoi ? 'Menu' : 'Changer'; home.hidden = bout.tournoi && !suite;
+  go.onclick = () => { sfx.tap(); if (suite) lobby('jouer', 'tableau'); else if (bout.tournoi) lobby('jouer', 'accueil'); else start(f, o); };
+  home.onclick = () => { sfx.tap(); lobby('jouer', bout.tournoi ? 'accueil' : 'rapide'); };
+  calmBody(foe); calmBody(hero); star = won ? hero : foe; spin = 0; world.cheer(won ? 0 : 1, 3); world.gold(r.titre || r.niveau); if (r.titre) after(0.6, () => { sfx.bell(); sfx.crowd(1.6); }); cut = true; show('end');
 }
-function menu(i = index) {
-  hush(); info('');
-  timers.clear(); $('#verdict').classList.remove('on'); star = null; slide = i === index ? 0 : Math.sign(i - index); mode = 'menu'; world.dark(false, true); world.gold(false); reel = null; index = i; duel = null; showFoe(i); world.lamp(false, false); cut = true;
-  $('#board').hidden = true;
-  const s = store.get(), f = FOES[i], locked = i > (s.rank || 0);
-  $('#round').textContent = f.round; $('#pick h2').textContent = f.name;
-  $('#tip').textContent = nb(locked ? `Bats ${FOES[i - 1].name} pour l'affronter.` : `${f.style}. ${f.tip}`);
-  $('#go').disabled = locked; $('#go').textContent = locked ? 'Pas encore qualifié' : 'En garde';
-  $('#prev').disabled = !i; $('#next').disabled = i === FOES.length - 1; $('#path').innerHTML = FOES.map((_, n) => `<i class="${n < (s.rank || 0) ? 'won' : ''}${n === i ? ' here' : ''}"></i>`).join(''); show('menu');
+/** Le hall : ton escrimeur, ou l'adversaire que tu regardes, et les menus par-dessus. */
+let shown = 'hero', view = 'corps', spin = 0;
+function lobby(tab, page) {
+  hush(); info(''); timers.clear(); paused(false); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
+  if (!foe) showFoe(rival); ui.go({ tab: tab || ui.S.tab, page: page || ui.S.page });
 }
+const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? 1 : -1; spin = 0; };
+const ui = hub({
+  career, tap: () => sfx.tap(), view(v) { if (v !== 'foe') face('hero'); if (view !== v) spin = v === 'epee' || v === 'masque' ? 0.35 : 0; view = v; }, hall: (id) => { if (world.hall !== id) { $('#fade').classList.add('on'); after(0.17, () => { world.setHall(id); world.setRound(rival, 'Assaut'); after(0.05, () => $('#fade').classList.remove('on')); }); } },
+  hero(x) { dress(!x ? undefined : x.build ? x : lookOf({ ...career.c, eq: { ...career.c.eq, ...x } })); }, foe(f) { if (rival !== f || shown !== 'foe') { if (shown === 'foe') { shown = ''; } showFoe(f); foe.root.visible = true; face('foe'); } },
+  gain(big) { sfx.bell(); buzz(big ? [12, 30, 20] : 10); hero.springs.hop.v += 0.5; world.cheer(0, 0.5); }, vignette: (r, id, fn) => photo.ask(r, career.c, id, fn),
+  son(flip) { if (flip) son(); return !muted; },
+  aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
+  assaut() { const u = career.cup; start(fencer(u.foe), { tournoi: true, salle: u.salle, round: u.tour }); },
+  rapide(d) { start(castOf(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : castOf(d.moi), round: 'Assaut amical' }); },
+});
+// Le doigt fait tourner le personnage
+{ let px = null; $('#c').addEventListener('pointerdown', (e) => { px = mode === 'menu' ? e.clientX : null; }); $('#c').addEventListener('pointermove', (e) => { if (px !== null && mode === 'menu') { spin += (e.clientX - px) * 0.011; px = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) $('#c').addEventListener(n, () => { px = null; }); }
+// La pause : reprendre, ou partir
+let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
+$('#stop').onclick = () => { sfx.tap(); $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
+$('#quit').onclick = () => { sfx.tap(); paused(false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', 'rapide'); };
 
 // --- Commandes : la lame suit le pouce ------------------------------------------
 let coiled = false, stick = null, press = ['', 0]; const keys = new Set();
@@ -210,17 +238,12 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys.delete(e.code); if (duel && e.code.startsWith('Arrow')) aimKeys(); });
 addEventListener('blur', () => { keys.clear(); if (duel) duel.input.walk = 0; });
 for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, unlock, true);
-$('#mute').onclick = () => { setMuted(!muted); $('#mute').setAttribute('aria-pressed', muted); store.set({ muted }); };
-const helpLabel = () => { const on = store.get().aide !== false; $('#help').setAttribute('aria-checked', on); }; helpLabel();
-$('#help').onclick = () => { sfx.tap(); store.set({ aide: aided = !aided }); helpLabel(); };
-$('#prev').onclick = () => { sfx.tap(); menu(index - 1); }; $('#next').onclick = () => { sfx.tap(); menu(index + 1); };
-$('#go').onclick = () => { sfx.tap(); start(index); };
-$('#home').onclick = () => { sfx.tap(); menu(); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'fight' && !duel.over) { timers.clear(); enGarde(); } });
+const son = () => { setMuted(!muted); store.set({ muted }); $('#son2').setAttribute('aria-checked', !muted); return muted; }; $('#son2').onclick = () => { son(); sfx.tap(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && duel && ['fight', 'ready', 'salute'].includes(mode) && !duel.over) paused(true); });
 
 // --- Mise en scène ---------------------------------------------------------
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-let slide = 0, baseFov = 50, cutSteel = true;
+let baseFov = 50, cutSteel = true;
 const eye = V(0, 1.6, -3), look = V(0, 1, 2); let cut = true;
 const chest = (f) => f.chestY, smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
 
@@ -242,9 +265,9 @@ function pose(f, z, st, dt, time) {
 function animate(dt, time) {
   if (reel) return playback();
   if (!duel || mode === 'end' || mode === 'menu') {
-    const m = star || foe; hero.root.visible = m === hero; foe.root.visible = m === foe; slide = ease(slide, 0, 9, dt);
-    Object.assign(m, { wind: 0, side: 0, lunge: 0, arm: 0, steel: 0, stand: 1, s: 0, base: 0, fwd: 0, vz: 0, cheer: ease(m.cheer, m === hero ? 1 : 0, 6, dt) });
-    m.root.rotation.y = Math.PI + 0.12 - slide * 1.4; m.root.position.set(-slide * 1.6, FLOOR, 1); m.target.set(0.3, 1.3, 3); m.swing(dt); m.update(time, dt); m.root.updateMatrixWorld(true); return;
+    const m = star || (shown === 'foe' ? foe : hero), up = !star && view === 'epee' && m === hero ? 1 : 0; hero.root.visible = m === hero; foe.root.visible = m === foe; slide = ease(slide, 0, 9, dt);
+    Object.assign(m, { wind: 0, side: 0, lunge: 0, arm: 0, steel: 0, stand: 1, s: 0, base: 0, fwd: 0, vz: 0, cheer: ease(m.cheer, star === hero ? 1 : 0, 6, dt), salute: ease(m.salute, up, 6, dt) });
+    m.root.rotation.y = Math.PI + 0.12 - slide * 1.4 + spin; m.root.position.set(-slide * 1.6, FLOOR, 1); m.target.set(0.3, 1.3, 3); m.swing(dt); m.update(time, dt); m.root.updateMatrixWorld(true); return;
   }
   hero.root.visible = foe.root.visible = true;
   const { me, him } = duel, hail = mode === 'salute'; if (hail) saluteT += dt; else if (duel.over) overT += dt;
@@ -271,7 +294,11 @@ function shoot(dt, time) {
   } else if (mode === 'salute') {
     const a = 0.04 + 0.05 * saluteT, d = tall ? 7.2 : 6; e.set(-d * Math.cos(a), 1.3, -d * Math.sin(a)); l.set(0, tall ? 0.45 : 0.8, 0); fov = tall ? 64 : 36; k = 4;
   } else if (!duel || mode === 'menu' || mode === 'end') {
-    const a = Math.sin(time * 0.25) * 0.12 - 0.1, d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star === hero && tall) { l.y = 0.98; fov = 45; }
+    const a = Math.sin(time * 0.25) * 0.12 - 0.1, d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
+    if (!star) {                                            // les menus occupent le bas : le personnage se tient au-dessus
+      // cadre : milieu et taille de ce qu'on montre, dans la place laissée libre au-dessus du panneau
+      const hy = (view === 'foe' ? foe : hero).head.position.y || 1.6, [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
+      k = 6; fov = Math.atan(V0 / 10) * 114.6; if (view === 'epee') e.x += 0.9; e.y = cy + 0.3; l.set(tall ? 0 : V0 * 0.32, cy + ((a0 + a1) / 2 - 0.5) * V0, 1); }
   } else {
     // De dos, par-dessus l'épaule armée : on lit la distance et sa lame
     const hz = hero.gz ?? duel.me.z, fz = foe.gz ?? duel.him.z, m = hz * 0.35 + fz * 0.65, p = hero.lunge;
@@ -290,7 +317,7 @@ function shoot(dt, time) {
 }
 
 // --- Calque 2D : on lit les lames, et une aide discrète montre le geste ------
-let aided = store.get().aide !== false; const ghost = { t: 0, k: 0, key: '', side: 0 };
+const ghost = { t: 0, k: 0, key: '', side: 0 };
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
@@ -338,14 +365,14 @@ function resize() {
   renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   fxr = Math.min(devicePixelRatio, 2); fx.width = innerWidth * fxr; fx.height = innerHeight * fxr; cut = true;
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { resize(); if (mode === 'menu') ui.draw(true); });
 
 let last = performance.now(), time = 0, heavy = 0, lite = false;
-let manual = false;
+let manual = false, was = false;
 function frame(now) {
   if (manual) return;
-  const real = clamp((now - last) / 1000, 0, 0.05); last = now;
-  advance(real, now); renderer.render(scene, camera); requestAnimationFrame(frame);
+  const real = clamp((now - last) / 1000, 0, 0.05); last = now; if (!document.hidden && hold !== was) { was = hold; $('#stop').hidden = hold; }
+  if (!hold) advance(real, now); if (mode === 'menu') photo.step(); renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 function advance(real, now) {
   heavy = real > 0.024 ? heavy + 1 : Math.max(0, heavy - 1);
@@ -366,10 +393,8 @@ function advance(real, now) {
   world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
   for (const t of trails) t.update(dt);
 }
-if (store.get().muted) { setMuted(true); $('#mute').setAttribute('aria-pressed', true); }
-resize(); menu(Math.min(store.get().rank || 0, FOES.length - 1));
-if (import.meta.env.DEV || location.hash === '#test') window.__game = { gesture, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, start, menu, strike, dash, steer, camera, scene, get foe() { return foe; }, hero,
+if (store.get().muted) { setMuted(true); $('#son2').setAttribute('aria-checked', false); }
+resize(); lobby('jouer', 'accueil');
+if (import.meta.env.DEV || location.hash === '#test') window.__game = { cast: ROSTER, gesture, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, start, lobby, ui, photo, career, world, menu: (i) => { lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { advance(1 / 60, last += 1000 / 60); if (until?.()) break; } renderer.render(scene, camera); return mode; }, store, renderer };
 requestAnimationFrame(frame);
-// Les adversaires suivants se sculptent pendant qu'on regarde le premier
-let later = 0; const prep = () => { if (later < FOES.length && !manual) { if (mode === 'menu') model(later++); setTimeout(prep, 400); } }; setTimeout(prep, 900);
