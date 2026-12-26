@@ -5,6 +5,7 @@ import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
 import { Duel, BOTTES } from './duel.js';
 import { FOES, CAST, soften, castOf } from './foes.js';
+import { BOSS, bossOf } from './boss.js';
 import { Career, fencer } from './career.js';
 import { lookOf, tune, RAYONS } from './gear.js';
 import { hub, gains, nb } from './ui.js';
@@ -164,7 +165,7 @@ function events(type, x = {}) {
 }
 
 let lastWin = null;
-const ROSTER = [...FOES, ...CAST.filter((f) => !FOES.includes(f))];
+const ROSTER = [...FOES, ...CAST.filter((f) => !FOES.includes(f)), ...BOSS];
 let slide = 0, bout = null;
 function touched(x) {
   lastTouch = x; overT = 0; for (const f of [hero, foe]) { f.win = f === lastWin?.[0] ? (lastWin[1] + 1 + Math.floor(Math.random() * 2)) % 3 : Math.floor(Math.random() * 3); f.winT = 0; } if (x.me !== x.him) { const f = x.me ? hero : foe; lastWin = [f, f.win]; } world.lamp(x.me, x.him); const out = duel.reason === 'sortie';
@@ -210,7 +211,7 @@ function start(f, o = {}) {
 }
 function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
-  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = f.name; $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
+  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = f.court || f.name; $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   duel = new Duel(tune(soften(f, store.get().lost?.[f.id]), o.moi ? {} : career.qualites), events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
 function salute() {
@@ -342,7 +343,7 @@ function shoot(dt, time) {
   } else if (mode === 'salute') {
     const a = 0.04 + 0.05 * saluteT, d = tall ? 7.2 : 6; e.set(-d * Math.cos(a), 1.3, -d * Math.sin(a)); l.set(0, tall ? 0.45 : 0.8, 0); fov = tall ? 64 : 36; k = 4;
   } else if (!duel || mode === 'menu' || mode === 'end') {
-    const a = Math.sin(time * 0.25) * 0.12 - 0.1, d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
+    const a = Math.sin(time * 0.25) * (world.monde ? 0.06 : 0.12) - (world.monde ? 0.33 : 0.1), d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
     if (!star) {                                            // les menus occupent le bas : le personnage se tient au-dessus
       // cadre : milieu et taille de ce qu'on montre, dans la place laissée libre au-dessus du panneau
       const hy = (view === 'foe' ? foe : hero).head.position.y || 1.6, [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
@@ -361,7 +362,7 @@ function shoot(dt, time) {
   if (cut) { eye.copy(e); look.copy(l); camera.fov = fov; cut = false; } else { const q = 1 - Math.exp(-k * dt); eye.lerp(e, q); look.lerp(l, q); }
   camera.position.copy(eye); kickX = ease(kickX, 0, 11, dt); punch = ease(punch, 0, 6, dt); if (!still && !reel) camera.position.x -= kickX; shake = ease(shake, 0, 9, dt);
   if (!still && shake > 0.02) camera.position.add(V((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
-  camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14 + world.roulis * 0.05); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 
 // --- Calque 2D : on lit les lames, et une aide discrète montre le geste ------

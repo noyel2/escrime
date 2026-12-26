@@ -2,6 +2,7 @@
 import { BOTTES } from './duel.js';
 import { CAST, castOf } from './foes.js';
 import { RAYONS, QUALITES, CORPS, PEAUX, CHEVEUX, TEINTES, COULEURS, item, lookOf } from './gear.js';
+import { bossOf } from './boss.js';
 import { fencer, blason, medaille, MEDAILLES, TOURS, BLASONS, placeOf } from './career.js';
 import { HALLS } from './halls.js';
 
@@ -48,7 +49,7 @@ export function hub(h) {
         <p class="defi">Défi : ${u.defiTxt} ${ecus(Math.round(u.cat.or * 0.6))}</p><button class="big" data-a="assaut" id="go">En garde</button>`;
     },
     rapide() {
-      const d = S.duel, moi = d.moi === 'moi' ? null : castOf(d.moi), f = castOf(d.lui); h.hall(d.salle); if (S.vise === 'moi') { h.view('corps'); h.hero(moi ? moi.look : null); } else { h.view('foe'); h.foe(f); }
+      const d = S.duel, moi = d.moi === 'moi' ? null : castOf(d.moi), f = castOf(d.lui) || bossOf(d.lui); h.hall(d.salle); if (S.vise === 'moi') { h.view('corps'); h.hero(moi ? moi.look : null); } else { h.view('foe'); h.foe(f); }
       const pas = (id, t, v, s) => `<div class="pas"><small>${t}</small><button data-a="pas:${id}:-1" aria-label="${t} : précédent">‹</button><b>${v}<i>${s}</i></b><button data-a="pas:${id}:1" aria-label="${t} : suivant">›</button></div>`;
       return `${back('Partie rapide')}${pas('lui', 'Contre', f.name, nb(f.style))}${pas('moi', 'Avec', moi ? moi.name : 'Toi', moi ? nb(moi.style) : 'Ton escrimeur')}${pas('salle', 'Salle', HALLS[d.salle].n, '')}<button class="big" data-a="lancer" id="go">En garde</button>`;
     },

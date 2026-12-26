@@ -1,6 +1,9 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
+import { coiffe, PARURES } from './coiffes.js';
+import { Etoffe } from './etoffe.js';
 import { limb, ball, melt, smin, smax, skin, weigh, tailor, shade } from './sculpt.js';
 
 const { lerp, clamp } = THREE.MathUtils;
@@ -58,7 +61,7 @@ const holes = (() => { let t; return () => t ||= bare ? new THREE.Texture() : ((
 /** `o` : kind (coupe, ajouree, quillons, branches), cup, rim, grip, blade. La lame a toujours la même longueur : on choisit une épée, pas un avantage de portée. */
 export function epee(color, o = {}) {
   const g = new THREE.Group(), K = o.kind || 'coupe', metal = (c, r = 0.28) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: r, side: THREE.DoubleSide });
-  const steel = new THREE.MeshStandardMaterial({ color: o.blade || '#eef3f7', metalness: 0.55, roughness: 0.2, side: THREE.DoubleSide }), cup = metal(o.cup || '#e4e9ee'), rim = o.rim ? metal(o.rim) : K === 'coupe' ? vinyl(color) : cup;
+  const steel = K === 'plasma' ? new THREE.MeshBasicMaterial({ color: o.blade, fog: false }) : new THREE.MeshStandardMaterial({ color: o.blade || '#eef3f7', metalness: 0.55, roughness: 0.2, side: THREE.DoubleSide }), cup = metal(o.cup || '#e4e9ee'), rim = o.rim ? metal(o.rim) : K === 'coupe' ? vinyl(color) : cup;
   if (K === 'ajouree') { cup.map = holes(); cup.roughness = 0.35; }
   const arc = (r, t, from, len, at, rot) => mesh(new THREE.TorusGeometry(r, t, 8, 30, len).rotateZ(from), cup, g, at, rot), knob = (r, at) => mesh(new THREE.SphereGeometry(r, 16, 12), cup, g, at);
   if (K === 'quillons') {                                   // épée de cour : double coquille, deux quillons, un arc de jointure
@@ -70,11 +73,23 @@ export function epee(color, o = {}) {
     arc(0.074, 0.0046, 0, Math.PI * 2, V(0, 0, 0.056)); arc(0.06, 0.004, 0, Math.PI * 2, V(0, 0, 0.078)); arc(0.068, 0.0042, -0.6, 3.4, V(0, -0.008, 0.03), [0.5, 0.25, 0]);
     mesh(new THREE.CapsuleGeometry(0.005, 0.21, 6, 12), cup, g, V(0, 0, 0.05), [0, 0, Math.PI / 2 + 0.12]); for (const s of [-1, 1]) knob(0.011, V(s * 0.109, -s * -0.013, 0.05));
     arc(0.08, 0.0048, Math.PI, Math.PI, V(0, -0.004, -0.026), [0, Math.PI / 2, 0]);
+  } else if (K === 'sabre') {                                // coutelas : une coquille pleine qui enveloppe la main
+    mesh(lathe([[0.012, 0.022], [0.05, 0.016], [0.078, -0.004], [0.086, -0.026]]).scale(1, 1, 0.86), cup, g, V(0, 0, 0.076), [Math.PI / 2, 0, 0]);
+    for (const x of [-0.034, 0, 0.034]) arc(0.082, 0.0062, Math.PI, Math.PI, V(x * 0.8, -0.006, -0.024), [0, Math.PI / 2, x * 8]); mesh(new THREE.CapsuleGeometry(0.0065, 0.1, 6, 12), cup, g, V(0, 0.062, 0.06), [0.5, 0, 0]); knob(0.012, V(0, 0.09, 0.076));
+  } else if (K === 'katana') {                              // garde ronde ajourée, longue poignée tressée
+    mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.008, 40).scale(1, 1, 1.12), cup, g, V(0, 0, 0.066), [Math.PI / 2, 0, 0]); mesh(new THREE.TorusGeometry(0.056, 0.005, 8, 40).scale(1, 1.12, 1), rim, g, V(0, 0, 0.066)); mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.05, 20), rim, g, V(0, 0, 0.094), [Math.PI / 2, 0, 0]);
+    mesh(new THREE.CapsuleGeometry(0.0165, 0.2, 6, 14), vinyl(o.grip || '#1b1c24'), g, V(0, 0, -0.075), [Math.PI / 2, 0, 0]); for (let i = 0; i < 7; i++) mesh(new THREE.TorusGeometry(0.0175, 0.0028, 6, 18), rim, g, V(0, 0, 0.0 - i * 0.027), [0.35 * (i % 2 ? 1 : -1), 0, 0]); knob(0.0185, V(0, 0, -0.186));
+  } else if (K === 'croix') {                               // épée de chevalier : deux quillons droits, gros pommeau
+    mesh(new RoundedBoxGeometry(0.21, 0.02, 0.022, 3, 0.007), cup, g, V(0, 0, 0.062)); for (const x of [-0.106, 0.106]) knob(0.0165, V(x, 0, 0.062)); mesh(new RoundedBoxGeometry(0.042, 0.026, 0.034, 3, 0.008), rim, g, V(0, 0, 0.066)); mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.02, 28), cup, g, V(0, 0, -0.122), [0, 0, Math.PI / 2]); mesh(new THREE.SphereGeometry(0.013, 14, 10), rim, g, V(0, 0, -0.122), null, [1.7, 1, 1]);
+  } else if (K === 'glaive') {                              // garde de bois et de bronze, courte et ronde
+    mesh(new THREE.SphereGeometry(0.052, 28, 16).scale(1.15, 0.72, 0.5), vinyl(o.grip || '#6a3a1e'), g, V(0, 0, 0.062)); mesh(new THREE.TorusGeometry(0.05, 0.006, 8, 36).scale(1.16, 0.74, 1), cup, g, V(0, 0, 0.066)); knob(0.031, V(0, 0, -0.118));
+  } else if (K === 'plasma') {                              // une source de lumière, un anneau, un trait
+    mesh(new THREE.CylinderGeometry(0.026, 0.021, 0.07, 28), cup, g, V(0, 0, 0.07), [Math.PI / 2, 0, 0]); const lum = new THREE.MeshBasicMaterial({ color: o.blade }); for (const z of [0.05, 0.078]) mesh(new THREE.TorusGeometry(0.0275, 0.0038, 8, 32), lum, g, V(0, 0, z)); mesh(new THREE.TorusGeometry(0.056, 0.0065, 10, 44), cup, g, V(0, 0, 0.064)); for (let i = 0; i < 3; i++) { const a = i * 2.094; mesh(new THREE.CapsuleGeometry(0.0045, 0.03, 4, 8), cup, g, V(Math.cos(a) * 0.041, Math.sin(a) * 0.041, 0.064), [0, 0, a + Math.PI / 2]); }
   } else { mesh(lathe([[0.012, 0.03], [0.05, 0.026], [0.075, 0], [0.081, -0.028]]), cup, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]); mesh(new THREE.TorusGeometry(0.081, 0.004, 8, 40), rim, g, V(0, 0, 0.057)); }
   const geo = new THREE.CylinderGeometry(0.0032, 0.0078, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
   const blade = mesh(geo, steel, g); blade.frustumCulled = false;
   // Un liseré sombre : la lame se lit sur une veste blanche comme sur la piste
-  const halo = mesh(new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b2140', side: THREE.BackSide }), g), edge = halo.geometry.attributes.position.clone(); halo.frustumCulled = halo.castShadow = false;
+  const halo = mesh(new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(K === 'plasma' ? { color: o.blade, transparent: true, opacity: 0.35, side: THREE.BackSide } : { color: '#1b2140', side: THREE.BackSide }), g), edge = halo.geometry.attributes.position.clone(); halo.frustumCulled = halo.castShadow = false;
   const tip = mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g); if (K !== 'coupe' || o.cup) mesh(new THREE.SphereGeometry(0.019, 16, 12), K === 'coupe' || K === 'ajouree' ? rim : cup, g, V(0, 0, -0.112));
   mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl(o.grip || '#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
   const L = BLADE - 0.1;
@@ -328,8 +343,8 @@ export class Fencer {
         float u = p.y-uK; ${dress.band ?? 'c = mix(c, uB, line(u+.035,.011)); c = mix(c, uW, line(u+.062,.006));'}`, { ...U, uK: { value: cuffY } }, shins);
     garb(shoe, [-W - 0.07, -0.02, -0.14], [W + 0.07, 0.2, 0.21], 0.0085, dress.shoe || '#fbf8f1', `
         float ax = abs(abs(p.x)-uE.y), t = p.z-p.y*.55; c = mix(c, uS, 1.-edge(p.y-.029)); float u = edge(p.y-.03);
-        c = mix(c, uA, u*(1.-edge(p.z+.055))); gHgt -= .003*fold(p.z+.055,.004)*u; float toe = p.z-.092-p.y*.4; gHgt -= .003*fold(toe,.004)*u; c *= 1.-.22*line(toe,.0014)*u;
-        c = mix(c, uA, u*line(t-.035,.0075)); c = mix(c, uA, u*line(t-.005,.0075)); c = mix(c, uA, edge(p.y-.128));`, { ...U, uE: { value: new THREE.Vector4(0, Math.abs(R.anR.x), 0, 0) }, uS: col(dress.sole || o.trim) }, { footR: [[[R.anR.x, 0.03, -0.05], [R.anR.x, 0.03, 0.13]]], footL: [[[R.anL.x, 0.03, -0.05], [R.anL.x, 0.03, 0.13]]] });
+        ${dress.boot ? 'c *= 1.-.3*line(p.y-.036,.003); float st = p.z-.045-p.y*.5; c *= 1.-.3*line(st,.006)*u; gHgt -= .003*fold(st,.005)*u;' : `c = mix(c, uA, u*(1.-edge(p.z+.055))); gHgt -= .003*fold(p.z+.055,.004)*u; float toe = p.z-.092-p.y*.4; gHgt -= .003*fold(toe,.004)*u; c *= 1.-.22*line(toe,.0014)*u;
+        c = mix(c, uA, u*line(t-.035,.0075)); c = mix(c, uA, u*line(t-.005,.0075)); c = mix(c, uA, edge(p.y-.128));`}`, { ...U, uE: { value: new THREE.Vector4(0, Math.abs(R.anR.x), 0, 0) }, uS: col(dress.sole || o.trim) }, { footR: [[[R.anR.x, 0.03, -0.05], [R.anR.x, 0.03, 0.13]]], footL: [[[R.anL.x, 0.03, -0.05], [R.anL.x, 0.03, 0.13]]] });
 
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
@@ -339,8 +354,13 @@ export class Fencer {
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
-    root.add(this.handR, this.handL, this.cuff);
+    root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return;
+    // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
+    if (o.hat?.k) this.head.add(coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
+  /** Fixe des volumes taillés dans la pose de repos sur un os. */
+  accroche(bone, l) { const inv = this.rest[bone].clone().invert(), b = this.bones[BONES.indexOf(bone)], done = new Set(); for (const [g, m] of l) { if (!done.has(g)) { g.applyMatrix4(inv); done.add(g); } mesh(g, m, b); } }
+  drape(dt) { for (const e of this.etoffes) e.update(dt); }
   /** Rend sa mémoire : les formes partagées, elles, restent en réserve. */
   dispose() { this.root.removeFromParent(); this.skeleton.dispose(); this.root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !m.geometry.userData.shared) m.geometry.dispose(); for (const q of [].concat(m.material || [])) q.dispose(); }); this.print.dispose(); }
   back(o) {
@@ -375,7 +395,7 @@ export class Fencer {
     return q.x.clone().lerp(goal, snap);
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -519,7 +539,7 @@ export class Fencer {
     to([-0.5, 0.15], Math.max(sweep, AR * 0.35)); to([0.5, 0.35], E); to([0.7, 0.1], Math.max(h, S) * 0.7); to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = thumbOf(fo, nL, w2[0], true), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
-    this.fist.visible = Wi === 1 && C > 0.35; this.palm.visible = !this.fist.visible;
+    this.fist.visible = Wi === 1 && C > 0.35; this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
   }
@@ -530,7 +550,7 @@ export class Fencer {
   }
   replay(a, b, k) {
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible;
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.drape(1 / 90);
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1), SIDER = V(-0.7, -0.7, 0).normalize();

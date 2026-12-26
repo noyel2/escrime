@@ -35,13 +35,14 @@ function person(style, near) {
   for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.05, 0.043, 0.36, near ? 6 : 3, 1, true).translate(0, -0.17, 0), 1, s); add(ball(0.052, near ? 6 : 4, near ? 4 : 2).translate(0, -0.38, 0), 0, s); }
   return mergeGeometries(parts);
 }
-const crowdU = { uTime: { value: 0 }, uMe: { value: 0 }, uHim: { value: 0 }, uHush: { value: 0 }, uWave: { value: 0 }, uFoe: { value: new THREE.Color() }, uDim: { value: 0.2 }, uGlow: { value: new THREE.Color() }, uRim: { value: 0.3 } };
-function crowdMaterial() {
-  const m = new THREE.MeshLambertMaterial();
+export const crowdU = { uTime: { value: 0 }, uMe: { value: 0 }, uHim: { value: 0 }, uHush: { value: 0 }, uWave: { value: 0 }, uFoe: { value: new THREE.Color() }, uDim: { value: 0.2 }, uGlow: { value: new THREE.Color() }, uRim: { value: 0.3 }, uRimC: { value: new THREE.Color(0.62, 0.7, 0.9) }, uSoir: { value: new THREE.Color('#fff') } };
+/** `monde` : le peuple des Légendes, avec ses chapeaux, ses jupes et sa propre lumière. */
+export function crowdMaterial(monde) {
+  const m = new THREE.MeshLambertMaterial({ side: monde ? THREE.DoubleSide : THREE.FrontSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, crowdU);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute float aPart, aArm; attribute vec3 iSkin, iShirt, iHair; attribute vec4 iLife; uniform float uTime, uMe, uHim, uHush, uWave; uniform vec3 uFoe; varying vec3 vTint; varying float vFar;
+      ${monde ? 'attribute vec3 iHat, iLow;' : ''} attribute float aPart, aArm; attribute vec3 iSkin, iShirt, iHair; attribute vec4 iLife; uniform float uTime, uMe, uHim, uHush, uWave; uniform vec3 uFoe; varying vec3 vTint; varying float vFar;
       mat3 rx(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);} mat3 rz(float a){float c=cos(a),s=sin(a);return mat3(c,s,0.,-s,c,0.,0.,0.,1.);}`)
       .replace('#include <beginnormal_vertex>', `
       // iLife : phase, camp (0 bleu, 1 adverse), énergie, place dans la ola
@@ -53,14 +54,14 @@ function crowdMaterial() {
       mat3 A = mat3(1.); if (aArm != 0.) A = rz(aArm*out1)*rx(-up); mat3 B = rz(sway)*rx(nod); vec3 objectNormal = B*A*vec3(normal);`)
       .replace('#include <begin_vertex>', `
       vec3 transformed = position; if (aArm != 0.) transformed = A*transformed + vec3(aArm*.185, .385, .02); if (aPart > 3.5 && aPart < 4.5) transformed.y -= 0.; transformed = B*transformed; transformed.y += aPart > 3.5 && aPart < 4.5 ? hop*.5 : hop;
-      vTint = aPart < .5 ? iSkin : aPart < 1.5 ? mix(iShirt, uFoe, step(.5, iLife.y)*step(.35, fract(ph*7.3))) : aPart < 2.5 ? iHair : aPart < 3.5 ? vec3(.02,.02,.04) : aPart < 4.5 ? iHair*.35+vec3(.03,.04,.09) : mix(iShirt, vec3(.03,.1,.6), .5);
-      vTint *= .6 + .4*smoothstep(-.05, .55, position.y);
+      vTint = aPart < .5 ? iSkin : aPart < 1.5 ? mix(iShirt, uFoe, step(.5, iLife.y)*step(.35, fract(ph*7.3))) : aPart < 2.5 ? iHair : aPart < 3.5 ? vec3(.02,.02,.04) : ${monde ? 'aPart < 4.5 ? iLow*.55 : aPart < 5.5 ? iHat : aPart < 6.5 ? iLow : aPart < 7.5 ? vec3(.8,.82,.86) : aPart < 8.5 ? vec3(.85,.55,.16) : vec3(3.,1.9,.7)' : 'aPart < 4.5 ? iHair*.35+vec3(.03,.04,.09) : mix(iShirt, vec3(.03,.1,.6), .5)'};
+      vTint *= ${monde ? 'aPart > 8.5 ? 1. : .5 + .5*smoothstep(-.9, .4, position.y)' : '.6 + .4*smoothstep(-.05, .55, position.y)'};
       vec4 seat = instanceMatrix*vec4(0.,0.,0.,1.); vFar = clamp((seat.y+.5)/3.6, 0., 1.);`);
 // Pénombre : la piste éclaire les premiers rangs, un contre-jour dessine les têtes, les touches colorent la salle
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;varying float vFar;uniform float uDim,uRim;uniform vec3 uGlow;').replace('#include <color_fragment>', 'float near1 = mix(1., .3, sqrt(vFar)); diffuseColor.rgb = mix(vec3(dot(vTint,vec3(.3,.6,.1))), vTint, .7)*uDim*near1;')
-      .replace('#include <emissivemap_fragment>', 'float edge1 = pow(1.-abs(dot(normal, normalize(vViewPosition))), 2.2), upw = .35+.65*max(0., (vec4(normal,0.)*viewMatrix).y); totalEmissiveRadiance += (vec3(.62,.7,.9)*uRim + uGlow*(1.1-.5*vFar))*edge1*upw + uGlow*vTint*.22;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint;varying float vFar;uniform float uDim,uRim;uniform vec3 uGlow,uRimC,uSoir;').replace('#include <color_fragment>', monde ? 'diffuseColor.rgb = vTint*uSoir*uDim;' : 'float near1 = mix(1., .3, sqrt(vFar)); diffuseColor.rgb = mix(vec3(dot(vTint,vec3(.3,.6,.1))), vTint, .7)*uDim*near1;')
+      .replace('#include <emissivemap_fragment>', 'float edge1 = pow(1.-abs(dot(normal, normalize(vViewPosition))), 2.2), upw = .35+.65*max(0., (vec4(normal,0.)*viewMatrix).y); totalEmissiveRadiance += (uRimC*uRim + uGlow*(1.1-.5*vFar))*edge1*upw + uGlow*vTint*.22;');
   };
-  return m;
+  if (monde) m.customProgramCacheKey = () => 'peuple'; return m;
 }
 
 // ---------------------------------------------------------------- Drapeaux
@@ -121,7 +122,7 @@ function parquet(near, H) {
 
 // ---------------------------------------------------------------- L'arène
 export function buildArena(scene, small, id = 'arene') {
-  const H = HALLS[id]; seed = 7; const root = new THREE.Group(); scene.add(root); const still = (m) => { m.castShadow = false; m.receiveShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); return m; };
+  const H = HALLS[id]; seed = 7; crowdU.uRimC.value.setRGB(0.62, 0.7, 0.9); const root = new THREE.Group(); scene.add(root); const still = (m) => { m.castShadow = false; m.receiveShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); return m; };
   const box = (w, h, d, m, x, y, z, r) => still(mesh(r ? new RoundedBoxGeometry(w, h, d, 3, r) : new THREE.BoxGeometry(w, h, d), m, root, V(x, y, z)));
   const black = new THREE.MeshLambertMaterial({ color: H.tier[0] }), tier = new THREE.MeshLambertMaterial({ color: H.tier[1] }), lacquer = new THREE.MeshStandardMaterial({ color: '#0b0c11', roughness: 0.32 }), wire = new THREE.MeshBasicMaterial({ color: H.wire, fog: false });
 
