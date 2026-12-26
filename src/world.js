@@ -1,50 +1,54 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { V, vinyl, mesh } from './shapes.js';
-import { buildArena } from './arena.js';
+import { V, mesh } from './shapes.js';
+import { NIGHT, stage, buildArena } from './arena.js';
 
-// La lumière, la piste, et l'arène autour, aux couleurs de l'adversaire.
-const MINE = new THREE.Color('#2f6bff'), HIS = new THREE.Color('#ff2d3f');
+// La lumière et la piste. Tout est noir, sauf l'endroit où l'on se bat.
+const MINE = new THREE.Color('#2f6bff'), HIS = new THREE.Color('#ff2d3f'), PURE = new THREE.Color('#fff4df');
 export function buildWorld(scene, small) {
-  const bg = new THREE.Color('#f4694c'), to = bg.clone(), c = new THREE.Color();
-  scene.background = bg; scene.fog = new THREE.Fog('#fff', 9, 40); scene.fog.color = new THREE.Color();
-  const hemi = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.5), key = new THREE.DirectionalLight('#fff4e6', 3.15), rim = new THREE.DirectionalLight('#ffffff', 1.3);
+  const c = new THREE.Color(), night = new THREE.Color(NIGHT);
+  scene.background = night; scene.fog = new THREE.Fog(NIGHT, 12, 34);
+  // Une douche blanche, et deux contre-jours froids qui détachent les silhouettes du noir
+  const hemi = new THREE.HemisphereLight('#cfd9f5', '#4a3728', 0.4), key = new THREE.DirectionalLight('#fff3e0', 3.2), rim = new THREE.DirectionalLight('#cfe0ff', 2.2), rim2 = new THREE.DirectionalLight('#ffe2bd', 1.1);
   key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1536 : 2048); key.shadow.radius = 3; key.shadow.normalBias = 0.022; key.shadow.bias = -0.0004;
   Object.assign(key.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 16 });
-  scene.add(hemi, key, key.target, rim, rim.target);
+  scene.add(hemi, key, key.target, rim, rim.target, rim2, rim2.target);
+  const arena = buildArena(scene, small);
 
-  const ground = new THREE.MeshStandardMaterial({ roughness: 1 }), floor = mesh(new THREE.PlaneGeometry(90, 90), ground, scene, V(0, -0.2, 0), [-Math.PI / 2, 0, 0]); floor.castShadow = false;
-  floor.visible = false; const arena = buildArena(scene, small);
-
-  // Piste : socle laqué, surface tissée claire, zones de couleur
-  const base = vinyl('#ffffff', { roughness: 0.35 }), W = 2.0;
-  mesh(new RoundedBoxGeometry(W + 0.36, 0.24, 15, 5, 0.1), base, scene, V(0, -0.045, 0));
+  // Piste : graphite mat, tracés fins, deux filets de lumière sur les bords
+  const base = new THREE.MeshStandardMaterial({ color: '#0c0d12', roughness: 0.35 }), W = 2.0;
+  mesh(new RoundedBoxGeometry(W + 0.36, 0.24, 15, 5, 0.05), base, scene, V(0, -0.045, 0));
   const accent = { value: new THREE.Color() };
-  const top = new THREE.MeshLambertMaterial({ color: '#f7f1e4' });   // mate : les ombres s'y posent franchement
+  const top = new THREE.MeshLambertMaterial({ color: '#5d626e' });
   top.onBeforeCompile = (s) => {
-    s.uniforms.uA = accent;
+    s.uniforms.uA = accent; Object.assign(s.uniforms, stage);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform vec3 uA;\nfloat E(float d){float w=fwidth(d)*.7+1e-5;return smoothstep(-w,w,d);}\nfloat Ln(float d,float r){return 1.-E(abs(d)-r);}')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;uniform vec3 uA,uWave,uWaveC,uStripL,uStripR;uniform float uOn;\nfloat E(float d){float w=fwidth(d)*.7+1e-5;return smoothstep(-w,w,d);}\nfloat Ln(float d,float r){return 1.-E(abs(d)-r);}')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      float az = abs(vP.z); vec3 c = diffuseColor.rgb;
-      c *= 1. - .035*step(.5,fract(vP.z*2.)); 
-      c = mix(c, uA, E(az-5.)); c = mix(c, mix(uA,vec3(1.),.25), E(az-5.)*step(.5,fract((vP.z+vP.x)*1.6)));
-      vec3 ink = vec3(.12,.13,.2);
-      c = mix(c, ink, Ln(vP.z,.022)); c = mix(c, uA, Ln(az-2.,.028)); c = mix(c, ink, Ln(abs(vP.x)-.93,.008));
-      diffuseColor.rgb = c;`);
+      float az = abs(vP.z); vec3 c = diffuseColor.rgb, ink = vec3(.86,.85,.82);
+      c *= 1. - .05*step(.5,fract(vP.z*2.)); c = mix(c, c*.55, E(az-5.)); c = mix(c, uA*.8, E(az-5.)*Ln(fract((vP.z*sign(vP.x)*sign(vP.z)+vP.x)*1.2)-.5,.09)*.8);
+      c = mix(c, ink, Ln(vP.z,.02)); c = mix(c, ink, Ln(az-2.,.02)); c = mix(c, uA, Ln(az-5.,.03)); c = mix(c, ink*.8, Ln(abs(vP.x)-.93,.006));
+      c *= mix(1., .3, smoothstep(4.5,7.4,az))*(.3+.7*uOn);
+      diffuseColor.rgb = c;`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uStripL*exp(-(vP.x+1.)*7.)*.14 + uStripR*exp(-(1.-vP.x)*7.)*.14 + uWaveC*uWave.z*exp(-pow((length(vec2(vP.x,vP.z-uWave.x))-uWave.y)*1.5,2.))*.8;');
   };
   mesh(new RoundedBoxGeometry(W, 0.06, 14.6, 4, 0.028), top, scene, V(0, 0.07, 0)).castShadow = false;
-  const strips = [-1, 1].map((s) => { const m = new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff', emissiveIntensity: 0.2 }); mesh(new THREE.CapsuleGeometry(0.022, 14.4, 6, 12), m, scene, V(s * (W / 2 + 0.085), 0.075, 0), [Math.PI / 2, 0, 0]).castShadow = false; return m; });
+  const strips = [-1, 1].map((s) => { const m = new THREE.MeshBasicMaterial({ color: '#fff', fog: false }); const b = mesh(new THREE.CapsuleGeometry(0.016, 14.4, 6, 12), m, scene, V(s * (W / 2 + 0.085), 0.075, 0), [Math.PI / 2, 0, 0]); b.castShadow = b.receiveShadow = false; return m; });
 
+  let on = 1, goal = 1, glow = 0; const side = [new THREE.Color(PURE), new THREE.Color(PURE)];
   return {
-    lit: 0,
-    setRound(f, now) { to.set(f.light); accent.value.set(f.look.color); arena.round(f, f.look.color); arena.score(f.name, null, null, f.look.color); if (now) bg.copy(to); },
-    score: arena.score, cheer: arena.cheer, lighten: arena.lighten,
-    lamp(me, him) { arena.lamps(me, him); this.lit = me || him ? 1 : 0; strips.forEach((m, i) => { c.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : c.set('#ffffff')); m.color.copy(c); m.emissive.copy(c); m.emissiveIntensity = this.lit ? 1.5 : 0.2; }); },
+    setRound(f) { accent.value.set(f.light); arena.round(f, f.look.color); arena.score(f.name, null, null, f.light); },
+    score: arena.score, cheer: arena.cheer, lighten: arena.lighten, gold: arena.gold,
+    lamp(me, him) { arena.lamps(me, him); side.forEach((q, i) => q.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : PURE)); },
+    strike(me, him, z, k) { glow = k; arena.strike(me && him ? '#ffffff' : me ? '#2f6bff' : '#ff2d3f', z, k); },
+    /** Noir de scène : on ne voit que des silhouettes ; puis la lumière tombe d'un coup. */
+    dark(v, now) { goal = v ? 0.03 : 1; if (now) on = goal; },
     update(time, dt, z, mode) {
-      bg.lerp(to, 1 - Math.exp(-5 * dt)); ground.color.copy(bg); hemi.groundColor.copy(bg).lerp(c.set('#fff'), 0.35);
-scene.fog.color.copy(arena.update(time, dt, bg, mode));
-      key.position.set(-3.6, 6.4, z - 3.2); key.target.position.set(0, 0.5, z); rim.position.set(4, 4, z + 6); rim.target.position.set(0, 1, z);
+      on += (goal - on) * Math.min(1, dt * (goal > on ? 14 : 5)); const h = arena.update(dt, mode, on), tense = mode === 'slow' || mode === 'bind';
+      hemi.intensity = 0.4 * (0.15 + 0.85 * on); scene.environmentIntensity = 0.16 * (0.1 + 0.9 * on); key.intensity = 3.2 * on; glow += ((tense ? 1.6 : 1) - glow) * Math.min(1, dt * 4);
+      rim.color.set('#cfe0ff').lerp(side[0], 0.55 * h); rim.intensity = 2.2 * glow * (0.35 + 0.65 * on) + 1.6 * h; rim2.color.set('#ffe2bd').lerp(side[0], 0.7 * h); rim2.intensity = 1.1 * (0.2 + 0.8 * on) + 1.4 * h;
+      strips.forEach((m, i) => { m.color.lerp(c.copy(side[i]).multiplyScalar(0.55 + 0.45 * on), Math.min(1, dt * 12)); }); stage.uStripL.value.copy(strips[0].color); stage.uStripR.value.copy(strips[1].color);
+      key.position.set(-2.6, 7.4, z - 2.9); key.target.position.set(0, 0.5, z); rim.position.set(3.6, 4.4, z + 6); rim.target.position.set(0, 1, z); rim2.position.set(-6, 2.6, z + 3); rim2.target.position.set(0, 1, z);
     },
   };
 }

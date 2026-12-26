@@ -62,6 +62,8 @@ export const sfx = {
     if (!ctx) return; const n = ctx.currentTime, f = veil.frequency; f.cancelScheduledValues(n); f.setValueAtTime(Math.max(300, f.value), n); f.exponentialRampToValueAtTime(on ? 420 : 18000, n + (on ? 0.07 : 0.03)); if (quiet) return;
     if (on) { tone(150, 0.6, 0.004, 0.5, 'sine', 42); for (const t of [0.24, 0.42, 0.78]) tone(62, 0.55, 0.004, 0.13, 'sine', 40, t); } else hiss(900, 0.28, 0.02, 0.12, 5200, 0.9);
   },
+  /** Un projecteur qui s'allume : un claquement sourd et un souffle. */
+  spot() { tone(95, 0.7, 0.001, 0.35, 'sine', 36); hiss(2400, 0.25, 0.001, 0.03, 900); hiss(300, 0.18, 0.05, 0.7, 180, 0.8); },
   bell() { [1568, 2349, 3136].forEach((f, i) => tone(f, 0.12, 0.002, 0.9 - i * 0.2, 'sine', f, i * 0.045)); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },

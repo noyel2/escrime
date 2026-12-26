@@ -23,7 +23,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80);
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.24;
+scene.environmentIntensity = 0.16;
 await Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1500))]).catch(() => {});
 const world = buildWorld(scene, coarse), FLOOR = 0.1;
 
@@ -69,7 +69,7 @@ const trails = [new Trail(hero, '#7fb0ff')]; let foeTrail = null;
 let slows = []; const slowmo = (...l) => { slows = l; };
 function call(text, d = 1) { const e = $('#call'); e.textContent = text; e.className = ''; e.style.setProperty('--d', d + 's'); void e.offsetWidth; e.className = 'on'; }
 const hush = () => { $('#call').className = ''; };
-const board = () => { world.score(FOES[index].name, ...duel.score, FOES[index].look.color); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
+const board = () => { world.score(FOES[index].name, ...duel.score, FOES[index].light); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
 const show = (id) => { for (const s of ['menu', 'end']) $('#' + s).hidden = s !== id; };
 const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 const nb = (t) => t.replace(/ ([?!:»])/g, '\u00a0$1').replace('« ', '«\u00a0');
@@ -120,7 +120,7 @@ function touched(x) {
     }
     sfx.hit(); shake = 1.5; punch = 1.4;
   }
-  sfx.buzzer(x.me); buzz([30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
+  world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz([30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
   if (!out) call(x.me && x.him ? 'Double !' : x.me ? nb((BOTTES[x.botte] || 'Touché') + ' !') : 'Touché…', 1.1);
   let fresh = 0; if (x.botte) { const b = store.get().bottes || {}; if (!b[x.botte]) { store.set({ bottes: { ...b, [x.botte]: 1 } }); fresh = known(); } }
   after(0.3, () => sfx.crowd(x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35)); after(0.45, board);
@@ -144,15 +144,15 @@ function enGarde(smooth) {
   call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
 }
 function start(i) {
-  timers.clear(); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; index = i; showFoe(i); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = FOES[i].name;
+  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; index = i; showFoe(i); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = FOES[i].name;
   duel = new Duel(FOES[i], events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
 function salute() {
   const f = FOES[index]; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
   $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.style; $('#why').textContent = nb(f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
-  after(0.35, () => sfx.whoosh(0.08)); after(0.2, () => { sfx.chant(); world.cheer(0, 0.5); world.cheer(1, 0.5); }); after(1.9, begin);
+  world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(2.3, begin);
 }
-function begin() { if (mode !== 'salute') return; timers.clear(); $('#verdict').classList.remove('on'); enGarde(true); }
+function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
   mode = 'end'; hush(); $('#board').hidden = true; const f = FOES[index], last = index === FOES.length - 1, st = duel.stats, s = store.get();
   if (won) { store.set({ rank: Math.max(s.rank || 0, index + 1) }); sfx.crowd(1.4); }
@@ -162,11 +162,11 @@ function finish(won) {
   $('#stats').innerHTML = [[st.parades, 'parades'], [st.echange, 'plus long échange'], [`${known()}/${Object.keys(BOTTES).length}`, 'bottes trouvées']].map(([v, a]) => `<span><b>${v}</b>${a}</span>`).join('');
   $('#again').textContent = won && !last ? `${FOES[index + 1].round} : ${FOES[index + 1].name}` : 'Revanche';
   $('#again').onclick = () => { sfx.tap(); start(won && !last ? index + 1 : index); };
-  calmBody(foe); calmBody(hero); star = won ? hero : foe; world.cheer(won ? 0 : 1, 3); cut = true; show('end');
+  calmBody(foe); calmBody(hero); star = won ? hero : foe; world.cheer(won ? 0 : 1, 3); world.gold(won); cut = true; show('end');
 }
 function menu(i = index) {
   hush(); info('');
-  timers.clear(); $('#verdict').classList.remove('on'); star = null; slide = i === index ? 0 : Math.sign(i - index); mode = 'menu'; reel = null; index = i; duel = null; showFoe(i); world.lamp(false, false); cut = true;
+  timers.clear(); $('#verdict').classList.remove('on'); star = null; slide = i === index ? 0 : Math.sign(i - index); mode = 'menu'; world.dark(false, true); world.gold(false); reel = null; index = i; duel = null; showFoe(i); world.lamp(false, false); cut = true;
   $('#board').hidden = true;
   const s = store.get(), f = FOES[i], locked = i > (s.rank || 0);
   $('#round').textContent = f.round; $('#pick h2').textContent = f.name;
