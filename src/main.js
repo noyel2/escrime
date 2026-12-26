@@ -48,6 +48,9 @@ function ringAt(p, k = 1) { const m = rings.find((q) => !q.visible) || rings[0];
 // Un éclat à sa pointe quand il arme : on le voit venir sans qu'on te le dise
 const glint = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const gr = x.createRadialGradient(64, 64, 0, 64, 64, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const a of [0, Math.PI / 2]) { x.save(); x.translate(64, 64); x.rotate(a); x.scale(1, 0.07); x.translate(-64, -64); x.fillRect(0, 0, 128, 128); x.restore(); } x.globalAlpha = 0.5; x.translate(64, 64); x.scale(0.35, 0.35); x.translate(-64, -64); x.fillRect(0, 0, 128, 128);
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false })); m.visible = false; m.renderOrder = 8; m.userData.t = 9; scene.add(m); return m; })();
+// Le fer contre le fer : une étoile brève, là où les lames se croisent vraiment
+const star2 = new THREE.Sprite(glint.material.clone()); star2.visible = false; star2.renderOrder = 8; star2.userData = { t: 9, k: 1 }; scene.add(star2);
+function flare(p, k = 1) { star2.position.copy(p); Object.assign(star2.userData, { t: 0, k }); star2.material.rotation = Math.random() * 0.8; }
 // Sillage : seule une lame rapide en laisse un
 const TR = 12;
 class Trail {
@@ -79,13 +82,14 @@ const nb = (t) => t.replace(/ ([?!:»])/g, '\u00a0$1').replace('« ', '«\u00a0'
 
 // --- Déroulement ---------------------------------------------------------
 let ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, overT = 0;
-let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
+const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
 const tipOf = (f) => V(0, 0, BLADE - 0.03).applyMatrix4(f.handR.matrixWorld);
 const spot = (p) => V(-p[0], p[1] + FLOOR, p[2]);         // un point de la simulation, dans la scène
 /** Le choc des lames, à l'endroit et à la force où il a vraiment lieu. */
 function clang({ p, k, line, la, lb }) {
   const f = clamp((k - 1) / 7, 0, 1), q = spot(p); burst(q, 3 + Math.round(20 * f), ['#ffffff', '#fff0a0', '#ffd23a'], 0.008 + 0.009 * f, 1.4 + 3 * f, 0.2 + 0.14 * f); if (f > 0.3) ringAt(q, 0.35 + 0.8 * f);
+  contact.copy(q); if (f > 0.35) flare(q, 0.35 + 0.6 * f);
   sfx.clash(line, 0.25 + 1.1 * f, Math.min(5, duel.phrase)); if (duel.phrase > 3 && duel.phrase !== ooh) { ooh = duel.phrase; if (ooh % 2 === 0) sfx.ooh(Math.min(1.6, ooh / 5)); } buzz(f > 0.45 ? [14, 14, 26] : 8 + 14 * f);
   shake = Math.max(shake, 0.75 * f); kickX = line * 0.12 * f * (la > lb ? 1 : -1); punch = Math.max(punch, 0.4 * f);
   hero.springs.yaw.v -= line * k * la * 1.1; foe.springs.yaw.v -= line * k * lb * 1.1; foe.springs.lean.v -= k * lb * 0.35;
@@ -93,7 +97,7 @@ function clang({ p, k, line, la, lb }) {
 function events(type, x = {}) {
   if (type === 'clash') clang(x);
   else if (type === 'scrape') { const f = clamp(x.k / 8, 0.15, 1); sfx.scrape(f); if (Math.random() < 0.6) burst(spot(x.p), 1, ['#fff0a0'], 0.006, 1.2, 0.16); }
-  else if (type === 'garde') { sfx.garde(x.line, x.high); buzz(6); hero.springs.yaw.v -= x.line * 1.7; hero.springs.tilt.v += x.line * 1.4; hero.springs.lean.v += x.high * -0.9; }
+  else if (type === 'garde') { sfx.garde(x.line, x.high); buzz(6); hero.springs.yaw.v -= x.line * 2.4; hero.springs.tilt.v += x.line * 1.8; hero.springs.sink.v -= 0.7; hero.springs.lean.v += x.high * -0.9; }
   else if (type === 'lien') { sfx.lien(); buzz([12, 20, 12]); punch = Math.max(punch, 0.3); }
   else if (type === 'frotte') { sfx.scrape(clamp(0.2 + x.k * 0.4, 0.2, 1)); burst(spot(x.p), 1 + Math.round(x.k * 2), ['#fff0a0', '#ffd23a'], 0.007, 1.5, 0.2); buzz(5); shake = Math.max(shake, 0.12 + 0.1 * x.k); }
   else if (type === 'pousse') { sfx.stomp(); buzz(22); foe.springs.lean.v += 3.2; shake = Math.max(shake, 0.4); }
@@ -102,11 +106,12 @@ function events(type, x = {}) {
     if (w === 'derobe') foe.springs.lean.v += 5; else if (mine) { foe.springs.lean.v -= 4; foe.springs.yaw.v -= x.line * 9; } else hero.springs.lean.v -= 3; if (mine) call(w === 'gagne' ? 'Ouvert !' : 'Dans le vide !', 0.6); }
   else if (type === 'lunge') { sfx.stomp(); sfx.whoosh(0.25); buzz(12); info(''); }
   else if (type === 'dash' || type === 'foeDash') { const f = type === 'dash' ? hero : foe; f.leap(x.dir); sfx.whoosh(type === 'dash' ? 0.2 : 0.1); sfx.step(1.3); after(0.2, () => sfx.step(1.6)); if (type === 'dash') buzz(10); }
+  else if (type === 'rompt') { sfx.step(1.5); hero.springs.sink.v -= 0.8; hero.springs.lean.v -= 1.2; }
   else if (type === 'prepare') { sfx.whoosh(0.1); sfx.step(1.4); sfx.glint(); glint.userData.t = 0; }
   else if (type === 'foeLunge') { sfx.stomp(); sfx.whoosh(0.18); buzz(14); }
   else if (type === 'slow') { sfx.time(x.on); $('#c').classList.toggle('slow', x.on); if (x.on) buzz([10, 60, 10]); else { punch = Math.max(punch, 0.5); } }
   else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'degage') { buzz(12); punch = 0.4; } }
-  else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.06, 0.055]); punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
+  else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.16; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
   else if (type === 'parried') call('Paré', 0.5);
   else if (type === 'foeShort') { call('Esquivé !', 0.6); sfx.open(); }
   else if (type === 'touch') touched(x);
@@ -191,6 +196,7 @@ const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('
 const aimKeys = () => { const [x, y] = arrows(); steer(x, !!x, x ? y : null); if (duel) duel.input.walk = 0; };
 thumb($('#c'), {
   stick(walk, hand, p, high) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p, high); },
+  keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && duel.open && duel.him.state === 'parried' && duel.me.state !== 'lunge',
   dash, tap: strike, press(on) { coiled = on && mode === 'fight'; },
 });
 $('#c').addEventListener('pointerdown', () => { if (mode === 'replay') next(); else if (mode === 'fight' && duel?.over && overT > 0.45 && !lastTouch.end) next(); else if (mode === 'salute' && saluteT > 0.4) begin(); });
@@ -224,7 +230,7 @@ function pose(f, z, st, dt, time) {
   f.glide = f.glide ? Math.sign(f.glide) * Math.max(0, Math.abs(f.glide) - 2.6 * dt) : 0;
   if (f.fly) { f.flyT += dt; if (f.flyT > 0.07) f.kick = ease(f.kick, f.fly, 5, dt); } else f.kick = ease(f.kick, 0, 7, dt);
   const base = z + f.glide - dir * f.kick;
-  f.lunge = st.lunge; f.arm = st.arm; f.wind = st.prep || 0; f.fleche = ease(f.fleche, st.fleche || 0, 16, dt); f.stun = ease(f.stun, st.stun || 0, 9, dt);
+  f.lunge = st.lunge; f.arm = st.arm; f.full = st.full || 0; f.tired = st.tired || 0; f.wind = st.prep || 0; f.fleche = ease(f.fleche, st.fleche || 0, 16, dt); f.stun = ease(f.stun, st.stun || 0, 9, dt);
   f.parry = ease(f.parry, st.guard || 0, 9, dt); f.hurt = ease(f.hurt, 0, over ? 1.6 : 5, dt); f.side = ease(f.side, st.side, 14, dt);
   f.cheer = ease(f.cheer, st.cheer || 0, 7, dt); f.sag = ease(f.sag, Math.max(st.sag || 0, 0.4 * Math.max(0, (st.tired || 0) - 0.25)), 4, dt); f.salute = ease(f.salute, st.salute || 0, 9, dt); f.stand = ease(f.stand, st.stand || 0, 7, dt);
   f.coil = ease(f.coil, st.coil || 0, st.coil ? 26 : 9, dt); f.brace = ease(f.brace, st.brace || 0, 11, dt); f.open = ease(f.open, st.open || 0, st.open ? 16 : 6, dt); if (st.cheer || st.sag) f.winT += dt;
@@ -245,7 +251,7 @@ function animate(dt, time) {
   const T = duel.over && mode === 'fight' ? lastTouch : null, joy = overT > 0.36 ? 1 : 0, wins = [T?.me && !T.him, T?.him && !T.me];
   // Le corps d'abord, puis l'acier entre ces deux corps, puis les bras qui tiennent l'acier
   [[hero, me], [foe, him]].forEach(([f, p], i) => pose(f, p.z, hail ? { lunge: 0, arm: 0, side: 0, stand: 1, free: true, salute: saluteT > 0.3 && saluteT < 1.4 ? 1 : 0 } : {
-    arm: p.A, lunge: p.L, prep: p.W, side: (i ? 1 : -1) * p.b * 0.6, guard: p.A < 0.2 ? Math.min(1, Math.abs(p.sword.vh[0]) * 0.45) : 0, coil: !i && coiled && p.state === 'guard' ? 1 : 0, brace: !duel.over && p.state === 'guard' && (i ? me.state === 'lunge' : duel.threat) ? 1 : 0, open: !duel.over && p.state === 'parried' && p.t < p.dur * 0.6 ? 1 : 0, stun: (1 - p.sword.grip) * 0.7, fleche: p.kind === 'fleche' && (p.state === 'lunge' || p.state === 'recover') ? 1 : 0,
+    arm: p.A, lunge: p.L, full: p.state === 'lunge' ? p.full : 0, prep: p.W, side: (i ? 1 : -1) * p.b * 0.6, guard: p.A < 0.2 ? Math.min(1, Math.abs(p.sword.vh[0]) * 0.45) : 0, coil: !i && coiled && p.state === 'guard' ? 1 : 0, brace: !duel.over && p.state === 'guard' && (i ? me.state === 'lunge' : duel.threat) ? 1 : 0, open: !duel.over && p.state === 'parried' && p.t < p.dur * 0.6 ? 1 : 0, stun: (1 - p.sword.grip) * 0.7, fleche: p.kind === 'fleche' && (p.state === 'lunge' || p.state === 'recover') ? 1 : 0,
     cheer: wins[i] ? joy * 0.85 : 0, sag: wins[1 - i] ? joy * 0.7 : 0, tired: 1 - p.stam, free: joy && T && (wins[0] || wins[1]) }, dt, time));
   const bodies = [hero.body(), foe.body()];
   if (cutSteel || hail) { duel.bodies = bodies; for (const [i, p] of [me, him].entries()) p.sword.set(...duel.intent(p, i)); duel.mem = {}; cutSteel = false; } else duel.steel(dt, bodies);
@@ -271,7 +277,7 @@ function shoot(dt, time) {
     const hz = hero.gz ?? duel.me.z, fz = foe.gz ?? duel.him.z, m = hz * 0.35 + fz * 0.65, p = hero.lunge;
     // Par-dessus la main armée : le croisement des lames est au centre de l'image
     lean += (Math.max(0, -duel.me.b) - lean) * Math.min(1, dt * 5); e.set((tall ? -1.3 : -1.5) - 0.42 * lean, 2 - 0.08 * p, hz - (tall ? 1.7 : 1.95) + 0.25 * p); l.set(tall ? 0.02 + 0.2 * clamp(fz - hz - 2.5, 0, 1.2) : -0.1, tall ? 1.08 : 1, m); fov = (tall ? 54 : 42) + clamp(hero.vz, -2.8, 2.5) * 1.3 - 3 * p; k = 11;
-    fov -= 9 * veil; tight = ease(tight, duel.bind ? 1 : duel.face && mode === 'fight' ? 0.55 : 0, 6, dt); fov -= 8 * tight; if (duel.bind) e.x += duel.bind.s * duel.bind.k * 0.12;
+    fov -= 9 * veil; tight = ease(tight, duel.bind ? 1 : mode === 'fight' && !duel.over && duel.him.state === 'parried' ? 0.6 : duel.face && mode === 'fight' ? 0.55 : 0, 7, dt); fov -= 8 * tight; if (duel.bind) e.x += duel.bind.s * duel.bind.k * 0.12;
     if (duel.over && lastTouch && mode === 'fight') { e.x -= 0.5 * smooth(0.1, 0.9, overT); fov -= 4;
       // Ta touche : la caméra glisse sur le côté et te montre, toi
       if (lastTouch.me && !lastTouch.him && duel.reason !== 'sortie' && overT > 0.3) { e.set(tall ? -1.75 : -2, 1.2, hz + 2.75); l.set(0, tall ? 1.02 : 1.1, hz); fov = tall ? 48 : 34; k = 8; } }
@@ -355,6 +361,7 @@ function advance(real, now) {
   for (const m of rings) if (m.visible) { const q = m.userData; q.t += real * 3.2; m.scale.setScalar((0.05 + 0.32 * (1 - (1 - q.t) ** 3)) * q.k); m.material.opacity = (1 - q.t) * 0.95; m.quaternion.copy(camera.quaternion); if (q.t >= 1) m.visible = false; }
   animate(dt, time); for (const f of [hero, foe]) if (f.land) { if (mode !== 'menu') sfx.step(f === hero ? 0.9 : 0.55); f.land = null; }
   { const u = glint.userData; u.t += Math.max(dt, real * 0.4); const q = u.t / 0.34; glint.visible = q < 1 && mode === 'fight'; if (glint.visible) { const l = Math.sin(Math.sqrt(q) * Math.PI); glint.position.copy(tipOf(foe)); glint.scale.setScalar(0.02 + 0.62 * l); glint.material.rotation = q * 0.9; glint.material.opacity = Math.min(1, l * 1.4); } }
+  { const u = star2.userData; u.t += real; const q = u.t / 0.16; star2.visible = q < 1; if (star2.visible) { star2.scale.setScalar(1.15 * u.k * (0.35 + 0.65 * Math.sqrt(q))); star2.material.opacity = (1 - q) ** 1.5; } }
   shoot(real, time); overlay(real, now);
   world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
   for (const t of trails) t.update(dt);

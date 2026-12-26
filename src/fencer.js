@@ -54,7 +54,7 @@ export function epee(color) {
 }
 
 // ---------------------------------------------------------------- Tête
-const HEAD = 1.27, HR = 0.01;       // finesse de sculpture de la tête
+const HEAD = 1.17, HR = 0.01;       // finesse de sculpture de la tête
 function makeHead(o) {
   const g = new THREE.Group(), b = o.build, J = b.jaw, F = o.femme ? 1 : 0, parts = { lids: [], brows: [], eyes: [] };
   const face = melt([
@@ -104,7 +104,7 @@ const PAINT = {
 function makeMask(o) {
   const m = new THREE.Group(), egg = (k) => { const f = ball([0, 0.012, 0.006], 0.142 + k, 0.166 + k, 0.176 + k); return (x, y, z) => f(x * (1 + Math.max(0, -y) * 0.9), y, z + Math.abs(x) * 0.2 * Math.max(0, Math.min(1, z * 8))); };
   const slant = (y, z) => z + y * 0.16 - 0.012, cage = egg(0), pad = egg(0.017), M = o.mask || {};
-  const zb = Math.max(0, o.build.cd - 0.125) * 0.75, bibBall = tailor([[-0.34, 0.03, 0.06, 0.06 + zb], [-0.29, 0.082, 0.096, 0.052 + zb], [-0.23, 0.112, 0.118, 0.04 + zb * 0.8], [-0.16, 0.124, 0.134, 0.028 + zb * 0.4], [-0.08, 0.121, 0.146, 0.016]], 2.1), rise = (x, z) => -0.17 - 0.13 * Math.max(0, Math.min(1, (z + 0.02) / 0.13)) + x * x * 3, bib = (x, y, z) => smax(smax(smax(bibBall(x, y, z), y + 0.098 + z * 0.1, 0.012), rise(x, z) - y, 0.014), -0.03 - z, 0.014);
+  const zb = Math.max(0, o.build.cd - 0.125) * 0.75, bibBall = tailor([[-0.345, 0.02, 0.05, 0.062 + zb], [-0.3, 0.062, 0.086, 0.054 + zb], [-0.24, 0.096, 0.11, 0.042 + zb * 0.8], [-0.17, 0.114, 0.126, 0.03 + zb * 0.4], [-0.1, 0.112, 0.134, 0.02], [-0.05, 0.1, 0.125, 0.014]], 2), rise = (x, z) => -0.17 - 0.13 * Math.max(0, Math.min(1, (z + 0.02) / 0.13)) + x * x * 3, bib = (x, y, z) => smax(smax(smax(bibBall(x, y, z), y + 0.082 + z * 0.1, 0.02), rise(x, z) - y, 0.014), -0.03 - z, 0.014);
   const shell = (x, y, z) => smax(smax(pad(x, y, z), slant(y, z) - 0.02, 0.01), -0.088 - slant(y, z), 0.012);
   const all = (x, y, z) => Math.min(cage(x, y, z), shell(x, y, z), bib(x, y, z));
   // Treillis : acier sombre, mailles fines, arête centrale, motif peint
@@ -143,7 +143,7 @@ function openHand(mat, side) {
 }
 
 // ---------------------------------------------------------------- Corps
-const BONES = ['pelvis', 'chest', 'armR', 'foreR', 'armL', 'foreL', 'thighR', 'shinR', 'thighL', 'shinL', 'footR', 'footL'];
+const BONES = ['pelvis', 'chest', 'armR', 'foreR', 'armL', 'foreL', 'thighR', 'shinR', 'thighL', 'shinL', 'footR', 'footL', 'belly', 'clavR', 'clavL'];
 const A = (v) => [v.x, v.y, v.z];
 /** Repère d'un os : y le long de l'os, z vers `ref`. */
 function frame(a, b, ref, out = new THREE.Matrix4()) {
@@ -160,7 +160,7 @@ function bend(a, c, l1, l2, pole) {
 function rig(b) {
   const H = b.leg, y = (k) => H + b.tor * k, R = { H };
   R.up = b.tor * 0.545; R.fore = b.tor * 0.49; R.thigh = (H - 0.085) * 0.52; R.shin = (H - 0.085) * 0.5;
-  R.waist = V(0, y(0.24), 0); R.neck = V(0, y(1), -0.01);
+  R.waist = V(0, y(0.2), 0); R.mid = V(0, y(0.56), 0); R.neck = V(0, y(1), -0.01);
   for (const [k, s] of [['R', -1], ['L', 1]]) {
     const sh = R['sh' + k] = V(s * b.sw, y(0.86), -0.005), d = V(s * 0.72, -0.69, 0).normalize();
     R['el' + k] = sh.clone().addScaledVector(d, R.up); R['wr' + k] = R['el' + k].clone().addScaledVector(d, R.fore);
@@ -178,24 +178,27 @@ const CUTS = {
   manches: 'c = mix(c, uA, edge(s1)*step(.5,k)*(1.-arm)+arm); c = mix(c, uW, arm*line(al-uD.z*.5,.018)); c = mix(c, uB, arm*line(al-uD.z*.5-.03,.005)); c = mix(c, uB, arm*line(al-uD.z*.5+.03,.005)); c = mix(c, uA, (1.-edge(hem-.022)));',
   chevrons: 'float v = p.y-uD.y+uE.y*.16-ax*.55; c = mix(c, uA, edge(v)*(1.-arm)); c = mix(c, uB, line(v+.022,.006)*(1.-arm)); c = mix(c, uA, line(v+.052,.014)*(1.-arm)); gHgt -= .004*fold(v,.005)*(1.-arm); c = mix(c, uA, arm*(1.-edge(al-uD.z*.8))); c = mix(c, uB, arm*line(al-uD.z*.8-.02,.006));',
 };
+/** L'allure : comment chacun se tient. low : assise, lean : buste, curl : dos rond, wide : écart des pieds, turn : profil, beat : tempo du sautillement, heel : talon arrière levé, hand : main arrière. */
+const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2, heel: 1, hand: [0.35, -0.1, -0.32] };
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
-    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, coil: 0, brace: 0, open: 0, win: 0, winT: 0, steel: 0, bow: [0, 0, 0], s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
+    Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, coil: 0, brace: 0, open: 0, win: 0, winT: 0, steel: 0, bow: [0, 0, 0], full: 0, tired: 0, dL: 0, pvz: 0, pL: 0, way: { ...WAY, ...o.way }, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
-    this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
+    this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], sink: [260, 17] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     const G = 0.0145; this.chestY = (b.leg * 0.86 + b.tor * 0.62);
     const y = (k) => b.leg + b.tor * k, F = o.femme ? 1 : 0;
 
     // Squelette à plat : chaque os reçoit directement son repère
     const bk = V(0, 0, -1), fw = V(0, 0, 1);
-    this.rest = { pelvis: frame(V(0, R.H, 0), R.waist, fw), chest: frame(R.waist, R.neck, fw) };
+    this.rest = { pelvis: frame(V(0, R.H, 0), R.waist, fw), belly: frame(R.waist, R.mid, fw), chest: frame(R.mid, R.neck, fw) }; this.rest.clavR = this.rest.clavL = this.rest.chest;
     for (const k of ['R', 'L']) { this.rest['arm' + k] = frame(R['sh' + k], R['el' + k], bk); this.rest['fore' + k] = frame(R['el' + k], R['wr' + k], bk); this.rest['thigh' + k] = frame(R['hp' + k], R['kn' + k], fw); this.rest['shin' + k] = frame(R['kn' + k], R['an' + k], fw); this.rest['foot' + k] = new THREE.Matrix4().setPosition(R['an' + k]); }
     this.bones = BONES.map(() => { const q = new THREE.Bone(); q.matrixAutoUpdate = false; root.add(q); return q; });
     this.skeleton = new THREE.Skeleton(this.bones, BONES.map((n) => this.rest[n].clone().invert()));
     const wear = (geo, mat, segs) => { const m = new THREE.SkinnedMesh(weigh(geo, BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1))), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
     const S = {}; for (const k of ['R', 'L']) Object.assign(S, { ['arm' + k]: [[A(R['sh' + k]), A(R['el' + k])]], ['fore' + k]: [[A(R['el' + k]), A(R['wr' + k])]], ['thigh' + k]: [[A(R['hp' + k]), A(R['kn' + k])]], ['shin' + k]: [[A(R['kn' + k]), A(R['an' + k])]] });
-    const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.16), 0]]], chest: [[[0, y(0.36), 0], [0, y(1), 0]], [[-b.sw * 0.62, y(0.84), 0], [b.sw * 0.62, y(0.84), 0]], [[-b.cw * 0.5, y(0.6), 0], [b.cw * 0.5, y(0.6), 0]]] };
+    const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.1), 0]]], belly: [[[0, y(0.28), 0], [0, y(0.48), 0]], [[-b.ww * 0.5, y(0.34), 0], [b.ww * 0.5, y(0.34), 0]]], chest: [[[0, y(0.66), 0], [0, y(1), 0]], [[-b.cw * 0.5, y(0.68), 0], [b.cw * 0.5, y(0.68), 0]]],
+      clavR: [[[-b.sw * 0.5, y(0.9), 0], [-b.sw * 0.92, y(0.86), 0]]], clavL: [[[b.sw * 0.5, y(0.9), 0], [b.sw * 0.92, y(0.86), 0]]] };
 
     // --- La tenue : des vêtements taillés, posés les uns sur les autres -----------------
     const L = R.up + R.fore, dress = o.dress || {}, X = b.sw + L * 0.72 + 0.1;
@@ -305,21 +308,25 @@ export class Fencer {
     return q.x.clone().lerp(goal, snap);
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.soft = {}; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.soft = {}; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
-    const goal = { R: s + fwd + lerp(0.27 + 0.72 * L * (1 - 0.35 * F) - 0.03 * this.wind, 0.04, up), L: s + lerp(-0.3 - 0.04 * L - 0.22 * F * L, -0.04, up) };
+    const { wide } = this.way, reach = (l) => 0.29 + wide * 0.5 + (0.78 - wide * 0.5) * l * (1 - 0.35 * F) - 0.03 * this.wind, goal = { R: s + fwd + lerp(reach(L), 0.04, up), L: s + lerp(-0.32 - wide * 0.5 - 0.03 * L - 0.22 * F * L, -0.04, up) };
     for (const k of ['R', 'L']) if (!(Math.abs(feet[k].s - goal[k]) < 1.6)) Object.assign(feet[k], { s: goal[k], y: 0, t: 1, dur: 0.1, lift: 0, from: goal[k], heel: 0 });
     const lead = vz >= 0 ? ['R', 'L'] : ['L', 'R']; this.idle = Math.abs(vz) < 0.25 ? (this.idle || 0) + dt : 0;
+    // Fente : le pied avant part en coup de pied, pointe levée, rase le sol et se pose talon d'abord, quand la jambe arrière a fini de pousser
+    const K = this.full > 0.12 && this.dL > 0 || this.kick0 && L > this.pL - 1e-4 && L < this.full * 0.97; if (K && !this.kick0) this.kick0 = { s: feet.R.s, y: feet.R.y, L }; if (!K && this.kick0) { if (feet.R.t < 1) { feet.R.t = 1; feet.R.y = 0; this.land = 'R'; this.springs.sink.v -= 1.5 * this.full; this.springs.nod.v += 1.6 * this.full; } this.kick0 = null; }
+    if (this.kick0) { const f = feet.R, k0 = this.kick0, q = clamp((L - k0.L) / Math.max(0.05, this.full * 0.97 - k0.L), 0, 1); Object.assign(f, { t: Math.min(0.99, q), s: lerp(k0.s, s + fwd + reach(this.full), q ** 0.9), y: k0.y * (1 - q) + 0.085 * Math.sin(Math.PI * q ** 0.8), heel: 1, lift: 0.085 }); }
     for (const k of lead) {
+      if (k === 'R' && this.kick0) continue;
       const f = feet[k], o = feet[k === 'R' ? 'L' : 'R'], e = goal[k] - f.s;
       if (f.t >= 1 && Math.abs(e) > (this.idle > 0.12 ? 0.045 : 0.15) && (o.t >= 0.55 || Math.abs(e) > 0.42)) {
         const big = Math.abs(e) > 0.3 || L > 0.15; Object.assign(f, { t: 0, from: f.s, dur: clamp(0.2 - Math.abs(vz) * 0.03, 0.11, 0.2), lift: big ? 0.075 : clamp(Math.abs(e) * 0.32, 0.018, 0.06), heel: k === 'R' && vz >= 0 ? 1 : 0 });
       }
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.dur); const q = f.t, m = q * q * (3 - 2 * q), to = goal[k] + clamp(vz, -3, 3) * 0.085 * (1 - L);
-        f.s = lerp(f.from, to, m); f.y = Math.sin(q * Math.PI) * f.lift; if (f.t >= 1) { f.y = 0; this.land = k; }
+        f.s = lerp(f.from, to, m); f.y = Math.sin(q * Math.PI) * f.lift; if (f.t >= 1) { f.y = 0; this.land = k; this.springs.sink.v -= 0.35 + f.lift * 5; }
       }
     }
     return goal;
@@ -330,51 +337,63 @@ export class Fencer {
   /** Jambes, bassin, buste, tête. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
   trunk(time, dt = 1 / 60) {
     const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D, coil: Y, brace: N, open: E, cheer: C } = this, X = 0, b = o.build, sp = this.springs, roar = this.win === 1 ? C : 0, pump = roar * Math.max(0, Math.sin(this.winT * 9)) * Math.exp(-this.winT * 0.7);
+    const { way: w } = this;
+    // L'inertie : le buste traîne au démarrage, plonge au freinage ; dL sait si la fente s'ouvre ou se referme
+    if (dt > 1e-5) { this.dL = lerp(this.dL, (L - this.pL) / dt, 1 - Math.exp(-30 * dt)); this.pL = L; const acc = clamp((this.vz - this.pvz) / dt, -30, 30); this.pvz = this.vz; sp.lean.v -= acc * dt * 0.7; }
+    const go = clamp(this.dL / 5, 0, 1), back = clamp(-this.dL / 3, 0, 1);
     this.plant(dt);
     const up = Math.max(T, G), rest = 1 - T, act = Math.max(L, AR), free = rest * (1 - act) * (1 - W * 0.7) * (1 - G) * (1 - S) * (1 - X);
     // Sautillement irrégulier : personne ne rebondit comme un métronome
     const mood = 0.62 + 0.38 * Math.sin(time * 0.83 + this.seed) * Math.sin(time * 1.37 + this.seed * 2), pep = this.pep * mood;
-    this.ph = (this.ph || this.seed) + dt * (5.2 + 2.2 * this.pep + Math.min(3, Math.abs(this.vz)));
+    this.ph = (this.ph || this.seed) + dt * (w.beat + 2.2 * this.pep + Math.min(3, Math.abs(this.vz)));
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
-    const an = 0.085, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.02 * pep * free;
+    const an = 0.085, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
-    const ar = V(lerp(-0.07, -b.hw * 0.72, up), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up), an + fl.y + tip0 * 0.8 + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
+    const ar = V(lerp(-0.07, -b.hw * 0.72, up), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
 
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
-    const mid = (rs + ls) / 2, low = lerp(lerp(R.H * 0.865, R.H * 0.7, L) - 0.045 * W - 0.05 * X - 0.05 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.56 - 0.76 * L) * 0.16;
+    const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.61 - w.wide - 0.78 * L) * 0.16;
     const hipGoal = V(0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
-      low + (bounce * 0.024 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D,
-      (0.02 + 0.33 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.34 * L) + 0.035 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up);
+      low + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D,
+      (0.02 + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up);
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
-    const stepTwist = clamp((rs - ls - 0.52 - 0.8 * L) * 0.35, -0.2, 0.2);
-    const yaw = lerp(0.74 + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.27 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd;
-    const lean = (0.07 + 0.2 * L + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
-    const roll = (0.1 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
-    const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.4, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel);
-    const tip = new THREE.Matrix4().makeRotationX(lean).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, yaw * 0.84 - stepTwist * 0.8 + sp.yaw.x * 0.5 + 0.12 * AR, roll, 'YXZ'))), waist = P(R.waist);
-    tip.setPosition(waist); const K = (v) => v.clone().sub(R.waist).applyMatrix4(tip);
-    const zP = V(0, 0, 1).transformDirection(pel), zC = V(0, 0, 1).transformDirection(tip), neck = K(R.neck);
-    this.put('pelvis', hip, waist, zP); this.put('chest', waist, neck, zC);
-    const air = 1 + 0.01 * breathe; this.bones[1].matrix.scale(V(air, 1, air));
+    const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
+    const yaw = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd;
+    const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
+    const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
+    // Colonne : bassin, ventre, cage. Chaque étage prend sa part de l'inclinaison et de la torsion, le haut arrive en dernier
+    const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free;
+    const turn = (rx, ry, rz) => new THREE.Matrix4().makeRotationX(rx).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')));
+    const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.35 - curl * 0.15, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel), waist = P(R.waist);
+    const y0 = yaw * 0.92 - stepTwist * 0.4, gut = turn(lean * 0.8 - curl * 0.05, y0 + twist * 0.4, roll * 0.5).setPosition(waist), midp = R.mid.clone().sub(R.waist).applyMatrix4(gut);
+    const tip = turn(lean + curl, yaw * 0.84 - stepTwist * 0.8 + twist, roll).setPosition(midp), K = (v) => v.clone().sub(R.mid).applyMatrix4(tip);
+    const zP = V(0, 0, 1).transformDirection(pel), zG = V(0, 0, 1).transformDirection(gut), zC = V(0, 0, 1).transformDirection(tip), neck = K(R.neck);
+    this.put('pelvis', hip, waist, zP); this.put('belly', waist, midp, zG); this.put('chest', midp, neck, zC);
+    const air = 1 + 0.012 * breathe * (1 + this.tired); this.bones[1].matrix.scale(V(air, 1, air));
+    // Épaules : l'omoplate part avec le bras, l'autre s'efface ; elles montent quand on encaisse, roulent quand on patiente
+    const roll2 = Math.max(0, Math.sin(time * 0.61 + this.seed * 3)) ** 14 * free, SH = {}, slip = {
+      R: V(0.012 * Q, 0.012 * AR + 0.02 * N + 0.02 * S + 0.05 * C - 0.02 * D + 0.022 * roll2 + 0.006 * breathe * this.tired, 0.055 * AR - 0.03 * W - 0.015 * h),
+      L: V(-0.012 * L, 0.03 * E + 0.025 * h + 0.02 * N + 0.05 * C * (this.win ? 0.3 : 1) - 0.02 * D - 0.02 * L + 0.02 * roll2, -0.05 * L - 0.025 * AR + 0.03 * Q) };
+    for (const k of ['R', 'L']) { const n = slip[k].length(), d = n > 1e-5 ? slip[k].transformDirection(tip).multiplyScalar(n) : slip[k], m = this.bones[BONES.indexOf('clav' + k)].matrix.copy(this.bones[1].matrix); m.elements[12] += d.x; m.elements[13] += d.y; m.elements[14] += d.z; SH[k] = K(R['sh' + k]).add(d); }
 
     // Jambes : la pointe se lève à la fente et le talon se pose ; le talon arrière pousse
     for (const [k, a, pole, turn, f] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T, fr], ['L', al, V(lerp(1, 0.18, up), 0.1, lerp(0.35, 1, up)), lerp(1.35, 0.3, up), fl]]) {
       const hp = P(R['hp' + k]), [kn, end, ref] = bend(hp, a, R.thigh, R.shin, pole);
       this.put('thigh' + k, hp, kn, ref); this.put('shin' + k, kn, end, ref);
-      const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe = k === 'R' ? (f.heel ? -0.55 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) + tip0 * 9 : 0.5 * sw + tip0 * 7;
+      const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe = k === 'R' ? (f.heel ? -0.6 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) - 0.4 * back * clamp(L * 3, 0, 1) + tip0 * 9 : 0.5 * sw + tip0 * 7 + 0.3 * poise;
       this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(toe + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0), turn, k === 'L' ? -0.22 * L * (1 - F) : 0, 'YXZ')).setPosition(end);
     }
 
     // Tête : le regard reste sur l'autre pendant que le corps travaille
-    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.13 + 0.135 * b.head, 0.012 + 0.03 * L + 0.02 * D));
+    const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.12 + 0.122 * b.head, 0.02 + 0.03 * L + 0.02 * D)).add(V(0, 0, 0.14).multiplyScalar(Math.sin(curl + lean) * 0.55));
     hd.rotation.set(0.02 + 0.03 * L + 0.2 * h - 0.14 * E - 0.22 * roar + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.32 * D * Math.sin(time * 5.2) * Math.exp(-Math.max(0, this.winT - 0.3) * 0.9) + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
-    this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: K(R.shR) };
+    this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: SH.R, SH, midp };
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
   body() {
     const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, at = (v) => [s * v.x, v.y, z0 - s * v.z];
     const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92;
-    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.184 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
+    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.172 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
   }
   /** Reçoit l'épée simulée et la traduit dans le repère du tireur. */
   wield(w) {
@@ -398,17 +417,17 @@ export class Fencer {
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
     // En combat, la main et la lame sont celles de la simulation, au millimètre
     if (this.steel > 0 && this.sword) { const { h, d } = this.sword; hand.lerp(h, this.steel); point.lerp(d, this.steel).normalize(); if (this.steel > 0.99) { this.soft.hand.x.copy(h); this.soft.dir.x.copy(d); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); } }
-    const sR = K(R.shR), grip = hand.clone().addScaledVector(point, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
+    const sR = this.now.SH.R, grip = hand.clone().addScaledVector(point, -0.045), [eR, wR, pR] = bend(sR, grip, R.up, R.fore, V(-0.75, -0.75, -0.25).lerp(V(-0.8, 0, -0.6), C));
     this.sleeve('R', sR, eR, wR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
     this.handR.quaternion.setFromUnitVectors(Z, point); const w = this.steel > 0.5 && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente
-    const hl = V(0.34, sh - 0.02 + 0.03 * sway * free, -0.33).lerp(V(0.3, sh - 0.3, -0.62), Math.max(L, AR * 0.6)); hl.y += 0.22 * h + 0.16 * S + 0.26 * E + 0.08 * N - 0.03 * bounce * pep * free; hl.x += 0.12 * S + 0.16 * E; hl.z += 0.05 * this.vz * free;
+    const { hand: wh } = this.way, sweep = clamp(L * 1.25, 0, 1), hl = V(wh[0], sh + wh[1] + 0.03 * sway * free, wh[2]).lerp(V(0.27, sh - 0.33, -0.66), Math.max(sweep, AR * 0.35)); hl.y += 0.16 * Math.sin(Math.PI * sweep) * (this.dL < 0 ? 0.6 : 0.2); hl.y += 0.22 * h + 0.16 * S + 0.26 * E + 0.08 * N - 0.03 * bounce * pep * free; hl.x += 0.12 * S + 0.16 * E; hl.z += 0.05 * this.vz * free;
     hl.lerp(V(0.4, sh - 0.2, -0.24), Q * 0.7); hl.lerp(V(0.3, sh - 0.55, 0.12), D);
     hl.lerp(V(b.sw + 0.1, R.H + 0.06, 0.02), G); hl.lerp(V(b.sw + 0.07, R.H + 0.06, 0.15), T); hl.lerp(Wi === 1 ? V(b.sw * 0.7, sh - 0.12 - 0.2 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.36) : Wi === 2 ? V(b.sw + 0.42, sh + 0.02 + 0.03 * Math.sin(wt * 3), 0.12) : V(b.sw + 0.12, sh + 0.46 + 0.06 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.04), C);
     const back = this.follow('back', hl, AR > 0.05 ? 330 : 130, 0.55, dt);
-    const sL = K(R.shL), [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
+    const sL = this.now.SH.L, [eL, wL, pL] = bend(sL, back, R.up, R.fore, V(0.6, -0.8, -0.2).lerp(V(0.85, -0.1, -0.7), T).lerp(V(0.8, 0, -0.6), C));
     this.sleeve('L', sL, eL, wL);
     const fo = wL.clone().sub(eL).normalize(), curl = V(0, 1, 0).lerp(fo, 0.75 + 0.25 * Math.max(L, C, T, D)).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(frame(V(), curl.negate(), V(0.3, 0.2, 1), new THREE.Matrix4()));
@@ -416,7 +435,7 @@ export class Fencer {
   }
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {
-    const a = new Float32Array(236); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
+    const a = new Float32Array(288); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
     for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow], i); return a;
   }
   replay(a, b, k) {
