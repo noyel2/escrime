@@ -30,8 +30,8 @@ function hiss(f, v, a, d, to = f, q = 1.2, t = 0, pan = 0) {
   s.connect(b).connect(g); s.start(n, Math.random()); s.stop(e);
 }
 export const sfx = {
-  clash(pan = 0, big = 1) {
-    const k = 0.94 + Math.random() * 0.12;
+  clash(pan = 0, big = 1, up = 0) {
+    const k = (0.94 + Math.random() * 0.1) * 1.06 ** up; tone(210, 0.32 * big, 0.001, 0.08, 'triangle', 90, 0, pan);
     [[2130, 0.17, 0.7], [3370, 0.13, 0.5], [4710, 0.08, 0.36], [6250, 0.05, 0.22], [1240, 0.07, 0.25]].forEach(([f, v, d]) => tone(f * k, v * big, 0.001, d, 'sine', f * k * 0.996, 0, pan));
     hiss(5200, 0.35 * big, 0.001, 0.045, 3000, 0.7, 0, pan);
   },
@@ -39,7 +39,7 @@ export const sfx = {
   whoosh(v = 0.2) { hiss(600, v, 0.04, 0.14, 2200, 1.4); },
   step(v = 1) { tone(110, 0.12 * v, 0.003, 0.07, 'sine', 55); hiss(900, 0.05 * v, 0.002, 0.03, 400); },
   stomp() { tone(120, 0.6, 0.002, 0.18, 'sine', 40); hiss(500, 0.28, 0.002, 0.07, 150); },
-  hit() { tone(170, 0.6, 0.001, 0.16, 'sine', 45); hiss(1200, 0.3, 0.001, 0.06, 300, 0.7); },
+  hit() { tone(170, 0.8, 0.001, 0.24, 'sine', 38); tone(1480, 0.12, 0.002, 0.5, 'triangle', 1480, 0.05); tone(2220, 0.1, 0.002, 0.6, 'triangle', 2220, 0.12); hiss(1200, 0.3, 0.001, 0.06, 300, 0.7); },
   buzzer(me) { tone(me ? 880 : 660, 0.1, 0.004, 0.9, 'square', me ? 880 : 660); },
   crowd(k = 1) { for (let i = 0; i < 5; i++) hiss(480 + i * 260, 0.09 * k, 0.25, 1.3 + i * 0.15, 620 + i * 240, 1.8, i * 0.04, i / 2 - 1); for (let i = 0; i < 26 * k; i++) hiss(1500 + Math.random() * 1500, 0.05, 0.001, 0.03, 1200, 1.5, 0.2 + Math.random() * 1.6, Math.random() * 2 - 1); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },

@@ -4,9 +4,10 @@ Jeu d'escrime mobile en 3D, jouable au pouce, face à cinq adversaires. Premier 
 
 Un seul pouce, trois gestes qu'on ne peut pas confondre :
 
-- **Doigt posé qui glisse** : avancer, reculer, et diriger sa lame pour bloquer. Ne frappe jamais.
-- **Taper** : attaquer.
-- **Balayer la lame adverse** : la chasser pour ouvrir sa garde.
+- **Monter, descendre** (doigt posé) : avancer, reculer. Ne frappe jamais.
+- **Gauche, droite** : taper la lame adverse, à tout moment, autant qu'on veut. Elle part du côté du
+  geste et l'autre côté s'ouvre. Pendant son attaque, cela la dévie.
+- **Taper là où l'on veut toucher** : corps, tête, main ou jambe.
 
 Au clavier : flèches et Espace.
 
