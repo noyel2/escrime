@@ -12,6 +12,11 @@ export function unlock() {
     // Rumeur de la salle
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0.05; s.connect(f).connect(g).connect(out); s.start();
+    // Des centaines de voix au loin, qui montent et descendent
+    for (const [hz, v, lf, pan] of [[420, 0.045, 0.13, -0.6], [640, 0.035, 0.19, 0.6], [980, 0.016, 0.27, 0]]) {
+      const b = ctx.createBufferSource(), q = ctx.createBiquadFilter(), a = ctx.createGain(), l = ctx.createOscillator(), d = ctx.createGain(), p = ctx.createStereoPanner();
+      b.buffer = noise; b.loop = true; q.type = 'bandpass'; q.frequency.value = hz; q.Q.value = 2.2; a.gain.value = v; l.frequency.value = lf; d.gain.value = v * 0.45; p.pan.value = pan; l.connect(d).connect(a.gain); b.connect(q).connect(a).connect(p).connect(out); b.start(0, Math.random()); l.start();
+    }
     ctx.resume?.().catch(() => {});
   } catch { ctx = null; }
 }
@@ -44,7 +49,14 @@ export const sfx = {
   stomp() { tone(120, 0.6, 0.002, 0.18, 'sine', 40); hiss(500, 0.28, 0.002, 0.07, 150); },
   hit() { tone(170, 0.8, 0.001, 0.24, 'sine', 38); tone(1480, 0.12, 0.002, 0.5, 'triangle', 1480, 0.05); tone(2220, 0.1, 0.002, 0.6, 'triangle', 2220, 0.12); hiss(1200, 0.3, 0.001, 0.06, 300, 0.7); },
   buzzer(me) { tone(me ? 880 : 660, 0.1, 0.004, 0.9, 'square', me ? 880 : 660); },
-  crowd(k = 1) { for (let i = 0; i < 5; i++) hiss(480 + i * 260, 0.09 * k, 0.25, 1.3 + i * 0.15, 620 + i * 240, 1.8, i * 0.04, i / 2 - 1); for (let i = 0; i < 26 * k; i++) hiss(1500 + Math.random() * 1500, 0.05, 0.001, 0.03, 1200, 1.5, 0.2 + Math.random() * 1.6, Math.random() * 2 - 1); },
+/** Clameur : des voyelles qui enflent, puis les applaudissements et deux sifflets. */
+  crowd(k = 1) {
+    for (let i = 0; i < 7; i++) hiss(420 + i * 190, 0.13 * k, 0.16 + i * 0.03, 1.5 + k * 0.6, 560 + i * 200, 2.4, i * 0.035, i / 3 - 1);
+    for (let i = 0; i < 46 * k; i++) hiss(1100 + Math.random() * 1700, 0.055, 0.001, 0.03, 1000, 1.4, 0.15 + Math.random() * 2.1, Math.random() * 2 - 1);
+    if (k > 0.6) for (const t of [0.35, 0.8]) tone(2300, 0.022 * k, 0.05, 0.28, 'sine', 3000, t + Math.random() * 0.2, Math.random() * 2 - 1);
+  },
+  /** Toute la salle tape dans ses mains : ta, ta, ta-ta-ta. */
+  chant() { for (const t of [0, 0.36, 0.72, 0.9, 1.08]) for (let i = 0; i < 9; i++) hiss(950 + Math.random() * 1100, 0.075, 0.001, 0.045, 800, 1.1, 0.1 + t + Math.random() * 0.035, Math.random() * 2 - 1); },
   /** Le temps se suspend : le son s'étouffe, un cœur bat. Il repart : tout se rouvre d'un claquement. */
   time(on, quiet) {
     if (!ctx) return; const n = ctx.currentTime, f = veil.frequency; f.cancelScheduledValues(n); f.setValueAtTime(Math.max(300, f.value), n); f.exponentialRampToValueAtTime(on ? 420 : 18000, n + (on ? 0.07 : 0.03)); if (quiet) return;

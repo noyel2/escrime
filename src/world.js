@@ -1,22 +1,20 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, mesh } from './shapes.js';
+import { buildArena } from './arena.js';
 
-// Un studio photo : fond uni aux couleurs de l'adversaire, grand soleil pâle, et une belle piste.
+// La lumière, la piste, et l'arène autour, aux couleurs de l'adversaire.
 const MINE = new THREE.Color('#2f6bff'), HIS = new THREE.Color('#ff2d3f');
 export function buildWorld(scene, small) {
   const bg = new THREE.Color('#f4694c'), to = bg.clone(), c = new THREE.Color();
-  scene.background = bg; scene.fog = new THREE.Fog('#fff', 11, 24); scene.fog.color = bg;
+  scene.background = bg; scene.fog = new THREE.Fog('#fff', 9, 40); scene.fog.color = new THREE.Color();
   const hemi = new THREE.HemisphereLight('#ffffff', '#ffffff', 0.5), key = new THREE.DirectionalLight('#fff4e6', 3.15), rim = new THREE.DirectionalLight('#ffffff', 1.3);
   key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1536 : 2048); key.shadow.radius = 3; key.shadow.normalBias = 0.022; key.shadow.bias = -0.0004;
   Object.assign(key.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 16 });
   scene.add(hemi, key, key.target, rim, rim.target);
 
   const ground = new THREE.MeshStandardMaterial({ roughness: 1 }), floor = mesh(new THREE.PlaneGeometry(90, 90), ground, scene, V(0, -0.2, 0), [-Math.PI / 2, 0, 0]); floor.castShadow = false;
-  const flat = () => new THREE.MeshBasicMaterial({ fog: false, transparent: true });
-  const sun = mesh(new THREE.CircleGeometry(3.3, 90), flat(), scene, V(4.9, 4.7, 17), [0, Math.PI, 0]), halo = mesh(new THREE.CircleGeometry(4.5, 90), flat(), scene, V(4.9, 4.7, 17.2), [0, Math.PI, 0]);
-  const side = mesh(new THREE.CircleGeometry(2.3, 90), flat(), scene, V(9, 2.6, 0), [0, -Math.PI / 2, 0]);
-  for (const m of [sun, halo, side]) m.castShadow = m.receiveShadow = false;
+  floor.visible = false; const arena = buildArena(scene, small);
 
   // Piste : socle laqué, surface tissée claire, zones de couleur
   const base = vinyl('#ffffff', { roughness: 0.35 }), W = 2.0;
@@ -40,12 +38,13 @@ export function buildWorld(scene, small) {
 
   return {
     lit: 0,
-    setRound(f, now) { to.set(f.light); accent.value.set(f.look.color); if (now) bg.copy(to); },
-    lamp(me, him) { this.lit = me || him ? 1 : 0; strips.forEach((m, i) => { c.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : c.set('#ffffff')); m.color.copy(c); m.emissive.copy(c); m.emissiveIntensity = this.lit ? 1.5 : 0.2; }); },
-    update(time, dt, z) {
+    setRound(f, now) { to.set(f.light); accent.value.set(f.look.color); arena.round(f, f.look.color); arena.score(f.name, null, null, f.look.color); if (now) bg.copy(to); },
+    score: arena.score, cheer: arena.cheer, lighten: arena.lighten,
+    lamp(me, him) { arena.lamps(me, him); this.lit = me || him ? 1 : 0; strips.forEach((m, i) => { c.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : c.set('#ffffff')); m.color.copy(c); m.emissive.copy(c); m.emissiveIntensity = this.lit ? 1.5 : 0.2; }); },
+    update(time, dt, z, mode) {
       bg.lerp(to, 1 - Math.exp(-5 * dt)); ground.color.copy(bg); hemi.groundColor.copy(bg).lerp(c.set('#fff'), 0.35);
-      sun.material.color.copy(bg).lerp(c.set('#fff'), 0.34); halo.material.color.copy(bg).lerp(c, 0.14); side.material.color.copy(bg).lerp(c, 0.22);
-      key.position.set(-3.6, 6.4, z - 3.2); key.target.position.set(0, 0.5, z); rim.position.set(4, 4, z + 6); rim.target.position.set(0, 1, z); side.position.z = z;
+scene.fog.color.copy(arena.update(time, dt, bg, mode));
+      key.position.set(-3.6, 6.4, z - 3.2); key.target.position.set(0, 0.5, z); rim.position.set(4, 4, z + 6); rim.target.position.set(0, 1, z);
     },
   };
 }

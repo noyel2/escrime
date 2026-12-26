@@ -193,7 +193,7 @@ export class Fencer {
     for (const k of ['R', 'L']) { this.rest['arm' + k] = frame(R['sh' + k], R['el' + k], bk); this.rest['fore' + k] = frame(R['el' + k], R['wr' + k], bk); this.rest['thigh' + k] = frame(R['hp' + k], R['kn' + k], fw); this.rest['shin' + k] = frame(R['kn' + k], R['an' + k], fw); this.rest['foot' + k] = new THREE.Matrix4().setPosition(R['an' + k]); }
     this.bones = BONES.map(() => { const q = new THREE.Bone(); q.matrixAutoUpdate = false; root.add(q); return q; });
     this.skeleton = new THREE.Skeleton(this.bones, BONES.map((n) => this.rest[n].clone().invert()));
-    const wear = (geo, mat, segs) => { const m = new THREE.SkinnedMesh(weigh(geo, BONES, segs), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
+    const wear = (geo, mat, segs) => { const m = new THREE.SkinnedMesh(weigh(geo, BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1))), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
     const S = {}; for (const k of ['R', 'L']) Object.assign(S, { ['arm' + k]: [[A(R['sh' + k]), A(R['el' + k])]], ['fore' + k]: [[A(R['el' + k]), A(R['wr' + k])]], ['thigh' + k]: [[A(R['hp' + k]), A(R['kn' + k])]], ['shin' + k]: [[A(R['kn' + k]), A(R['an' + k])]] });
     const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.16), 0]]], chest: [[[0, y(0.36), 0], [0, y(1), 0]], [[-b.sw * 0.62, y(0.84), 0], [b.sw * 0.62, y(0.84), 0]], [[-b.cw * 0.5, y(0.6), 0], [b.cw * 0.5, y(0.6), 0]]] };
 
@@ -205,6 +205,7 @@ export class Fencer {
       const s = k === 'R' ? -1 : 1, sh = R['sh' + k], e = R['el' + k], w = R['wr' + k];
       arms.push([limb([s * b.sw * 0.45, y(0.9), -0.008], A(sh), b.arm * 0.9, b.arm * 0.98), 0.06], [limb(A(sh), A(e), b.arm, b.arm * 0.9), 0.03], [limb(A(e), A(w), b.arm * 0.9, b.fore * (s < 0 ? 0.74 : 1.02)), 0.02]);
     }
+    this.sleeves = melt(arms);      // le flanc ne suit jamais le bras qui se lève
     // Deux ou trois vrais plis là où le tissu se tasse : coude, poignet, taille
     const crease = (t, at, w, n) => Math.sin((t - at) * n) * Math.exp(-(((t - at) / w) ** 2));
     const along = (x, yy) => (Math.abs(x) - b.sw) * 0.72 - (yy - y(0.86)) * 0.69;

@@ -69,7 +69,7 @@ const trails = [new Trail(hero, '#7fb0ff')]; let foeTrail = null;
 let slows = []; const slowmo = (...l) => { slows = l; };
 function call(text, d = 1) { const e = $('#call'); e.textContent = text; e.className = ''; e.style.setProperty('--d', d + 's'); void e.offsetWidth; e.className = 'on'; }
 const hush = () => { $('#call').className = ''; };
-const board = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
+const board = () => { world.score(FOES[index].name, ...duel.score, FOES[index].look.color); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
 const show = (id) => { for (const s of ['menu', 'end']) $('#' + s).hidden = s !== id; };
 const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 const nb = (t) => t.replace(/ ([?!:»])/g, '\u00a0$1').replace('« ', '«\u00a0');
@@ -120,7 +120,7 @@ function touched(x) {
     }
     sfx.hit(); shake = 1.5; punch = 1.4;
   }
-  sfx.buzzer(x.me); buzz([30, 30, 70]); slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
+  sfx.buzzer(x.me); buzz([30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
   if (!out) call(x.me && x.him ? 'Double !' : x.me ? nb((BOTTES[x.botte] || 'Touché') + ' !') : 'Touché…', 1.1);
   let fresh = 0; if (x.botte) { const b = store.get().bottes || {}; if (!b[x.botte]) { store.set({ bottes: { ...b, [x.botte]: 1 } }); fresh = known(); } }
   after(0.3, () => sfx.crowd(x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35)); after(0.45, board);
@@ -140,7 +140,7 @@ function next() {
 function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
   if (smooth) [hero, foe].forEach((f, i) => { f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } cutSteel = !smooth; overT = 0;
-  if (Math.max(...duel.score) === 4) { sfx.heart(); after(0.7, () => sfx.heart()); }
+  if (Math.max(...duel.score) === 4) { sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
   call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
 }
 function start(i) {
@@ -150,7 +150,7 @@ function start(i) {
 function salute() {
   const f = FOES[index]; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
   $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.style; $('#why').textContent = nb(f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
-  after(0.35, () => sfx.whoosh(0.08)); after(1.9, begin);
+  after(0.35, () => sfx.whoosh(0.08)); after(0.2, () => { sfx.chant(); world.cheer(0, 0.5); world.cheer(1, 0.5); }); after(1.9, begin);
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
@@ -162,7 +162,7 @@ function finish(won) {
   $('#stats').innerHTML = [[st.parades, 'parades'], [st.echange, 'plus long échange'], [`${known()}/${Object.keys(BOTTES).length}`, 'bottes trouvées']].map(([v, a]) => `<span><b>${v}</b>${a}</span>`).join('');
   $('#again').textContent = won && !last ? `${FOES[index + 1].round} : ${FOES[index + 1].name}` : 'Revanche';
   $('#again').onclick = () => { sfx.tap(); start(won && !last ? index + 1 : index); };
-  calmBody(foe); calmBody(hero); star = won ? hero : foe; cut = true; show('end');
+  calmBody(foe); calmBody(hero); star = won ? hero : foe; world.cheer(won ? 0 : 1, 3); cut = true; show('end');
 }
 function menu(i = index) {
   hush(); info('');
@@ -299,7 +299,7 @@ function resize() {
 }
 addEventListener('resize', resize);
 
-let last = performance.now(), time = 0, heavy = 0, paces = [0, 0];
+let last = performance.now(), time = 0, heavy = 0, lite = false;
 let manual = false;
 function frame(now) {
   if (manual) return;
@@ -308,6 +308,7 @@ function frame(now) {
 }
 function advance(real, now) {
   heavy = real > 0.024 ? heavy + 1 : Math.max(0, heavy - 1);
+  if (heavy > 60 && ratio <= 1 && !lite) { lite = true; world.lighten(); }
   if (heavy > 24 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); heavy = 0; resize(); }   // la fluidité avant la définition
   let slow = 1; if (slows.length) { slow = slows[0][0]; if ((slows[0][1] -= real) <= 0) slows.shift(); }
   const dt = duel && mode === 'fight' ? duel.tick(real * slow) : real * slow; time += dt; if (reel) reel.t += real;
@@ -319,7 +320,7 @@ function advance(real, now) {
   for (const m of rings) if (m.visible) { const q = m.userData; q.t += real * 3.2; m.scale.setScalar((0.05 + 0.32 * (1 - (1 - q.t) ** 3)) * q.k); m.material.opacity = (1 - q.t) * 0.95; m.quaternion.copy(camera.quaternion); if (q.t >= 1) m.visible = false; }
   animate(dt, time); for (const f of [hero, foe]) if (f.land) { if (mode !== 'menu') sfx.step(f === hero ? 0.9 : 0.55); f.land = null; }
   shoot(real, time); overlay(real, now);
-  world.update(time, dt, (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2);
+  world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode);
   for (const t of trails) t.update(dt);
 }
 if (store.get().muted) { setMuted(true); $('#mute').setAttribute('aria-pressed', true); }
