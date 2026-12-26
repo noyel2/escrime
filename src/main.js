@@ -205,6 +205,8 @@ addEventListener('keyup', (e) => { keys.delete(e.code); if (duel && e.code.start
 addEventListener('blur', () => { keys.clear(); if (duel) duel.input.walk = 0; });
 for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, unlock, true);
 $('#mute').onclick = () => { setMuted(!muted); $('#mute').setAttribute('aria-pressed', muted); store.set({ muted }); };
+const helpLabel = () => { const on = store.get().aide !== false; $('#help').textContent = `Aides en combat : ${on ? 'oui' : 'non'}`; $('#help').setAttribute('aria-pressed', on); }; helpLabel();
+$('#help').onclick = () => { sfx.tap(); store.set({ aide: aided = !aided }); helpLabel(); };
 $('#prev').onclick = () => { sfx.tap(); menu(index - 1); }; $('#next').onclick = () => { sfx.tap(); menu(index + 1); };
 $('#go').onclick = () => { sfx.tap(); start(index); };
 $('#home').onclick = () => { sfx.tap(); menu(); };
@@ -281,7 +283,23 @@ function shoot(dt, time) {
   camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 
-// --- Calque 2D : aucune consigne, on lit les lames -------------------------
+// --- Calque 2D : on lit les lames, et une aide discrète montre le geste ------
+let aided = store.get().aide !== false; const ghost = { t: 0, k: 0, key: '', side: 0 };
+/** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
+function gesture() {
+  if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
+  if (duel.slowT > 0) return duel.him.line;
+  return duel.open && duel.me.hot > 0 && duel.him.state === 'parried' ? 'tape' : 0;
+}
+/** Un doigt fantôme : il glisse du bon côté, ou bat sur place quand il faut taper. */
+function helper(dt, u) {
+  const want = aided && duel && mode === 'fight' && !duel.over ? gesture() : 0;
+  if (want && String(want) !== ghost.key) Object.assign(ghost, { key: String(want), side: want, t: 0 }); ghost.t += dt; ghost.k = ease(ghost.k, want ? 1 : 0, want ? 22 : 12, dt); if (!want && ghost.k < 0.02) { ghost.k = 0; ghost.key = ''; return; }
+  const [x, y] = stick || [innerWidth / 2, innerHeight * 0.74], q = still ? 0.8 : (ghost.t / 0.62) % 1, dot = (px, r, a) => { g.beginPath(); g.arc(px, y, r, 0, 7); g.globalAlpha = a * ghost.k; g.fill(); }; g.fillStyle = '#fff';
+  if (ghost.side === 'tape') { dot(x, (still ? 13 : 11 + 4 * Math.sin(q * 6.283)) * u, 0.8); g.globalAlpha = (1 - q) * 0.7 * ghost.k; g.beginPath(); g.arc(x, y, (16 + 30 * q) * u, 0, 7); stroke('#fff', 2.5 * u); }
+  else { const e = 1 - (1 - Math.min(1, q * 1.35)) ** 3, from = stick ? 34 : 0, run = 84, fade = Math.min(1, (1 - q) * 4); for (let i = 9; i >= 0; i--) dot(x + ghost.side * (from + run * Math.max(0, e - i * 0.05 * Math.min(1, q * 4))) * u, (12 - i * 0.8) * u, (i ? 0.09 : 0.92) * fade); }
+  g.globalAlpha = 1;
+}
 const fx = $('#fx'), g = fx.getContext('2d'); let fxr = 1;
 const toScreen = (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
 const stroke = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
@@ -298,6 +316,7 @@ function overlay(dt, now) {
     const W = innerWidth, H = innerHeight, h = H * 0.11 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);
     if (duel.slowT > 0) { const k = duel.slowT / duel.foe.window; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
+  helper(dt, u);
   if (!fight) return;
   if (stick) { g.beginPath(); g.arc(stick[0], stick[1], 30 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); stroke('rgba(255,255,255,.85)', 3 * u); }
 }
@@ -334,7 +353,7 @@ function advance(real, now) {
 }
 if (store.get().muted) { setMuted(true); $('#mute').setAttribute('aria-pressed', true); }
 resize(); menu(Math.min(store.get().rank || 0, FOES.length - 1));
-if (import.meta.env.DEV || location.hash === '#test') window.__game = { get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, start, menu, strike, dash, steer, camera, scene, get foe() { return foe; }, hero,
+if (import.meta.env.DEV || location.hash === '#test') window.__game = { gesture, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, start, menu, strike, dash, steer, camera, scene, get foe() { return foe; }, hero,
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { advance(1 / 60, last += 1000 / 60); if (until?.()) break; } renderer.render(scene, camera); return mode; }, store, renderer };
 requestAnimationFrame(frame);
 // Les adversaires suivants se sculptent pendant qu'on regarde le premier
