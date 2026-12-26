@@ -295,17 +295,16 @@ function gesture() {
 function helper(dt, u) {
   const want = aided && duel && mode === 'fight' && !duel.over ? gesture() : 0;
   if (want && String(want) !== ghost.key) Object.assign(ghost, { key: String(want), side: want, t: 0 }); ghost.t += dt; ghost.k = ease(ghost.k, want ? 1 : 0, want ? 22 : 12, dt); if (!want && ghost.k < 0.02) { ghost.k = 0; ghost.key = ''; return; }
-  // Au-dessus du pouce, jamais dessous ; le contour sombre le détache du blanc des tenues comme de la piste
-  const run = 104 * u, m = run / 2 + 40 * u, x = Math.max(m, Math.min(innerWidth - m, stick ? stick[0] : innerWidth / 2)), y = stick ? Math.max(innerHeight * 0.45, stick[1] - 104 * u) : innerHeight * 0.72, tape = ghost.side === 'tape', per = tape ? 0.5 : 0.7, q = still ? 0.6 : (ghost.t / per) % 1;
-  const ring = (px, r, a, w, c = '#fff') => { g.beginPath(); g.arc(px, y, r, 0, 7); g.globalAlpha = a * ghost.k; stroke(c, w); };
-  const ball = (px, r, a) => { g.beginPath(); g.arc(px, y, r, 0, 7); g.globalAlpha = a * ghost.k; g.shadowColor = 'rgba(255,214,90,.9)'; g.shadowBlur = 22 * u; g.fillStyle = '#ffe08a'; g.fill(); g.shadowBlur = 0; stroke('rgba(12,14,30,.75)', 2.5 * u); };
-  if (tape) { ring(x, (20 + 34 * q) * u, 1 - q, 5 * u, '#ffe08a'); ball(x, (still ? 19 : 18 + 5 * Math.cos(q * 6.283)) * u, 1); }
+  // Un trait de lumière blanc, fin, juste au-dessus du pouce ; une ombre légère le détache des tenues claires
+  const run = 150 * u, m = run / 2 + 16 * u, x = Math.max(m, Math.min(innerWidth - m, stick ? stick[0] : innerWidth / 2)), y = stick ? Math.max(innerHeight * 0.45, stick[1] - 74 * u) : innerHeight * 0.72, tape = ghost.side === 'tape', q = still ? 0.6 : (ghost.t / (tape ? 0.55 : 0.75)) % 1;
+  const glow = (c, b) => { g.shadowColor = c; g.shadowBlur = b * u * fxr; };
+  const ball = (px, r, a) => { g.globalAlpha = a * ghost.k; g.fillStyle = '#fff'; for (const [c, b] of [['rgba(8,10,26,.8)', 7], ['rgba(190,215,255,1)', 14]]) { glow(c, b); g.beginPath(); g.arc(px, y, r, 0, 7); g.fill(); } glow('transparent', 0); };
+  if (tape) { g.beginPath(); g.arc(x, y, (9 + 20 * q) * u, 0, 7); g.globalAlpha = (1 - q) * 0.9 * ghost.k; glow('rgba(190,215,255,.9)', 8); stroke('#fff', 2 * u); ball(x, (still ? 8 : 7.5 + 1.5 * Math.cos(q * 6.283)) * u, 1); }
   else {
-    const s = ghost.side, x0 = x - s * run / 2, x1 = x + s * run / 2, e = 1 - (1 - Math.min(1, q * 1.45)) ** 3, there = duel.me.gx === s;
-    g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.globalAlpha = 0.5 * ghost.k; stroke('#0c0e1e', 40 * u);
-    ring(x1, 24 * u, there ? 1 : 0.8, 3 * u, there ? '#ffe08a' : '#fff');
-    if (there) ball(x1, 17 * u, 1);                                    // la lame y est : le point se pose dans son cercle
-    else { const px = x0 + (x1 - x0) * e, gr = g.createLinearGradient(x0, y, px, y); gr.addColorStop(0, 'rgba(255,224,138,0)'); gr.addColorStop(1, 'rgba(255,224,138,.75)'); g.beginPath(); g.moveTo(x0, y); g.lineTo(px, y); g.globalAlpha = ghost.k; stroke(gr, 22 * u); ball(px, 17 * u, Math.min(1, (1 - q) * 6)); }
+    const s = ghost.side, e = 1 - (1 - Math.min(1, q * 1.4)) ** 3, x0 = x - s * run / 2, px = x0 + s * run * e, tail = px - s * Math.min(run * e, 120 * u), a = Math.min(1, (1 - q) * 8) * (duel.me.gx === s ? 0.55 : 1);   // la lame y est : il s'efface à moitié
+    const gr = g.createLinearGradient(tail, y, px, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, '#fff');
+    g.lineCap = 'round'; g.globalAlpha = a * ghost.k; for (const [c, b] of [['rgba(8,10,26,.8)', 6], ['rgba(190,215,255,1)', 10]]) { glow(c, b); g.beginPath(); g.moveTo(tail, y); g.lineTo(px, y); stroke(gr, 4.5 * u); } glow('transparent', 0);
+    ball(px, 7.5 * u, a);
   }
   g.globalAlpha = 1;
 }
