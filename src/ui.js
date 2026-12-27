@@ -20,7 +20,9 @@ const PIC = {
 const vignette = (r, id) => { const y = Object.keys(RAYONS).filter((q) => q !== 'couleur').indexOf(r), x = RAYONS[r].findIndex((q) => q.id === id); return `background-position:${x / 15 * 100}% ${y / 3 * 100}%`; };
 const qui = (id) => castOf(id) || bossOf(id), lieu = (id) => (HALLS[id] || UNIVERS[id]).n, etoiles = (n) => `<span class="etoiles" aria-label="Difficulté ${n} sur 6">${'★'.repeat(n)}<i>${'★'.repeat(6 - n)}</i></span>`;
 /** Les affiches des Légendes, elles aussi photographiées d'avance : elles s'affichent d'un coup, le monde arrive derrière. */
-const affiche = (id) => `background-position:${BOSS.findIndex((f) => f.id === id) / 11 * 100}% 0`;
+const affiche = (id) => `background-position:${BOSS.findIndex((f) => f.id === id) / (BOSS.length - 1) * 100}% 0`;
+/** Ce qu'une légende te laisse en partant. */
+const prixDe = (id) => Object.values(RAYONS).flat().filter((y) => y.won === id).at(-1).n;
 export const ecus = (n) => `<span class="or">${num(n)}${ECU}</span>`;
 export const ecusson = (niv) => { const [, c] = blason(niv); return `<svg viewBox="0 0 32 36" class="blason" aria-hidden="true"><path d="M3 3h26v15c0 8-6 12.500-13 15.500C9 30.500 3 26 3 18z" fill="${c}" stroke="#ffffffb0" stroke-width="2"/><text x="16" y="21.500" text-anchor="middle" font-size="14.500" font-weight="800" fill="#12141b">${niv}</text></svg>`; };
 
@@ -56,7 +58,7 @@ export function hub(h) {
         <p class="defi">Défi : ${u.defiTxt} ${ecus(Math.round(u.cat.or * 0.6))}</p><button class="big" data-a="assaut" id="go">En garde</button>`;
     },
     legendes() {
-      const f = bossOf(S.leg ||= (BOSS.find((x) => !c().legendes[x.id] && k.ouverte(x.id)) || BOSS[0]).id), ok = k.ouverte(f.id), i = BOSS.indexOf(f), dit = (x) => `<b>${esc(x.name)}</b>${etoiles(x.etoiles)}<p><strong>${nb(x.don)}.</strong> ${nb(x.tip)}</p>`, prix = (x) => { const v = c().legendes[x.id] || 0; return `${v ? `Vaincue ${v} fois` : `À gagner : ${COIFFES.find((y) => y.won === x.id).n}`} ${ecus(v ? 24 + 14 * x.etoiles : 160 * x.etoiles)}`; }; h.view('foe'); h.foe(f); h.hall(f.monde); h.approche([BOSS[(i + 1) % 12]]);
+      const f = bossOf(S.leg ||= (BOSS.find((x) => !c().legendes[x.id] && k.ouverte(x.id)) || BOSS[0]).id), ok = k.ouverte(f.id), i = BOSS.indexOf(f), dit = (x) => `<b>${esc(x.name)}</b>${etoiles(x.etoiles)}<p><strong>${nb(x.don)}.</strong> ${nb(x.tip)}</p>`, prix = (x) => { const v = c().legendes[x.id] || 0; return `${v ? `Vaincue ${v} fois` : `À gagner : ${prixDe(x.id)}`} ${ecus(v ? 24 + 14 * x.etoiles : 160 * x.etoiles)}`; }; h.view('foe'); h.foe(f); h.hall(f.monde); h.approche([BOSS[(i + 1) % BOSS.length]]);
       return `${back('Légendes', `${k.vaincues} sur ${BOSS.length} vaincues`)}<div class="rail affiches">${BOSS.map((x) => `<button class="affiche" aria-pressed="${x === f}" aria-label="${esc(x.name)}" data-a="legende:${x.id}"><i style="${affiche(x.id)}" class="${k.ouverte(x.id) ? '' : 'cache'}"></i>${c().legendes[x.id] ? '<u>✓</u>' : k.ouverte(x.id) ? '' : `<u class="clos">${PIC.cadenas}</u>`}<b>${x.court || x.name}</b></button>`).join('')}</div>
         ${pile('face', dit(f), BOSS.map(dit))}${pile('defi', prix(f), BOSS.map(prix))}
         <button class="big" data-a="defier" id="go" ${ok ? '' : 'disabled'}>${ok ? 'Défier' : `${PIC.cadenas} Bats ${SECRET} légendes`}</button>`;

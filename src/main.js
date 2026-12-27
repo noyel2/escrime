@@ -77,7 +77,7 @@ function dress(look = lookOf(career.c)) { const k = key(look); if (k !== worn) w
 // Les adversaires : cinq sculptures gardées sous la main, les plus anciennes rendent leur mémoire
 const models = new Map(), coming = new Map(); let foe = new Fencer(want.look), rival = FOES[0]; foe.root.visible = false; scene.add(foe.root); const extra = foe;
 function enrol(o, f) {
-  f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = o.bounce; models.set(o.id, f);
+  f.root.rotation.y = Math.PI; f.root.visible = false; scene.add(f.root); f.pep = f.pep0 = o.bounce; models.set(o.id, f);
   if (models.size > 5) for (const [id, m] of models) if (m !== foe && m !== f) { models.delete(id); m.dispose(); break; }
   return f;
 }
@@ -183,7 +183,9 @@ function events(type, x = {}) {
 /** Ce qui rend une légende unique se voit et s'entend, un instant avant de se jouer. */
 let mot = '';
 function don(x) {
+  if (x.fixe !== undefined) { foe.pep = x.fixe ? 0 : 1.7; if (x.fixe) { sfx.heart(); buzz(8); } return; }
   if (x.debut) {
+    foe.pep = x.don === 'champion' ? 1.7 : foe.pep0;
     if (x.maitre) { world.teinte(x.maitre.light); mot = x.maitre.titre; foe.springs.hop.v += 0.4; sfx.time(true); after(0.25, () => sfx.time(false)); }
     else if (x.rage) { world.teinte('#ff5a2a'); mot = 'Rage !'; foe.springs.hop.v += 1.2; foe.springs.lean.v += 4; sfx.stomp(); shake = Math.max(shake, 0.6); world.cheer(1, 1.4); } else if (x.don === 'viking') world.teinte();
     if (x.cran) { world.cheer(1, 0.6 + 0.35 * x.cran); sfx.crowd(0.5 + 0.2 * x.cran); if (!x.maitre) mot = x.cran > 2 ? 'L’arène gronde' : ''; }

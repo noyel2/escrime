@@ -1,8 +1,8 @@
-// Photographie les douze Légendes chez elles, sous l'angle exact du menu : npx vite build && node tools/affiches.cjs && npx vite build
-const { chromium } = require('playwright'), fs = require('fs'), dir = __dirname + '/../src/affiches/';
+// Photographie les Légendes chez elles, sous l'angle exact du menu : npx vite build && node tools/affiches.cjs && npx vite build
+const { chromium } = require('playwright'), fs = require('fs'), N = 13, dir = __dirname + '/../src/affiches/';
 const PX = 285;      // pixels par mètre : net sur un téléphone, même à la loupe
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ids = process.argv.slice(2).map(Number), L = ids.length ? ids : [...Array(12).keys()], p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', (e) => console.log(e.stack));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ids = process.argv.slice(2).map(Number), L = ids.length ? ids : [...Array(N).keys()], p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', (e) => console.log(e.stack));
   await p.goto('file://' + __dirname + '/../dist/index.html#test'); await p.waitForFunction(() => document.body.classList.contains('prete'), null, { timeout: 60000 });
   for (const i of L) {
     const r = await p.evaluate(async ([i, PX]) => {
@@ -17,10 +17,10 @@ const PX = 285;      // pixels par mètre : net sur un téléphone, même à la 
     fs.writeFileSync(dir + r.id + '.webp', Buffer.from(r.grand.split(',')[1], 'base64')); fs.writeFileSync((process.env.TMP || '/tmp') + `/carte-${i}.json`, JSON.stringify([r.id, r.hy, r.carte, r.sol])); console.log(r.id, r.hy.toFixed(3));
   }
   // La dernière main assemble la planche des cartes et le carnet des tailles
-  const all = [...Array(12).keys()].map((i) => { try { return JSON.parse(fs.readFileSync((process.env.TMP || '/tmp') + `/carte-${i}.json`)); } catch { return null; } });
+  const all = [...Array(N).keys()].map((i) => { try { return JSON.parse(fs.readFileSync((process.env.TMP || '/tmp') + `/carte-${i}.json`)); } catch { return null; } });
   if (all.every(Boolean)) {
     fs.writeFileSync(dir + 'tailles.json', JSON.stringify(Object.fromEntries(all.map(([id, hy, , sol]) => [id, [+hy.toFixed(3), sol]]))) + '\n');
-    const u = await p.evaluate(async (l) => { const c = document.createElement('canvas'); c.width = 288 * 12; c.height = 336; const x = c.getContext('2d'); for (let i = 0; i < 12; i++) { const m = new Image(); m.src = l[i]; await m.decode(); x.drawImage(m, i * 288, 0); } return c.toDataURL('image/webp', 0.8); }, all.map((a) => a[2]));
+    const u = await p.evaluate(async (l) => { const c = document.createElement('canvas'); c.width = 288 * l.length; c.height = 336; const x = c.getContext('2d'); for (let i = 0; i < l.length; i++) { const m = new Image(); m.src = l[i]; await m.decode(); x.drawImage(m, i * 288, 0); } return c.toDataURL('image/webp', 0.8); }, all.map((a) => a[2]));
     fs.writeFileSync(__dirname + '/../src/cartes.webp', Buffer.from(u.split(',')[1], 'base64'));
   }
   await b.close();

@@ -1,4 +1,4 @@
-// Les Légendes : douze maîtres venus d'ailleurs, chacun chez lui, avec son peuple et sa manière.
+// Les Légendes : treize maîtres venus d'ailleurs, chacun chez lui, avec son peuple et sa manière.
 import { CAST, castOf } from './foes.js';
 import { Duel } from './duel.js';
 
@@ -79,6 +79,12 @@ export const BOSS = [
       mask: { brode: 'c = mix(c, vec3(.03,.04,.06), av*line(e-.03,.007)); c = mix(c, uB*1.5, av*line(e-.03,.002)); c = mix(c, uA, av*line(ax-.042,.006)*step(.045,e)); gHgt -= .005*fold(e-.048,.004)*av; c = mix(c, uB*1.6, av*(1.-edge(max(abs(p.x)-.012,abs(p.y+.16)-.0035))));', motif: 'losange', color: '#22d3ee', mesh: '#10141c', shell: '#e8edf2', bib: '#e8edf2' }, hat: { k: 'bulle', c: '#eef2f6', c2: '#f07a2a', c3: '#5ff0ff' },
       dress: { cut: 'uni', jacket: '#e8edf2', breeches: '#e8edf2', leg: 'c = mix(c, uA, line(sd,.014)*out1); gHgt -= .005*fold(fract(p.y*9.)/9.-.055,.005);', sock: '#e8edf2', band: 'c = mix(c, vec3(.03,.04,.06), line(u+.05,.016)); c = mix(c, uB, line(u+.05,.004));', boot: 1, shoe: '#c9d0d8', sole: '#22262e', glove: '#2a2f38', gaunt: '#f07a2a', gilet: { color: '#dfe5eb', t: 0.026, neck: 99, lowK: 0.02, rough: 0.35, metal: '#22d3ee', paint: 'float pn = max(ax-.075,abs(k-.5)*uE.y-.07); gHgt -= .009*fold(pn,.007); c = mix(c, vec3(.03,.04,.06), (1.-edge(pn+.008))*step(0.,p.z)); float ecg = p.y-uE.x-.5*uE.y-.03*exp(-pow(p.x*50.,2.))*sin(p.x*120.+1.); c = mix(c, uB*1.4, line(ecg,.003)*(1.-edge(pn+.014))*step(0.,p.z)); c = mix(c, uA, line(ax-uE.z*.78,.012)); c = mix(c, vec3(.08,.09,.11), line(k*uE.y-.04,.02));' } },
       plus: [{ k: 'sac', c: '#e8edf2', c2: '#f07a2a', c3: '#5ff0ff' }], sword: { kind: 'plasma', cup: '#e8edf2', blade: '#7ff2ff', grip: '#22262e' } } },
+  { ...ia('salome', { guard: 0.95, counter: 0.92, follow: 0.9, slip: 0.22, tell: 0.33, travel: 0.55, window: 0.8, chain: 0.5, trick: 0.22, feinte: 0.12, fleche: 0.3, react: 0.165, tempo: [0.4, 0.9], bounce: 1.5, dance: 1.2, speed: 1.75, solid: 1.6, recover: 0.68, nuance: 0.6, stop: 0.1 }),
+    id: 'champion', monde: 'mondial', name: 'Maël Kervadec', court: 'Kervadec', titre: 'Le Champion du monde', etoiles: 6, land: 'LÉGENDE', style: 'Rien de magique. Juste le meilleur.', don: 'Changement de rythme', tip: 'Il sautille : il t’étudie. Il s’arrête : il part.', win: 'Belle touche. Le titre est à toi.', lose: 'Encore dix ans de travail, et on en reparle.', light: '#5a8cff',
+    look: { way: { low: 0.03, lean: 0.05, curl: 0.03, wide: 0.06, turn: 0.12, beat: 5.6, heel: 1.5, regulier: 1, libre: 'demi' }, build: { ...B.svelte, leg: 0.97, sw: 0.2, cw: 0.182, ww: 0.142, arm: 0.067, thigh: 0.097 }, skin: '#e0a882', hair: '#2e2018', style: 'court', color: '#1f3f96', trim: '#d8ab48', dos: 'KERVADEC\nFRA',
+      mask: { brode: 'c = mix(c, uB, av*line(e-.02,.0022)); vec2 et = vec2(p.x, p.y+.205); float eg = atan(et.x,et.y), er = length(et)*cos(mod(eg+.6283,1.2566)-.6283); c = mix(c, uB, av*(1.-edge(er-.0125)));', motif: 'tricolore', color: '#e8e4da', mesh: '#59616f', shell: '#fbf8f1', bib: '#fbf8f1' },
+      dress: { cut: 'champion', jacket: '#fbf8f1', breeches: '#fbf8f1', leg: 'c = mix(c, uA, line(sd+.012,.008)*out1); c = mix(c, vec3(.55,.03,.05), line(sd-.012,.008)*out1);', sock: '#fbf8f1', band: 'c = mix(c, uA, line(u+.04,.012)); c = mix(c, vec3(.55,.03,.05), line(u+.088,.012)); c = mix(c, uB, line(u+.112,.003));', shoe: '#fbf8f1', sole: '#d8ab48', glove: '#eef0f2', gaunt: '#fbf8f1' },
+      sword: { cup: '#e4e8ee', rim: '#d8ab48', grip: '#1a2038' } } },
   { ...ia('corbeau', { window: 0.68, tell: 0.3 }),
     id: 'ombre', monde: 'miroir', name: 'L’Ombre', titre: 'Ton reflet', etoiles: 6, land: 'LÉGENDE', style: 'Elle a tout vu, tout retenu', don: 'Mille visages', tip: 'À chaque touche, elle change de maître. Lis-la vite.', win: 'Alors… c’est toi, l’original.', lose: 'Je serai toi, maintenant.', light: '#9fb4ff',
     look: { way: { low: 0.01, lean: 0.02, curl: 0.04, wide: 0.03, turn: 0.12, beat: 3.2, heel: 0.6, libre: 'demi' }, build: B.svelte, skin: '#2a2c36', hair: '#0a0a0e', style: 'court', color: '#14151d', trim: '#9fb4ff',
@@ -86,5 +92,5 @@ export const BOSS = [
       dress: { cut: 'galon', jacket: '#12131a', breeches: '#12131a', sock: '#0d0e14', band: 'c = mix(c, uB, line(u+.035,.006));', boot: 1, shoe: '#0b0c11', sole: '#9fb4ff', glove: '#0b0c11', gaunt: '#12131a' },
       etoffes: [{ kind: 'cape', len: 1.16, wide: 1.06, color: '#0f1017', lining: '#28304e', haillon: 1, folds: 7.5, soft: 0.7 }], sword: { kind: 'branches', cup: '#1a1c26', rim: '#9fb4ff', grip: '#0b0c11', blade: '#dbe6ff' } } },
 ];
-for (const f of BOSS) { f.boss = true; f.rank = 0; f.look.back = ''; f.look.jeu = f.id; }
+for (const f of BOSS) { f.boss = true; f.rank = 0; f.look.back = f.look.dos || ''; f.look.jeu = f.id; }
 export const bossOf = (id) => BOSS.find((f) => f.id === id);

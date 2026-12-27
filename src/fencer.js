@@ -154,7 +154,7 @@ function makeHead(o) {
 // ---------------------------------------------------------------- Masque
 /** Motif peint sur le treillis : chaque tireur a le sien. t : teinte du motif, q : position sur la face. */
 const PAINT = {
-  nu: '', bandes: 't = max(t, line(ax-.036,.016));', moustache: 'vec2 m = vec2(ax-.034, p.y+.03+ax*ax*7.); t = max(t, 1.-edge(length(m*vec2(1.,2.1-ax*8.))-.036));',
+  nu: '', tricolore: 'float tr = p.x*.86+p.y*.5+.03; c = mix(c, vec3(.022,.065,.34), line(tr+.03,.0105)); t = max(t, line(tr,.0105)); c = mix(c, vec3(.52,.02,.035), line(tr-.03,.0105));', bandes: 't = max(t, line(ax-.036,.016));', moustache: 'vec2 m = vec2(ax-.034, p.y+.03+ax*ax*7.); t = max(t, 1.-edge(length(m*vec2(1.,2.1-ax*8.))-.036));',
   sabre: 't = max(t, line(p.x*.8+p.y*.6-.02,.022)); t = max(t, line(p.x*.8+p.y*.6+.034,.007));', chevron: 't = max(t, line(p.y-ax*.9+.03,.017)); t = max(t, line(p.y-ax*.9-.022,.008));', croix: 't = max(t, line(ax,.011)); t = max(t, line(p.y-.035,.011));', moitie: 't = max(t, edge(p.x-.006));',
   losange: 'float lo = ax*1.5+abs(p.y-.02); t = max(t, line(lo-.092,.011)); t = max(t, 1.-edge(lo-.052));', damier: 't = max(t, edge(sin(p.x*68.)*sin((p.y-.02)*68.)));',
   larme: 't = max(t, 1.-edge(length(vec2(ax-.052,p.y+.022))-.016)); t = max(t, (1.-edge(abs(ax-.052)-.0155*clamp((.058-p.y)/.075,0.,1.)))*step(-.022,p.y)*step(p.y,.058)); t = max(t, line(length(vec2(p.x,p.y+.045))-.052,.005)*step(p.y,-.075));',
@@ -255,6 +255,8 @@ function rig(b) {
 /** Les coupes de veste : de grands aplats nets, comme de vrais panneaux de tissu. */
 const CUTS = {
   uni: '',
+  // Le blanc du haut niveau : un liseré, trois couleurs à l'épaule, une étoile d'or sur le cœur
+  champion: 'float lz = ax-uE.z*.8-(k-.4)*(k-.4)*.07; c = mix(c, uB, line(lz,.0028)*(1.-arm)*step(k,.74)); float ab = al-uD.z*.52; c = mix(c, uA, arm*line(ab+.026,.012)); c = mix(c, vec3(.55,.03,.05), arm*line(ab-.026,.012)); c = mix(c, uB, arm*line(abs(ab)-.045,.0024)); vec2 es = vec2(p.x-.078, (k-.735)*uE.y); float eg = atan(es.x,es.y), er = length(es)*cos(mod(eg+.6283,1.2566)-.6283); c = mix(c, uB, (1.-edge(er-.0145))*front*(1.-arm)); c = mix(c, uB, line(hem-.03,.0028)*(1.-arm));',
   ceinture: 'c = mix(c, uA, line(p.y-uE.x-uE.y*.17,.032)*(1.-arm)); c = mix(c, uB, line(abs(p.y-uE.x-uE.y*.17)-.038,.004)*(1.-arm)); c = mix(c, uA, arm*line(al-uD.z*.75,.022)); c = mix(c, uB, arm*line(abs(al-uD.z*.75)-.029,.0035));',
   galon: 'c = mix(c, uB, line(ax-uE.z*.56-(k-.4)*(k-.4)*.1,.0045)*(1.-arm)); c = mix(c, uB, line(hem-.03,.004)*(1.-arm)); c = mix(c, uB, arm*line(abs(al-uD.w*.72)-.012,.0035)); c = mix(c, uB, line(k*uE.y-1.045*uE.y,.004)*(1.-arm));',
   eclair: 'float zg = abs(fract(p.y*4.6)-.5)*.17, ec = p.x*.8+(p.y-uD.y)*.35+.11+zg-.04; c = mix(c, uA, line(ec,.036)*(1.-arm)); c = mix(c, uB, line(abs(ec)-.043,.005)*(1.-arm)); c = mix(c, uA, arm*step(p.x,0.)*edge(al-uD.z*.3));',
@@ -386,7 +388,7 @@ export class Fencer {
   back(o) {
     if (bare || list) return this.print = new THREE.Texture();
     const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 220;
-    if (o.back) { let s = 200; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 6; } while (x.measureText(o.back).width > 480); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.back, 256, 118); }
+    const [haut, bas] = (o.back || '').split('\n'); if (bas) { x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [t, m, y] of [[haut, 96, 62], [bas, 118, 160]]) { let s = m; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 3; } while (x.measureText(t).width > 490); x.fillText(t, 256, y); } } else if (o.back) { let s = 200; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 6; } while (x.measureText(o.back).width > 480); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.back, 256, 118); }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; this.print = t; return t;
   }
   jolt(k = 1, zone = 'corps') {
@@ -463,7 +465,7 @@ export class Fencer {
     this.plant(dt);
     const up = Math.max(T, G), rest = 1 - T, act = Math.max(L, AR), free = rest * (1 - act) * (1 - W * 0.7) * (1 - G) * (1 - S) * (1 - X);
     // Sautillement irrégulier : personne ne rebondit comme un métronome
-    const mood = 0.62 + 0.38 * Math.sin(time * 0.83 + this.seed) * Math.sin(time * 1.37 + this.seed * 2), pep = this.pep * mood;
+    const mood = w.regulier ? 0.92 : 0.62 + 0.38 * Math.sin(time * 0.83 + this.seed) * Math.sin(time * 1.37 + this.seed * 2), pep = (this.pas = (this.pas ?? this.pep) + (this.pep - (this.pas ?? this.pep)) * Math.min(1, dt * 11)) * mood;
     this.ph = (this.ph || this.seed) + dt * (w.beat + 2.2 * this.pep + Math.min(3, Math.abs(this.vz)));
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
     const an = 0.085, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
