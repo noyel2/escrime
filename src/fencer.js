@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
-import { forger, grande, PRISES, LONGUEURS, TALONS, cambre } from './armes.js';
+import { forger, grande, PRISES, LONGUEURS, TALONS, cambre, CENTRE, dague, flammes, fourreau, heron } from './armes.js';
 import { coiffe, PARURES } from './coiffes.js';
 import { Etoffe } from './etoffe.js';
 import { limb, ball, melt, smin, smax, skin, weigh, tailor, shade } from './sculpt.js';
@@ -65,7 +65,7 @@ const bare = typeof document === 'undefined';                // dans l'atelier, 
 const holes = (() => { let t; return () => t ||= bare ? new THREE.Texture() : (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#0a0a0e'; for (let r = 0; r < 4; r++) for (let i = 0; i < 20; i++) { x.beginPath(); x.ellipse((i + (r % 2) / 2 + 0.25) * 25.6, 26 + r * 25, 7.5, 8.5, 0, 0, 7); x.fill(); } const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return q; })(); })();
 /** Hache, sabre courbe, espadon, lance : tout ce qui dépasse de la main plie et fouette d'une pièce. */
 function arme(g, K, o) {
-  const L = g.L = o.L || LONGUEURS[K], l = forger(K, L, o).map(([geo, m]) => { const q = mesh(geo, m, g); q.frustumCulled = false; return [geo.attributes.position, geo.attributes.position.clone()]; }); g.prise = PRISES[K]; g.talon = TALONS[K]; g.cambre = (z) => cambre(K, z, L);
+  const L = g.L = o.L || LONGUEURS[K], l = forger(K, L, o).map(([geo, m]) => { const q = mesh(geo, m, g); q.frustumCulled = false; return [geo.attributes.position, geo.attributes.position.clone()]; }); g.prise = PRISES[K]; g.talon = TALONS[K]; g.cambre = (z) => cambre(K, z, L); if (K === 'baton' && !bare) for (const f of g.feux = flammes(L)) g.add(f);
   let bent = '0'; g.setBend = (h, squash = 0, side = 0) => { const now = `${h.toFixed(4)},${squash.toFixed(4)},${side.toFixed(4)}`; if (now === bent || Math.abs(h) + squash + Math.abs(side) < 1e-4 && bent === '0') return; bent = Math.abs(h) + squash + Math.abs(side) < 1e-4 ? '0' : now; for (const [p, r] of l) { for (let i = 0; i < p.count; i++) { const z = r.getZ(i), t = clamp((z - 0.1) / (L - 0.1), 0, 1), k = Math.sin(Math.PI * t ** 1.15); p.setXYZ(i, r.getX(i) + side * k, r.getY(i) + h * k, z - squash * t); } p.needsUpdate = true; } };
   return g;
 }
@@ -95,6 +95,8 @@ export function epee(color, o = {}) {
     mesh(new RoundedBoxGeometry(0.21, 0.02, 0.022, 3, 0.007), cup, g, V(0, 0, 0.062)); for (const x of [-0.106, 0.106]) knob(0.0165, V(x, 0, 0.062)); mesh(new RoundedBoxGeometry(0.042, 0.026, 0.034, 3, 0.008), rim, g, V(0, 0, 0.066)); mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.02, 28), cup, g, V(0, 0, -0.122), [0, 0, Math.PI / 2]); mesh(new THREE.SphereGeometry(0.013, 14, 10), rim, g, V(0, 0, -0.122), null, [1.7, 1, 1]);
   } else if (K === 'glaive') {                              // garde de bois et de bronze, courte et ronde
     mesh(new THREE.SphereGeometry(0.052, 28, 16).scale(1.15, 0.72, 0.5), vinyl(o.grip || '#6a3a1e'), g, V(0, 0, 0.062)); mesh(new THREE.TorusGeometry(0.05, 0.006, 8, 36).scale(1.16, 0.74, 1), cup, g, V(0, 0, 0.066)); knob(0.031, V(0, 0, -0.118));
+  } else if (K === 'canne') {                              // une canne de gentleman : rien ne dit qu'elle coupe
+    heron(g, cup, o);
   } else if (K === 'plasma') {                              // une source de lumière, un anneau, un trait
     mesh(new THREE.CylinderGeometry(0.026, 0.021, 0.07, 28), cup, g, V(0, 0, 0.07), [Math.PI / 2, 0, 0]); const lum = new THREE.MeshBasicMaterial({ color: o.blade }); for (const z of [0.05, 0.078]) mesh(new THREE.TorusGeometry(0.0275, 0.0038, 8, 32), lum, g, V(0, 0, z)); mesh(new THREE.TorusGeometry(0.056, 0.0065, 10, 44), cup, g, V(0, 0, 0.064)); for (let i = 0; i < 3; i++) { const a = i * 2.094; mesh(new THREE.CapsuleGeometry(0.0045, 0.03, 4, 8), cup, g, V(Math.cos(a) * 0.041, Math.sin(a) * 0.041, 0.064), [0, 0, a + Math.PI / 2]); }
   } else { mesh(lathe([[0.012, 0.03], [0.05, 0.026], [0.075, 0], [0.081, -0.028]]), cup, g, V(0, 0, 0.085), [Math.PI / 2, 0, 0]); mesh(new THREE.TorusGeometry(0.081, 0.004, 8, 40), rim, g, V(0, 0, 0.057)); }
@@ -102,8 +104,8 @@ export function epee(color, o = {}) {
   const blade = mesh(geo, steel, g); blade.frustumCulled = false;
   // Un liseré sombre : la lame se lit sur une veste blanche comme sur la piste
   const halo = mesh(new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(K === 'plasma' ? { color: o.blade, transparent: true, opacity: 0.35, side: THREE.BackSide } : { color: '#1b2140', side: THREE.BackSide }), g), edge = halo.geometry.attributes.position.clone(); halo.frustumCulled = halo.castShadow = false;
-  const tip = mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g); if (K !== 'coupe' || o.cup) mesh(new THREE.SphereGeometry(0.019, 16, 12), K === 'coupe' || K === 'ajouree' ? rim : cup, g, V(0, 0, -0.112));
-  mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl(o.grip || '#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
+  const tip = mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g); if (K !== 'canne' && (K !== 'coupe' || o.cup)) mesh(new THREE.SphereGeometry(0.019, 16, 12), K === 'coupe' || K === 'ajouree' ? rim : cup, g, V(0, 0, -0.112));
+  if (K !== 'canne') mesh(new THREE.CapsuleGeometry(0.016, 0.15, 6, 14), vinyl(o.grip || '#23262f'), g, V(0, 0, -0.02), [Math.PI / 2, 0, 0]);
   g.L = BLADE; const L = BLADE - 0.1;
   // Deux courbes : la lame plie quand elle touche (arc), et fouette sous les chocs (la pointe traîne)
   let bent = ''; g.setBend = (h, squash = 0, side = 0) => {
@@ -165,6 +167,10 @@ function makeHead(o) {
 // ---------------------------------------------------------------- Masque
 /** Motif peint sur le treillis : chaque tireur a le sien. t : teinte du motif, q : position sur la face. */
 const PAINT = {
+  oeillet: 'vec2 oq = vec2(p.x,p.y-.024); float oa = atan(oq.x,oq.y), or2 = length(oq); for (int i=0;i<3;i++) { float on = float(i), rr = .066-on*.021, op = abs(fract(oa*.7958*(1.+.25*on)+on*.31)-.5)*2.; float oe = or2-rr*(.72+.28*sqrt(max(0.,1.-op*op)))-.0016*sin(oa*(46.-on*8.)); t = max(t, line(oe,.0042)); if (i==0) t = max(t, (1.-edge(oe+.004))*.42); if (i==2) t = max(t, 1.-edge(oe+.006)); } t = max(t, line(p.x+.007*sin(p.y*34.),.0042)*step(-.12,p.y)*step(p.y,-.04)); vec2 ol = vec2(ax-.026,p.y+.082-ax*.5); t = max(t, 1.-edge(length(vec2(ol.x*.55,ol.y*1.55))-.0125));',
+  koru: 'vec2 kv = vec2(ax-.047,p.y-.034); float kr = length(kv), ka2 = atan(kv.y,kv.x)/6.2832; float ks = kr-.0085-.0125*fract(ka2+.18)-.0125*floor((kr-.0085)/.0125-fract(ka2+.18)+.5); t = max(t, line(ks,.0038)*step(kr,.043)); t = max(t, 1.-edge(kr-.0075)); t = max(t, line(ax-.0085,.0042)*step(-.03,p.y)*step(p.y,.098)); float kz = abs(fract(ax*26.)-.5)/26.; for (int i=0;i<3;i++) { float kn = float(i); t = max(t, line(p.y+.052+kn*.0165-kz*1.2+ax*.12,.0036)*step(ax,.078-kn*.012)); } t = max(t, (1.-edge(abs(fract(p.y*34.)-.5)/34.-.0062))*(1.-edge(abs(ax-.108)-.008+.4*abs(fract(p.y*34.)-.5)/34.))*step(-.05,p.y));',
+  rouage: 'vec2 rq = vec2(p.x,p.y-.018); float rr = length(rq), ra = atan(rq.x,rq.y); float rd = smoothstep(-.22,.22,cos(ra*12.)); t = max(t, (1.-edge(rr-.074-.013*rd))*edge(rr-.06)); t = max(t, (1.-edge(rr-.021))*edge(rr-.0095)); float rb = abs(mod(ra+.5236,1.0472)-.5236)*rr; t = max(t, (1.-edge(rb-.0042))*step(.018,rr)*step(rr,.062)); vec2 r2 = vec2(p.x-.058,p.y+.078); float rr2 = length(r2), rd2 = smoothstep(-.25,.25,cos(atan(r2.x,r2.y)*9.)); t = max(t, (1.-edge(rr2-.024-.008*rd2))*edge(rr2-.0135));',
+  ble: 't = max(t, line(p.x,.0044)*step(-.125,p.y)*step(p.y,.05)); for (int i=0;i<6;i++) { float bn = float(i); vec2 bl = vec2(ax-.0145,p.y-.066+bn*.0215); bl = vec2(bl.x*.86-bl.y*.5,bl.x*.5+bl.y*.86); t = max(t, 1.-edge(length(vec2(bl.x*1.0,bl.y*.46))-.0078+.0004*bn)); vec2 bb = vec2(ax-.03-.3*(p.y-.076+bn*.0215),p.y-.076+bn*.0215); t = max(t, line(bb.x,.0018)*step(0.,bb.y)*step(bb.y,.034)); } t = max(t, 1.-edge(length(vec2(p.x,(p.y-.084)*.5))-.008)); float bc = length(vec2(p.x*.92,p.y-.004))-.104; t = max(t, line(bc,.0036)*step(.034,ax));',
   cerf: 'float cx = ax, cy = p.y-.012; float bx = .012+.062*smoothstep(-.012,.05,cy)-.02*smoothstep(.05,.1,cy); t = max(t, line(cx-bx,.0062-.028*max(0.,cy-.02))*step(-.012,cy)*step(cy,.094)); for (int i=0;i<3;i++) { float cn = float(i), c0 = .012+cn*.026, b0 = .012+.062*smoothstep(-.012,.05,c0)-.02*smoothstep(.05,.1,c0); vec2 cb = vec2(cx-b0,cy-c0); float sg = i==1?1.:-1.; cb.x *= sg; t = max(t, line(cb.y-cb.x*1.7,.0062-.06*max(0.,cb.x))*step(0.,cb.x)*step(cb.x,.022)); } vec2 cf = vec2(cx,cy+.028); t = max(t, 1.-edge(cx-.0165*(1.-smoothstep(-.004,-.036,cf.y)*.62)*step(abs(cf.y+.01),.03))); t = max(t, 1.-edge(length(vec2((cx-.025)*.62+(cf.y-.014)*.3,(cf.y-.014)*1.5))-.0075)); t *= edge(length(vec2(cx-.0085,cf.y-.002))-.0032);',
   lune: 'vec2 lc2 = vec2(p.x,p.y-.022); float l1 = length(lc2)-.072, l2 = length(lc2-vec2(0.,.026))-.06; t = max(t, (1.-edge(l1))*edge(-l2)*edge(l2)); t = max(t, (1.-edge(max(l1,-l2)))); vec2 ls = vec2(p.x,p.y-.046); float la2 = atan(ls.x,ls.y), lr = length(ls), lq2 = abs(fract(la2*.95493+.5)-.5)*2.; t = max(t, 1.-edge(lr-mix(.009,.03,lq2*lq2*lq2))); t = max(t, 1.-edge(length(vec2(ax-.03,p.y+.078))-.0052)); t = max(t, 1.-edge(length(vec2(p.x,p.y+.09))-.0058)); t = max(t, 1.-edge(length(vec2(ax-.056,p.y+.058))-.0045));',
   aube: 'vec2 au = vec2(p.x,p.y-.016); float ar2 = length(au), aa = atan(au.x,au.y); float af2 = abs(fract(aa*2.54648+.5)-.5)*2.; t = max(t, line(ar2-.036,.0052)); t = max(t, (1.-edge(ar2-mix(.052,.112,pow(1.-af2,2.6))))*edge(ar2-.045)); t = max(t, line(p.x,.0062)*step(ar2,.026)); t = max(t, line(au.y-.004,.0062)*step(ar2,.02)); t = max(t, line(p.x,.0055)*step(-.118,p.y)*step(p.y,-.07));',
@@ -296,6 +302,7 @@ const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2,
  *  L'avant-bras ne file jamais droit derrière le coude (on n'en verrait qu'un moignon) et la main prolonge l'avant-bras. */
 const LIBRE = {
   fanal: [[0.62, -0.72, 0.02], [0.52, 0.06, 0.72], [0, 0]],               // le fanal tenu devant lui, à hauteur de poitrine
+  dos: [[0.52, -0.82, -0.24], [-0.42, -0.42, -0.8], [0.4, 0]],             // la main dans le dos, en promenade
   haute: [[0.84, -0.1, -0.42], [0.2, 0.95, -0.05], [-0.35, -0.3]],        // à l'ancienne : le coude à l'épaule, la main souple au-dessus
   demi: [[0.8, -0.42, -0.36], [0.5, 0.78, 0.02], [-0.2, -0.24]],
   ouverte: [[0.7, -0.62, -0.34], [0.66, -0.3, 0.42], [0, -0.14]],
@@ -410,12 +417,12 @@ export class Fencer {
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
     this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), -1), wp = this.weapon = epee(o.color, o.sword); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
-    this.handL = new THREE.Group(); const nue = () => (wp.prise ? cloth(dress.glove || CREAM) : vinyl(o.skin)); this.palm = openHand(nue(), 1); this.fist = fist(nue(), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true; this.deux = 0; if (wp.prise) { this.prise = glove(cloth(dress.glove || CREAM), 1); this.prise.castShadow = true; this.prise.visible = false; this.handL.add(this.prise); }
+    this.handL = new THREE.Group(); const nue = () => (wp.prise ? cloth(dress.glove || CREAM) : vinyl(o.skin)); this.palm = openHand(nue(), 1); this.fist = fist(nue(), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true; this.deux = 0; this.outil = wp.prise || bare ? null : o.sword?.dague ? dague(o.sword.dague) : o.sword?.kind === 'canne' ? fourreau(wp.L, o.sword) : null; if (this.outil) this.canne = !o.sword.dague; if (wp.prise || this.outil) { this.prise = glove(cloth(dress.glove || CREAM), 1); this.prise.castShadow = true; this.prise.visible = false; this.handL.add(this.prise); }
     // Crispin du gant, aligné sur l'avant-bras
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
-    root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return; if (o.dress?.patin) { this.lames = { R: lameDePatin(), L: lameDePatin() }; root.add(this.lames.R, this.lames.L); } if (o.tient) root.add(this.lampe = fanal());
+    root.add(this.handR, this.handL, this.cuff); if (this.canne) root.add(this.outil); else if (this.outil) { this.outil.scale.setScalar(1 / hs); this.handL.add(this.outil); } this.etoffes = []; if (list || bare) return; if (o.dress?.patin) { this.lames = { R: lameDePatin(), L: lameDePatin() }; root.add(this.lames.R, this.lames.L); } if (o.tient) root.add(this.lampe = fanal());
     // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
     if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
@@ -468,7 +475,7 @@ export class Fencer {
     if (!main && h.parent === this.head && this.pose1 < 1) { this.pose1 = Math.min(1, this.pose1 + dt * 5); const k = this.pose1 >= 1 ? 1 : 1 - Math.exp(-16 * dt); h.position.multiplyScalar(1 - k); h.quaternion.slerp(new THREE.Quaternion(), k); h.scale.lerp(V(1, 1, 1), k); }
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.pole = null; this.deux = undefined; this.glisse2 = undefined; this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.pole = null; this.deux = undefined; this.glisse2 = undefined; this.four = 0; this.tientF = 0; this.fourPos = undefined; this.range = undefined; this.dagO = 0; this.dagP = null; this.dagK = 0; this.vire = 0; if (this.weapon?.feux) { this.weapon.rotation.y = this.weapon.position.x = 0; } this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -642,7 +649,7 @@ export class Fencer {
     g.multiplyScalar(gl); g.y += (0.05 * N - 0.025 * bounce * pep) * free; g.z += 0.04 * this.vz * free;
     const off = this.follow('back', g, 130 + 120 * Math.max(sweep, hit), 0.8, dt).clone(); let ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize(); const wpn = this.weapon;
     // Une arme à deux mains : la main libre est sur le manche, à la place que `deuxMains` lui a gardée
-    let mainG = null; if (wpn.prise && this.deux > 0.001) { const q = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handR.quaternion); mainG = { p: this.handR.position.clone().addScaledVector(q, this.glisse2), q, k: smooth(this.deux) }; }
+    let mainG = null; if (wpn.prise && this.deux > 0.001) { const q = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handR.quaternion); mainG = { p: this.handR.position.clone().addScaledVector(q, this.glisse2), q, k: smooth(this.deux) }; } else if (this.outil) mainG = this.seconde(sL, hand, point, J, jw, dt);
     // Le coude fait le tour de l'épaule sans jamais se presser : il ne passe pas d'un côté à l'autre en une image
     const vers = (po, ref) => { const a0 = swivel(off, 0); po.addScaledVector(off, -po.dot(off)); const an = Math.atan2(a0.clone().cross(po).dot(off), a0.dot(po)); return an + Math.round((ref - an) / 6.2832) * 6.2832; };      // l'angle qui met le coude de ce côté
     let co = tourne(off, [2, -2.3, 2.5][Wi || 0], C); { const k = Math.max(T, G, C, D); if (k < 1) co = lerp(vers(pa, this.coude ?? co), co + Math.round(((this.coude ?? co) - co) / 6.2832) * 6.2832, k); }
@@ -658,12 +665,39 @@ export class Fencer {
     if (J.wL) to(J.W || [0.4, -0.1], (J.W ? J.wW : J.wL) * jw);
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
+    if (this.outil && !this.canne) { const k = mainG.k, q = J.Q && J.wQ * jw > 0.01 ? V(...J.Q).normalize() : th.clone().multiplyScalar(0.75).addScaledVector(fo, 0.45).normalize(); mainG.q.lerp(q, 1 - k).normalize(); mainG.k = 1; }
     if (mainG) { const up = th.clone().addScaledVector(mainG.q, -th.dot(mainG.q)); if (up.lengthSq() < 0.02) up.set(0, 1, 0).addScaledVector(mainG.q, -mainG.q.y); up.normalize(); const Q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(mainG.q), up, mainG.q)); this.handL.quaternion.slerp(Q1, mainG.k); this.handL.position.addScaledVector(mainG.q, 0.045 * mainG.k); }
-    { const w = this.tranche || 0; this.tranche0 = lerp(this.tranche0 || 0, w, 1 - Math.exp(-15 * dt)); wpn.rotation.z = wpn.prise || o.sword?.kind === 'cimeterre' ? this.tranche0 : 0; wpn.position.z = lerp(wpn.position.z, (J.glis || 0) * jw, 1 - Math.exp(-12 * dt)); if (wpn.prise && jw) wpn.rotation.z = lerp(wpn.rotation.z, J.tr || 0, jw); }
-    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time); this.serre = !!mainG && mainG.k > 0.96; this.libre();
-    if (!this.serre) this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5 || !!this.lampe; this.porte(dt); if (!this.serre) this.palm.visible = !this.fist.visible; this.drape(dt);
+    { const w = this.tranche || 0; this.tranche0 = lerp(this.tranche0 || 0, w, 1 - Math.exp(-15 * dt)); wpn.rotation.z = wpn.prise || o.sword?.kind === 'cimeterre' ? this.tranche0 : 0; wpn.position.z = lerp(wpn.position.z, (J.glis || 0) * jw + (this.recul || 0), 1 - Math.exp(-12 * dt)); if (wpn.prise && jw) wpn.rotation.z = lerp(wpn.rotation.z, J.tr || 0, jw); }
+    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time); this.serre = !!mainG && mainG.k > (this.canne ? 0.5 : 0.96); this.libre(); if (this.canne) this.fourreau(hand, point);
+    if (!this.serre) this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5 || !!this.lampe; this.porte(dt); if (!this.serre) this.palm.visible = !this.fist.visible; this.feu(dt, time); this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
+  }
+  /** L'autre main tient quelque chose : la dague, toujours ; le fourreau de la canne, quand la lame est dehors. */
+  seconde(sL, hand, point, J, jw, dt) {
+    const { stand: T, salute: G, lunge: L, arm: AR } = this, C = this.cheer * (1 - jw), D = this.sag * (1 - jw), U = this.R.up + this.R.fore, go = J.wL * jw, sm = (n, v, k, z = 0.85) => this.follow(n, v, k, z, dt).clone();
+    if (this.canne) {
+      const nu = Math.max(J.nu * jw || 0, this.nue || 0); this.four = this.range !== undefined ? 1 - this.range : clamp((this.four ?? 0) + (nu > 0.5 ? dt / 0.17 : -dt / 0.3), 0, 1); const f = this.four, a = clamp(f / 0.55, 0, 1), b = smooth((f - 0.55) / 0.45), O = this.fourPos ??= { p: V(), q: V(0, 0, 1) };
+      const bat = sL.clone().add(V(0.13 * U + 0.16 * AR, -0.8 * U, 0.05 - 0.14 * L)), bq = V(0.2, -0.62, -0.76).normalize(), sp = hand.clone().addScaledVector(point, 0.95 * a);
+      O.p.copy(sp).lerp(bat, b); O.q.copy(point).lerp(bq, b); if (O.q.lengthSq() < 0.05) O.q.set(1, 0, 0); O.q.normalize();
+      this.tientF = clamp((this.tientF || 0) + (f > 0.02 || nu > 0.5 || this.saisit ? dt / 0.12 : -dt / 0.22), 0, 1); const g = O.p.clone().addScaledVector(O.q, b > 0 ? lerp(0.16, 0.06, b) : 0.16);
+      return { p: g, q: O.q.clone(), k: smooth(this.tientF) * (1 - go) };
+    }
+    const o = smooth(this.dagO || 0), at = V(-0.06 * U, -0.36 * U, 0.72 * U), q = V(-0.46, 0.72, 0.5);      // la dague croise devant elle, pointe en dedans
+    const va = (x, y, z, a, b, c, k) => { if (k > 0) { at.lerp(V(x, y, z).multiplyScalar(U), k); q.normalize().lerp(V(a, b, c).normalize(), k); } };
+    va(0.6, -0.16, 0.42, 0.72, 0.6, 0.34, o); va(0.5, -0.02, -0.1, 0.75, 0.62, -0.1, Math.max(L, AR * 0.6) * (1 - o)); va(0.34, -0.82, 0.12, 0.2, -0.75, 0.62, Math.max(T, D)); va(0.1, 0.06, 0.55, -0.3, 0.95, 0.1, G); va(0.42, 0.78, 0.16, 0.25, 0.95, 0.05, C); va(0.46, -0.5, 0.3, 0.5, 0.4, 0.6, clamp(Math.max(this.hurt, this.stun) * 1.5, 0, 1));
+    const p = sm('dague', at, 210), d = sm('dagueD', q.normalize(), 190); let pw = sL.clone().add(p); if (this.dagP) this.dagK = Math.min(1, (this.dagK || 0) + dt / 0.09); else this.dagK = Math.max(0, (this.dagK || 0) - dt / 0.2); if (this.dagP) (this.dagP0 ??= V()).copy(this.dagP); if (this.dagK > 0) { const k = smooth(this.dagK), v = this.dagP0.clone().sub(sL); if (v.length() > 0.96 * U) v.setLength(0.96 * U); pw.lerp(sL.clone().add(v), k); d.lerp(V(-0.5, 0.86, 0.1), k); }
+    return { p: pw, q: d.normalize(), k: 1 - go };
+  }
+  /** Le fourreau suit la lame, la main, ou le trajet de l'une à l'autre. */
+  fourreau(hand, point) {
+    const m = this.outil, O = this.fourPos; if (this.four < 0.001) { m.position.copy(this.handR.position); m.quaternion.copy(this.handR.quaternion); return; }
+    const up = V(0, 1, 0).applyQuaternion(this.handR.quaternion); up.addScaledVector(O.q, -up.dot(O.q)); if (up.lengthSq() < 0.02) up.set(1, 0, 0).addScaledVector(O.q, -O.q.x); up.normalize(); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(O.q), up, O.q)); m.position.copy(O.p).lerp(this.handL.position.clone().addScaledVector(O.q, -0.06), smooth((this.four - 0.55) / 0.45) * (this.serre ? 1 : 0));
+  }
+  /** Le bâton tourne autour de son milieu ; ses flammes montent toujours, et se couchent dans la vitesse. */
+  feu(dt, time) {
+    const w = this.weapon, f = w.feux; if (!f) return; if (this.vire) { this.vire = Math.min(1, this.vire + dt / 0.3); const q = smooth(this.vire), a = Math.PI * q * (this.vireS || 1), c = CENTRE * Math.cos(Math.PI * q) ** 2; w.rotation.y = a; w.position.x = -Math.sin(a) * CENTRE; w.position.z = c - Math.cos(a) * CENTRE; if (this.vire >= 1) { this.vire = 0; w.rotation.y = w.position.x = w.position.z = 0; } }
+    w.updateWorldMatrix(true, false); for (const m of f) { const u = m.userData, p = V(0, 0, u.z).applyMatrix4(w.matrixWorld); if (u.ok && dt > 1e-5) { const v = p.clone().sub(u.x).divideScalar(dt); if (v.length() > 14) v.setLength(14); u.U.v.value.lerp(v, 1 - Math.exp(-22 * dt)); } u.ok = true; u.x.copy(p); u.U.t.value = time + u.z * 5; u.U.k.value = 0.92 + 0.06 * Math.sin(time * 13 + u.z * 9) + 0.05 * Math.sin(time * 23.7); }
   }
   /** De combien ce point entre dans le buste (rayon compris), et la direction pour en sortir, vers l'avant ou vers le flanc. */
   dansLeCorps(p, r) {
@@ -676,12 +710,13 @@ export class Fencer {
     const at = (s) => hand.clone().addScaledVector(point, s - 0.045), loin = (s) => at(s).distanceTo(sL); let s = pr0;
     if (loin(s) > max) { let a = pr0, c = pr[1]; for (let i = 0; i < 8; i++) { const m = (a + c) / 2; if (loin(m) > max) a = m; else c = m; } s = c; } this.glisse2 = this.glisse2 === undefined ? s : lerp(this.glisse2, s, 1 - Math.exp(-14 * dt));
     const h0 = hand.clone(), k = smooth(this.deux), z = V(0, 0, 1).transformDirection(this.now.tip); z.y = 0; z.normalize();
-    for (let i = 0; i < 4; i++) {
+    const avant = () => { if (!this.pole) return 0; const g = at(this.glisse2), d = g.clone().sub(sL).normalize(), po = this.pole.clone().addScaledVector(d, -this.pole.dot(d)); if (po.lengthSq() < 0.02) return 0; const [el] = bend(sL, g, R.up, R.fore, po.normalize()); let e = 0; for (const u of [0.45, 0.7, 0.88]) e = Math.max(e, this.dansLeCorps(el.clone().lerp(g, u), b.fore) / u); return e; };      // l'avant-bras aussi passe devant le buste, pas seulement la main
+    for (let i = 0; i < 7; i++) {
       const g = at(this.glisse2), d = g.clone().sub(sL), l = d.length(); if (l > max) hand.addScaledVector(d, (max - l) / l);
-      const e = Math.max(this.dansLeCorps(at(this.glisse2), b.fore * 0.95), this.dansLeCorps(at(bout + 0.06), 0.03), this.dansLeCorps(at(0), b.fore)); if (e > 0) hand.addScaledVector(z, e);
+      const e = Math.max(this.dansLeCorps(at(this.glisse2), b.fore * 1.25), this.dansLeCorps(at(bout + 0.06), 0.03), this.dansLeCorps(at(0), b.fore), avant()); if (e > 0) hand.addScaledVector(z, e);
       const r = hand.clone().addScaledVector(point, -0.045).sub(sR), m = r.length(); if (m > max) hand.addScaledVector(r, (max - m) / m);
     }
-    const off = hand.clone().sub(h0), n = off.length(); if (n > 0.2) off.multiplyScalar(0.2 / n); hand.copy(h0).addScaledVector(off, k);
+    const off = hand.clone().sub(h0), n = off.length(); if (n > 0.34) off.multiplyScalar(0.34 / n); hand.copy(h0).addScaledVector(off, k);
   }
   /** Le coude libre : dehors et un peu bas, et de plus en plus ouvert tant que le bras touche le buste. */
   degage(sh, wr, d, dt) {
@@ -708,13 +743,13 @@ export class Fencer {
   }
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {
-    const a = new Float32Array(290); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow, this.serre ? 2 : this.fist.visible ? 1 : 0, this.weapon.rotation.z, this.weapon.position.z], i); return a;
+    const a = new Float32Array(299); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
+    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow, this.serre ? 2 : this.fist.visible ? 1 : 0, this.weapon.rotation.z, this.weapon.position.z, ...(this.canne ? [...this.outil.position.toArray(), ...this.outil.quaternion.toArray()] : [])], i); return a;
   }
   replay(a, b, k) {
     if (this.nu) this.rest0();
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.serre = c[i + 4] > 1.5; this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.libre(); if (this.weapon.prise || this.weapon.rotation.z) { this.weapon.rotation.z = c[i + 5]; this.weapon.position.z = c[i + 6]; } this.porte(1 / 90); this.drape(1 / 90);
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.serre = c[i + 4] > 1.5; this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.libre(); if (this.weapon.prise || this.weapon.rotation.z) { this.weapon.rotation.z = c[i + 5]; this.weapon.position.z = c[i + 6]; } if (this.canne) { this.outil.position.fromArray(c, i + 7); this.outil.quaternion.fromArray(c, i + 10).normalize(); } this.porte(1 / 90); this.drape(1 / 90);
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1), SIDER = V(-0.7, -0.7, 0).normalize();

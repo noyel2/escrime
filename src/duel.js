@@ -11,9 +11,9 @@ const mix1 = (a, b, k) => a + (b - a) * k;
 /** Où la main et la lame s'arment avant une coupe : [de côté, haut, devant, part d'épaule], [direction]. */
 const ARME = { haut: [[0, 0.3, 0.12, 0.35], [0.1, 0.95, -0.4]], cote: [[0.24, 0.04, 0.24, 0], [0.85, 0.5, -0.22]], fauche: [[0.26, -0.1, 0.24, 0], [1, 0.16, 0.05]] };
 /** La même chose quand on tient l'arme à deux mains : les poings restent devant le corps, jamais dans le masque. */
-const ARME2 = { haut: [[0, 0.3, 0.32, 0.25], [0.08, 0.9, -0.5]], cote: [[0.2, 0.06, 0.38, 0.25], [0.82, 0.56, 0.05]], fauche: [[0.2, -0.1, 0.4, 0.2], [0.94, 0.16, 0.25]] };
+const ARME2 = { haut: [[0, 0.3, 0.32, 0.25], [0.08, 0.9, -0.5]], cote: [[0.2, 0.06, 0.38, 0.25], [0.82, 0.56, 0.05]], fauche: [[0.2, -0.1, 0.4, 0.2], [0.94, 0.16, 0.25]], croc: [[0.2, -0.06, 0.38, 0], [0.62, 0.66, 0.42]] };
 /** Sa garde quand rien ne presse, propre à chaque arme : [main (de côté, depuis l'épaule, devant)], [direction]. L'épée droite devant soi, la hache en travers du corps, la lance basse. */
-const GARDE2 = { hache: [[-0.14, -0.1, 0.36], [-0.4, 0.88, 0.22]], espadon: [[-0.01, -0.34, 0.36], [-0.02, 0.94, 0.32]], lance: [[0.05, -0.27, 0.42], [0, 0.22, 0.97]] };
+const GARDE2 = { hache: [[-0.14, -0.1, 0.36], [-0.4, 0.88, 0.22]], espadon: [[-0.01, -0.34, 0.36], [-0.02, 0.94, 0.32]], lance: [[0.05, -0.27, 0.42], [0, 0.22, 0.97]], baton: [[0.03, -0.3, 0.44], [-0.62, 0.62, 0.46]], faux: [[-0.06, -0.3, 0.38], [-0.24, 0.94, 0.2]] };
 const TRAVEL = 0.42, HOLD = 0.1, DOUBLE = 0.05, H = 1 / 540;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), toward = (v, to, d) => v + clamp(to - v, -d, d);
 const ease = (q) => 1 - (1 - clamp(q, 0, 1)) ** 2, smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
@@ -484,6 +484,7 @@ export class Duel {
     if (me && him) return 'Vous vous êtes touchés en même temps.';
     if (me) return '';
     const cote = this.him.line > 0 ? 'droite' : 'gauche', r = this.reason;
+    if (r === 'dague') return 'Sa dague tenait ta lame. Attends qu’elle l’écarte.';
     if (r !== 'pare' && this.him.deux) return `Ta parade l’attendait : sa lame est passée à ${cote}. Suis-la.`;
     return r === 'pare' ? 'Garde fermée : c’était paré. Attends que sa lame baisse.' : `Sa lame venait de ${cote} : glisse vers elle.`;
   }

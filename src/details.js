@@ -30,6 +30,10 @@ export const MATIERES = {
   dunes: { '#b8824e': 'sable', '#8a5a3c': 'sable' },
   abbaye: { '#b4b2bc': 'bloc', '#8e8e9c': 'bloc', '#74758a': 'tuile' },
   pont: { '#c4beb4': 'bloc', '#a09a94': 'bloc', '#b02c26': 'peint', '#7e1e1e': 'bois', '#dca63e': 'metal', '#2f6e60': 'tuile' },
+  patio: { '#ead8bc': 'crepi', '#d8bf98': 'crepi', '#efe6d6': 'peint', '#b0583a': 'tuile', '#191a22': 'metal' },
+  lagon: { '#d8c09a': 'sable', '#a8886a': 'sable', '#7a6a3c': 'chaume', '#9a8348': 'chaume' },
+  horloge: { '#d8a040': 'metal', '#a86e28': 'metal', '#b8623a': 'metal', '#1c1d28': 'metal', '#2a2c3a': 'metal' },
+  moisson: { '#d8a04a': 'chaume', '#a86e30': 'chaume', '#cbb89c': 'crepi' },
   chapiteau: { '#d2a349': 'metal', '#e6d6b8': 'peint', '#28356e': 'peint', '#8e2434': 'peint' },
 };
 export const DETAILS = {
@@ -134,5 +138,7 @@ export const DETAILS = {
   bambous(k) { const c = { c: '#5a6a3a', f: '#a8946a' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); },
   abbaye(k) { const v = { c: '#c8983c', f: '#24468e' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); cordon(k, [[1.5, 9.4], [4.8, 8.4]], 'velours', v); cordon(k, [[-1.5, 9.4], [-4, 8.6]], 'velours', v); },
   pont(k) { const c = { c: '#b02c26', f: '#dca63e' }; cordon(k, [[2.2, -8.6], [2.2, 11.4]], 'corde', c); cordon(k, [[-2.2, -8.6], [-2.2, 10.8]], 'corde', c); },
+  patio(k) { const v = { c: '#191a22', f: '#b0202c' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); cordon(k, [[1.5, 9.2], [3.6, 8.6]], 'velours', v); cordon(k, [[-1.5, 9.2], [-3, 8.8]], 'velours', v); },
+  horloge(k) { const v = { c: '#d8a040', f: '#5a1c2c' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); cordon(k, [[1.5, 9.4], [4.4, 8.2]], 'velours', v); cordon(k, [[-1.5, 9.4], [-4, 8.2]], 'velours', v); },
   chapiteau(k) { const v = { f: '#8e2434' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); },
 };

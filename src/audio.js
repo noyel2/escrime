@@ -118,6 +118,15 @@ export const sfx = {
   lentille() { tone(98, 0.14, 0.09, 0.32, 'sine', 131); tone(196, 0.03, 0.1, 0.3, 'triangle', 262); },
   corne() { tone(87, 0.13, 0.12, 1.1, 'triangle', 84); tone(131, 0.06, 0.14, 1, 'sine', 128); },
   tonnerre() { for (let i = 0; i < 5; i++) tone(58 - i * 4, 0.14 - 0.02 * i, 0.03, 0.5 + 0.16 * i, 'sine', 30, 0.5 + i * 0.17 + Math.random() * 0.08, Math.random() - 0.5); },
+  /** Deux aciers qui se referment sur le tien, puis le glissement. */
+  dague() { for (const [f, v, d] of [[1480, 0.09, 0.22], [2310, 0.05, 0.3], [3270, 0.03, 0.2]]) tone(f, v, 0.001, d, 'triangle', f * 0.985); tone(210, 0.24, 0.001, 0.07, 'sine', 90); hiss(3600, 0.05, 0.03, 0.16, 2200, 2.2, 0.05); },
+  /** Une torche qui passe : un souffle grave et chaud, quelques crépitements. */
+  feu(k = 1) { hiss(210, 0.2 * k, 0.06, 0.2, 420, 0.7); hiss(560, 0.06 * k, 0.05, 0.16, 300, 0.8, 0.03); for (let i = 0; i < 4; i++) hiss(2400 + Math.random() * 1600, 0.022 * k, 0.001, 0.012, 1500, 1.4, 0.04 + 0.24 * Math.random(), Math.random() - 0.5); },
+  degaine() { hiss(2600, 0.075, 0.015, 0.12, 5200, 2.4); tone(2640, 0.026, 0.05, 0.3, 'sine', 2700, 0.05); tone(560, 0.05, 0.001, 0.03, 'triangle', 420); },
+  rengaine(d = 1) { hiss(4200, 0.04, 0.12, Math.max(0.2, d * 0.7), 2000, 2.6, d * 0.1); },
+  clic() { tone(980, 0.11, 0.001, 0.03, 'triangle', 720); tone(2150, 0.045, 0.001, 0.04, 'sine', 2050, 0.012); tone(190, 0.1, 0.001, 0.05, 'sine', 120); },
+  canne() { tone(310, 0.05, 0.001, 0.04, 'triangle', 190); tone(860, 0.014, 0.001, 0.02, 'sine', 700); },
+  crochet() { tone(120, 0.4, 0.002, 0.16, 'sine', 62); for (const [f, v] of [[1240, 0.06], [1870, 0.035]]) tone(f, v, 0.001, 0.26, 'triangle', f * 0.94); hiss(1900, 0.09, 0.02, 0.4, 900, 2, 0.05); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },
   tap() { tone(420, 0.06, 0.002, 0.06, 'triangle'); },
 };
