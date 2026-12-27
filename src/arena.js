@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { eclat, ECLAT } from './eclat.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, mesh } from './shapes.js';
@@ -98,10 +99,10 @@ const glsl = (c) => { const q = new THREE.Color(c); return `vec3(${q.r.toFixed(4
 function parquet(near, H, lamps = []) {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, stage);
+    Object.assign(s.uniforms, stage, eclat);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; uniform vec2 uFoyer; uniform float uOn; uniform vec3 uStripL,uStripR,uWave,uWaveC; float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+      varying vec3 vW; uniform vec2 uFoyer; uniform float uOn; uniform vec3 uStripL,uStripR,uWave,uWaveC; float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);} ${ECLAT}
       float gap(float f,float w,float a){return 1.-smoothstep(w,w+a,min(f,1.-f));}`)
       .replace('#include <color_fragment>', `
       ${H.stone ? `
@@ -115,7 +116,7 @@ function parquet(near, H, lamps = []) {
       float d = length(vec2(vW.x/${near ? '2.7' : '4.2'}, max(0.,abs(vW.z)-5.)/3.4)), pool = exp(-d*d*1.3)*(.62+.38*exp(-pow(max(0.,abs(vW.z-uFoyer.x)-uFoyer.y)/3.6,2.)));
       diffuseColor.rgb = wood*(.05+.95*pool)*(.35+.65*uOn); vec3 P = vW, REF = vec3(0.); ${reflets(lamps, H.stone ? 0.5 : 0.85)}`)
       .replace('#include <emissivemap_fragment>', `
-      totalEmissiveRadiance += REF*(.3+wood)*(.75+.5*h)*(.3+.7*uOn); float ends = smoothstep(8.4,7.2,abs(vW.z)), sl = exp(-abs(vW.x+1.15)*${near ? '5.' : '1.1'}), sr = exp(-abs(vW.x-1.15)*${near ? '5.' : '1.1'}); float gloss = .8+.4*h;
+      float eP = ecPiste(P); totalEmissiveRadiance += (.06+wood)*uEc*uEk.x*eP*eP*.5; REF = allume(REF, 1.2*ecFront(P)); totalEmissiveRadiance += REF*(.3+wood)*(.75+.5*h)*(.3+.7*uOn); float ends = smoothstep(8.4,7.2,abs(vW.z)), sl = exp(-abs(vW.x+1.15)*${near ? '5.' : '1.1'}), sr = exp(-abs(vW.x-1.15)*${near ? '5.' : '1.1'}); float gloss = .8+.4*h;
       totalEmissiveRadiance += (uStripL*sl + uStripR*sr)*ends*gloss*${near ? '.3' : '.05'};
       float ring = length(vec2(vW.x,vW.z-uWave.x)); totalEmissiveRadiance += uWaveC*uWave.z*exp(-pow((ring-uWave.y)*1.5,2.))*gloss*.55;`);
   };
@@ -179,7 +180,7 @@ export function buildArena(scene, small, id = 'arene') {
 
   // Projecteurs : douches blanches sur la piste, éventail au fond de la salle
   if (H.rig) for (const s of [-1, 1]) box(0.1, 0.1, 18.4, black, s * 2.4, 7.02, 0.8);
-  const lamps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 16), new THREE.MeshBasicMaterial({ color: '#fff6e4', fog: false }), 16); for (let i = 0; i < 16; i++) lamps.setMatrixAt(i, M.makeTranslation(i % 2 ? 2.4 : -2.4, 6.92, -6.2 + floor(i / 2) * 2)); lamps.frustumCulled = false; if (H.rig) root.add(lamps);
+  const lamps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 16), new THREE.MeshBasicMaterial({ color: '#fff6e4', fog: false }), 16), lampes16 = lamps.material; for (let i = 0; i < 16; i++) lamps.setMatrixAt(i, M.makeTranslation(i % 2 ? 2.4 : -2.4, 6.92, -6.2 + floor(i / 2) * 2)); lamps.frustumCulled = false; if (H.rig) root.add(lamps);
   const ray = (r0, r1, len) => { const g = new THREE.CylinderGeometry(r0, r1, len, 24, 1, true).translate(0, -len / 2, 0); return g; };
   const beamM = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#fff') }, o: { value: o } },
     vertexShader: 'varying float t;varying vec3 n,e;void main(){t=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}',
@@ -202,7 +203,7 @@ export function buildArena(scene, small, id = 'arene') {
 
   let shown = '';
   return {
-    root, H,
+    root, H, lampes: lampes,
     /** On quitte la salle : tout ce qui n'était qu'à elle est rendu. */
     dispose() { root.removeFromParent(); root.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); },
     round(f, foe) {
@@ -231,7 +232,7 @@ export function buildArena(scene, small, id = 'arene') {
       for (let i = 0; i < 2; i++) { joy[i] = Math.max(0, joy[i] - dt * 0.55); const u = i ? crowdU.uHim : crowdU.uMe; u.value += (Math.min(1, joy[i]) - u.value) * Math.min(1, dt * 7); }
       house += ((party ? 1 : mode === 'fight' ? 0.62 : still || mode === 'replay' ? 0.12 : 0.7) - house) * Math.min(1, dt * 3);
       crowdU.uDim.value = 0.07 + (0.13 + H.glow) * house * on + 0.1 * h; crowdU.uRim.value = 0.07 + 0.13 * house; crowdU.uGlow.value.copy(hue).multiplyScalar(h * 0.75);
-      led.color.setScalar(0.35 + 0.65 * house); stage.uOn.value = on;
+      led.color.setScalar(0.35 + 0.65 * house).lerp(hue, 0.75 * h); wire.color.set(H.wire).lerp(hue, Math.min(1, h * 1.3)); lampes16.color.set('#fff6e4').lerp(hue, Math.min(1, h * 1.3)); stage.uOn.value = on;
       showers.forEach((b, i) => { const u = b.material.uniforms; u.o.value = (0.1 + 0.02 * sin(time0 * 0.6 + i)) * on * (0.55 + 0.45 * house) + 0.1 * h; u.c.value.copy(WARM).lerp(hue, Math.min(1, h * 1.4)); });
       fan.forEach((b, i) => { const { k, side } = b.userData, open = 0.16 + 0.42 * h + 0.05 * sin(time0 * 0.23 + i * 1.7) * (1 - h) + 0.12 * h * sin(time0 * 5 + i), u = b.material.uniforms; if (side) b.rotation.set(PI + k * open * 1.3, 0, -0.12); else b.rotation.set(PI + 0.1, 0, -k * open * 1.3);
         u.o.value = (party ? 0.13 : 0.05 + 0.03 * house) * (1 - calm * 0.8) + 0.42 * h; u.c.value.copy(COLD).lerp(hue, Math.min(1, h * 1.5)); });

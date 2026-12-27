@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Duel, REACH, TOUCHES, PISTE } from '../src/duel.js';
 import { BLADE, Sword, cross, closest, len, sub } from '../src/steel.js';
-import { FOES, CAST, soften } from '../src/foes.js';
+import { FOES, CAST, soften, durcir, forme } from '../src/foes.js';
 import { bots, bout } from './bots.js';
 
 const make = (o = {}, rng = () => 0.5) => { const ev = [], d = new Duel({ ...FOES[2], chain: 0, trick: 0, slip: 0, follow: 0, ...o }, (t, x) => ev.push([t, x || {}]), rng); d.calm = true; d.guard = 0; return [d, ev]; };
@@ -100,6 +100,15 @@ test('le point ne ment jamais : quand c’est à toi, taper touche, chez tous le
 test('il charge : reculer esquive presque jusqu’au bout, et la première fois le temps attend', () => {
   for (const f of CAST) for (const part of [0.9, 0.5, 0.15]) { const [d, ev] = make(f); at(d, 3); d.me.gx = -1; d.attack('fleche', 1, 1, 0); assert.ok(d.charge); until(d, () => d.slowT > 0); until(d, () => d.slowT < d.slowFull * part); d.dash(-1); run(d, 1); assert.ok(!last(ev)?.him, `${f.name} ${part}`); }
   const d = new Duel(FOES[1], () => {}); d.lecon = { esquive: true }; d.enGarde(); d.me.z = -1.5; d.him.z = 1.5; d.me.gx = -1; d.attack('fleche', 1, 1, 0); for (let i = 0; i < 700; i++) d.tick(1 / 60); assert.ok(d.slowT > 0 && !d.over); d.dash(-1); for (let i = 0; i < 40; i++) d.tick(1 / 60); assert.ok(!d.over); assert.equal(d.lecon.esquive, false);
+});
+test('une parade vive l’ouvre, une parade tardive sauve sans plus ; le premier adversaire pardonne', () => {
+  const joue = (f, part) => { const [d, ev] = make({ ...f, chain: 0 }); d.calm = false; d.guard = undefined; at(d, 2.5); d.next = 9; d.ouvT = 9; d.me.gx = -1; d.me.b = -0.5; d.attack('fente', 1, 1, 0); Object.assign(d.him, { fake: false, trick: false }); until(d, () => d.slowT > 0); until(d, () => d.slowT < d.slowFull * part); hold(d, 1); until(d, () => has(ev, 'parade') || d.over); hold(d, 0); d.tick(1 / 60); return [d, ev]; };
+  const fort = CAST.find((f) => f.id === 'corbeau'), [a] = joue(fort, 0.85), [b, ev] = joue(fort, 0.3), [c] = joue(FOES[0], 0.3); assert.equal(a.atoi, 'riposte'); assert.equal(b.atoi, ''); assert.ok(has(ev, 'repris') && !b.over); assert.equal(c.atoi, 'riposte');
+});
+test('le jeu suit ta forme : écraser le durcit, perdre le détend, et il reste jouable', () => {
+  assert.equal(forme(0, 5, 1), 1); assert.equal(forme(2, 5, 4), 2); assert.equal(forme(3, 2, 5), 1); assert.equal(forme(5, 5, 0), 5); assert.equal(forme(undefined, 0, 5), 0);
+  for (const f of CAST) { const d = durcir(f, 5); assert.ok(d.window < f.window && d.tell < f.tell && d.tempo[0] > 0); assert.deepEqual(durcir(f, 0), f); }
+  const g = Array.from({ length: 30 }, () => bout(durcir(CAST.find((f) => f.id === 'odile'), 5), bots.bon)); assert.ok(g.filter((x) => x.won).length > 18);
 });
 test('le temps ralentit et repart sans à-coup', () => {
   const [d] = make(); at(d, 2.6); attack(d, 1); let p = 1, saut = 0; for (let i = 0; i < 400 && !d.over; i++) { d.tick(1 / 120); saut = Math.max(saut, Math.abs(d.cours - p)); p = d.cours; if (d.slowT > 0 && d.slowT < d.slowFull * 0.5) hold(d, 1); } assert.ok(saut < 0.35, `${saut}`);

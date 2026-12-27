@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { eclat, lampes, bords } from './eclat.js';
 import { V, mesh } from './shapes.js';
 import { NIGHT, stage, buildArena } from './arena.js';
 import { buildMonde } from './monde.js';
@@ -38,9 +39,8 @@ export function buildWorld(scene, small, first = 'arene') {
   mesh(new RoundedBoxGeometry(W, 0.06, 14.6, 4, 0.028), top, piste, V(0, 0.07, 0)).castShadow = false;
   const strips = [-1, 1].map((s) => { const m = new THREE.MeshBasicMaterial({ color: '#fff', fog: false }); const b = mesh(new THREE.CapsuleGeometry(0.016, 14.4, 6, 12), m, scene, V(s * (W / 2 + 0.085), 0.075, 0), [Math.PI / 2, 0, 0]); b.castShadow = b.receiveShadow = false; return m; });
 
-  // La touche s'allume partout de la même façon : quatre faisceaux tombent sur la piste, dans la couleur de qui a marqué
-  let eclat = 0; const teinteT = new THREE.Color('#fff'), feu = { c: { value: teinteT }, o: { value: 0 } }, cone = new THREE.CylinderGeometry(0.1, 1.15, 7.4, 24, 1, true).translate(0, -3.7, 0), feuM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: feu, vertexShader: 'varying float t;varying vec3 n,e;void main(){t=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float o;varying float t;varying vec3 n,e;void main(){float f=abs(dot(normalize(n),normalize(e)));gl_FragColor=vec4(c,o*pow(t,.8)*f*f);}' });
-  const faisceaux = [[-2.6, 4.6], [2.6, 4.6], [-2.8, 1.2], [2.8, 1.2]].map(([x, dz]) => { const b = mesh(cone, feuM, scene, V(x, 7.2, 0), [0, 0, x > 0 ? -0.3 : 0.3]); b.castShadow = b.receiveShadow = false; b.userData.dz = dz; return b; });
+  // La touche : ce sont les lampes du lieu et les bords de la piste qui s'allument, dans la couleur de qui a marqué
+  let force = 0, depuis = 9; const feu = bords(scene);
   const pur = new THREE.Color(PURE), lum = { hemi: 1, key: 1, rim: 1 }; let on = 1, goal = 1, glow = 0, foc = 0, noir = 1; const side = [new THREE.Color(PURE), new THREE.Color(PURE)];
   return {
     /** Monte une salle en coulisse, invisible ; les trois dernières restent debout. */
@@ -58,7 +58,7 @@ export function buildWorld(scene, small, first = 'arene') {
     score: (...a) => arena.score(...a), cheer: (...a) => arena.cheer(...a), lighten() { light = true; for (const a of built.values()) a.lighten(); }, gold: (v) => arena.gold(v),
     vise(...a) { arena.vise?.(...a); },
     lamp(me, him) { arena.lamps(me, him); side.forEach((q, i) => q.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : pur)); },
-    strike(me, him, z, k) { glow = k; arena.strike(me && him ? '#ffffff' : me ? '#1fe57c' : '#ff2d3f', z, k); eclat = k; teinteT.set(me && him ? '#ffffff' : me ? '#1fe57c' : '#ff2d3f'); },
+    strike(me, him, z, k) { glow = k; arena.strike(me && him ? '#ffffff' : me ? '#1fe57c' : '#ff2d3f', z, k); force = k; depuis = 0; eclat.uEk.value.z = z; lampes(arena.lampes); eclat.uEc.value.set(me && him ? '#ffffff' : me ? '#1fe57c' : '#ff2d3f'); },
     /** Les filets de lumière de la piste prennent une autre couleur (ou retrouvent la leur). */
     teinte(q) { pur.set(q || arena.H.filet || PURE); side.forEach((x) => x.copy(pur)); },
     /** Noir de scène : on ne voit que des silhouettes ; puis la lumière tombe d'un coup. */
@@ -68,7 +68,8 @@ export function buildWorld(scene, small, first = 'arene') {
       on += (Math.min(goal, 0.12 + 0.88 * noir) - on) * Math.min(1, dt * (goal > on ? 14 : 5)); const h = arena.update(dt, mode, on), tense = mode === 'slow' || mode === 'bind';
       hemi.intensity = 0.4 * lum.hemi * (0.15 + 0.85 * on); scene.environmentIntensity = 0.16 * (0.1 + 0.9 * on); key.intensity = 3.2 * lum.key * on * (1 - 0.16 * foc); glow += ((tense ? 1.6 : 1) - glow) * Math.min(1, dt * 4);
       rim.color.copy(tint.rim).lerp(side[0], 0.55 * h); rim.intensity = 2.2 * lum.rim * glow * (0.35 + 0.65 * on) + 1.6 * h; rim2.color.copy(tint.rim2).lerp(side[0], 0.7 * h); rim2.intensity = 1.1 * (0.2 + 0.8 * on) + 1.4 * h;
-      eclat = Math.max(0, eclat - dt * 0.7); { const f = Math.min(1, eclat) ** 1.2; feu.o.value = 0.42 * f; faisceaux.forEach((b) => { b.visible = f > 0.01; b.position.z = z + b.userData.dz; }); key.color.copy(tint.key).lerp(teinteT, 0.5 * f); hemi.color.set(arena.H.sky).lerp(teinteT, 0.6 * f); hemi.intensity += (arena.H.gens ? 0.22 : 0.55) * f; }
+      force = Math.max(0, force - dt * 0.62); depuis += dt; const f = Math.min(1, force) ** 1.3 * Math.min(1, depuis * 14); eclat.uEk.value.x = f; eclat.uEk.value.y = depuis * 62; feu.o.visible = f > 0.004; feu.T.value = depuis; feu.e.material.uniforms.h.value = innerHeight;
+      if (f > 0) { key.intensity *= 1 - 0.38 * f; for (const [q, n] of [[rim, 3.4], [rim2, 3]]) { q.color.lerp(eclat.uEc.value, Math.min(1, 1.5 * f)); q.intensity += n * f; } }
       strips.forEach((m, i) => { m.color.lerp(c.copy(side[i]).multiplyScalar(0.55 + 0.45 * on), Math.min(1, dt * 12)); }); stage.uStripL.value.copy(strips[0].color); stage.uStripR.value.copy(strips[1].color);
       stage.uFoyer.value.x += (z - stage.uFoyer.value.x) * Math.min(1, dt * 5); stage.uFoyer.value.y = 1.3; key.position.set(-2.6, 7.4, z - 2.9); key.target.position.set(0, 0.5, z); rim.position.set(3.6, 4.4, z + 6); rim.target.position.set(0, 1, z); rim2.position.set(-6, 2.6, z + 3); rim2.target.position.set(0, 1, z);
     },

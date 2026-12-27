@@ -107,8 +107,8 @@ function rai(root, l, color, k) { for (const [x, y, z, L, w] of l) { const m = l
 
 /** Bâtit le relief d'une salle dans `root`. Rend ce qui la fait vivre. */
 export function relief(root, id, { e, z, w }) {
-  const S = SALLES[id]; if (!S) return null; const D = { e, z, w }, lum = S.lum(D), vit = [], api = { house: 1 }; let k = kit(9, 0), d, jour, touche;
+  const S = SALLES[id]; if (!S) return null; const D = { e, z, w }, lum = S.lum(D), vit = [], api = { house: 1 }; let k = kit(9, 0), d, jour;
   // En trois temps, pour que l'écran respire entre deux
-  const todo = root.userData.todo ||= []; todo.push(() => S.batir(k, D), () => { d = k.bake(lum); k = null; }, () => { [jour, touche] = pose(root, { ...d, parts: quartiers(d) }, true); d = null; vit.push(halos(root, lum.lamps), ...(S.vie?.({ root }, D) || [])); });
-  return { lamps: lum.lamps, vit(t, house, on, hue, h) { if (!jour) return; loin.value.setRGB(0.86, 0.86, 0.92); const q = (0.62 + 0.38 * house) * (0.08 + 0.92 * on); jour.value = q; touche.value.copy(hue).multiplyScalar(h * 0.35); api.house = q; for (const f of vit) f?.(t, 900, api); } };
+  const todo = root.userData.todo ||= []; todo.push(() => S.batir(k, D), () => { d = k.bake(lum); k = null; }, () => { jour = pose(root, { ...d, parts: quartiers(d) }, true); d = null; vit.push(halos(root, lum.lamps), ...(S.vie?.({ root }, D) || [])); });
+  return { lamps: lum.lamps, vit(t, house, on, hue, h) { if (!jour) return; loin.value.setRGB(0.86, 0.86, 0.92); const q = (0.62 + 0.38 * house) * (0.08 + 0.92 * on); jour.value = q; api.house = q; for (const f of vit) f?.(t, 900, api); } };
 }

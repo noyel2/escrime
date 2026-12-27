@@ -5,7 +5,7 @@ import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
 import { closest, mix } from './steel.js';
 import { Duel, BOTTES, REACH } from './duel.js';
-import { FOES, CAST, soften, castOf } from './foes.js';
+import { FOES, CAST, soften, durcir, forme, castOf } from './foes.js';
 import TAILLES from './affiches/tailles.json';
 import { BOSS, bossOf } from './boss.js';
 import { BossDuel } from './legende.js';
@@ -173,6 +173,7 @@ function events(type, x = {}) {
   else if (type === 'baisse') { sfx.open(); buzz(8); foe.springs.sink.v += 0.7; foe.springs.lean.v -= 0.8; }
   else if (type === 'ferme') sfx.garde(1, 0);
   else if (type === 'pique') { sfx.whoosh(0.35); punch = Math.max(punch, 0.6); hero.springs.lean.v += 4; }
+  else if (type === 'repris') call('Un peu tard', 0.5);
   else if (type === 'missed') { if (!x.parried) call('Trop court', 0.5); }
   else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'degage') { buzz(12); punch = 0.4; hero.springs.yaw.v -= x.line * 3; } }
   else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.07; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
@@ -253,7 +254,7 @@ function launch(f, o) {
   posted = false; $('#affiche').classList.remove('on');
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
-  world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(soften(f, store.get().lost?.[f.id]));
+  world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); duel.enGarde(); board(); world.lamp(false, false); if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
@@ -264,7 +265,7 @@ function salute() {
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
   mode = 'end'; hush(); $('#board').hidden = true; const f = rival, st = duel.stats, s = store.get(), { o } = bout;
-  store.set({ lost: { ...s.lost, [f.id]: won ? 0 : (s.lost?.[f.id] || 0) + 1 } }); if (won) sfx.crowd(1.4 * world.loud);
+  store.set({ forme: forme(s.forme, ...duel.score), lost: { ...s.lost, [f.id]: won ? 0 : (s.lost?.[f.id] || 0) + 1 } }); if (won) sfx.crowd(1.4 * world.loud);
   const r = bout.tournoi ? career.encaisse(career.resultat(won, { parades: st.parades, echange: st.echange, recu: duel.score[1], bag: bout.bag })) : o.legende ? career.legende(won, f.id) : career.rapide(won); r.bottes = bout.bottes;
   $('#etitle').textContent = r.titre ? 'Titre !' : r.legende ? 'Légendaire' : won ? 'Victoire' : r.repechage ? 'Repêchage' : 'Défaite';
   $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`;
@@ -489,9 +490,8 @@ const fx = $('#fx'), g = fx.getContext('2d'); let fxr = 1;
 const toScreen = (v) => { const p = v.clone().project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; };
 const stroke = (c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
 /** La touche : un éclat blanc, un filet de lumière qui traverse l'image, et la salle prend un instant la couleur de la lampe. */
-function touche(q, [x, y], mine, u) {
-  const W = innerWidth, H = innerHeight, out = (1 - q) ** 2, c = mine ? '40,235,125' : '255,60,60', k = still ? 0.4 : 1; g.save(); g.globalCompositeOperation = 'lighter';
-  const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.56); v.addColorStop(0, `rgba(${c},0)`); v.addColorStop(1, `rgba(${c},${0.6 * out * k})`); g.fillStyle = v; g.fillRect(0, 0, W, H);
+function touche(q, [x, y], u) {
+  const W = innerWidth, k = still ? 0.4 : 1; g.save(); g.globalCompositeOperation = 'lighter';
   const r = (50 + 120 * Math.sqrt(q)) * u, h = g.createRadialGradient(x, y, 0, x, y, r), a = (1 - q) ** 3 * k; h.addColorStop(0, `rgba(255,250,238,${a})`); h.addColorStop(0.25, `rgba(255,226,180,${0.4 * a})`); h.addColorStop(1, 'rgba(255,200,140,0)'); g.fillStyle = h; g.fillRect(x - r, y - r, 2 * r, 2 * r);
   const l = W * (0.25 + 0.6 * Math.sqrt(q)); for (const [w, o] of [[7 * u, 0.22], [1.6 * u, 0.95]]) { const s = g.createLinearGradient(x - l, 0, x + l, 0); s.addColorStop(0, 'rgba(255,240,215,0)'); s.addColorStop(0.5, `rgba(255,248,235,${o * a})`); s.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = s; g.fillRect(x - l, y - w * (1 - q) / 2, 2 * l, w * (1 - q)); }
   g.restore();
@@ -512,7 +512,7 @@ function overlay(dt, now) {
   if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
-  if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.mine && plaie ? saignee() : flash.p), flash.mine, u);
+  if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.mine && plaie ? saignee() : flash.p), u);
   veil = ease(veil, !fight ? 0 : duel.slowT > 0 ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
   if (veil > 0.02) {                                        // le ralenti se voit : deux bandes noires, l'image se vide de ses couleurs
     const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);

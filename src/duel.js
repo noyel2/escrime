@@ -5,6 +5,7 @@ export const REACH = 2.3, PISTE = 7, TOUCHES = 5, NEAR = 1.6, FAR = 0.8;
 const WALK = { forward: 2.3, back: 2.6, accel: 15 }, DASH = { time: 0.27, fwd: 0.95, back: 1.1, wait: 0.42 };
 /** Le moment de vérité : à quelle vitesse coule le temps, et jusqu'où on peut encore rompre (part du délai restante). */
 export const MOMENT = { flow: 0.13, suit: 0.42, dodge: 0.06, pres: 0.13, riposte: 0.55, faille: 0.75, lecon: 0.012 };
+const mix1 = (a, b, k) => a + (b - a) * k;
 const TRAVEL = 0.42, HOLD = 0.1, DOUBLE = 0.05, H = 1 / 540;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), toward = (v, to, d) => v + clamp(to - v, -d, d);
 const ease = (q) => 1 - (1 - clamp(q, 0, 1)) ** 2, smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
@@ -50,7 +51,7 @@ export class Duel {
   get agite() { return this.wild > 2.6; }
   /** Le bras revient encore : il ne peut pas repartir. */
   get lourd() { const { me } = this; return me.state === 'recover' && me.t < 0.28 || me.state === 'parried' && me.t < Math.min(me.lourd || 0.62, me.dur); }
-  get atoi() { const { me, him } = this; return this.over || this.bind || me.state === 'lunge' || this.lourd || this.slowT > 0 || this.agite ? '' : this.open && (him.state === 'parried' || me.hot > 0) ? 'riposte' : this.faille ? 'faille' : ''; }
+  get atoi() { const { me, him } = this; return this.over || this.bind || me.state === 'lunge' || this.lourd || this.slowT > 0 || this.agite || him.tenu && (him.state === 'parried' || him.state === 'recover') ? '' : this.open && (him.state === 'parried' || me.hot > 0) ? 'riposte' : this.faille ? 'faille' : ''; }
   /** Il charge de loin : le geste montré est l'esquive (parer marche aussi). */
   get charge() { const { him } = this; return him.kind === 'fleche' && (him.state === 'prep' || him.state === 'lunge'); }
   /** La toute première fois devant ce coup-là : le temps attend. */
@@ -59,6 +60,8 @@ export class Duel {
   get fer() { return this.foe.lien >= 0.45; }
   /** Sa garde est tombée : c'est là qu'une attaque passe. */
   get faille() { const { him } = this; return !this.over && !this.bind && him.state === 'guard' && !him.plan && him.hi < -0.45; }
+  /** Sa dureté, de 0 (il laisse le temps) à 1 (il n'en laisse aucun) : tout ce qui te presse en découle. */
+  get rude() { return clamp((1.12 - this.foe.window) / 0.42, 0, 1) ** 0.72; }
   chance(p) { return this.rng() < p; }
   pause() { const [a, b] = this.foe.tempo; return a + this.rng() * (b - a); }
   go(p, state, dur = 0, x) { Object.assign(p, { state, dur, t: 0, clear: false }, x); }
@@ -98,7 +101,7 @@ export class Duel {
   glide(p, i, dt) { if (!p.vide && !p.perce && p.t > p.dur * 0.62 && !p.sword.pin && p.bladeT > 0.12 && this.gap > NEAR + 0.2 && (this.bodies[1 - i].parts[0][2][2] - p.sword.t[2]) * p.dir > 0) p.z += p.dir * 2.6 * dt; }
   /** En pleine attaque, changer de côté : la pointe plonge sous sa lame. */
   degage() {
-    const { me } = this; if (me.state !== 'lunge' || me.t > me.dur * 1.05 || me.feints > 1 || this.wild > 1.6) return false;
+    const { me } = this; if (me.state !== 'lunge' || me.t > me.dur * 1.05 || me.feints > 1 || this.wild > 1.3) return false;
     const early = !this.him.plan?.on;                                       // avant qu'il ait bougé, la feinte ne trompe personne
     me.line = -me.line; me.dip = 1; me.feints++; me.t = Math.min(me.t, me.dur * 0.42); this.clash(); this.plan(true, early); this.emit('degage', { line: me.line }); return true;
   }
@@ -120,7 +123,7 @@ export class Duel {
     const { me } = this;
     const rompre = dir < 0 && this.slowT > 0, juste = rompre && this.slowT > this.slowFull * MOMENT.dodge;
     if (this.over || !rompre && (me.cool > 0 || me.state !== 'guard')) return false;
-    if (juste) { this.lecon[this.charge ? 'esquive' : 'pare'] = false; Object.assign(this.him, { vide: true, trick: false, budget: 0 }); }      // rompre à temps : son élan est déjà parti, il finit dans le vide
+    if (juste) { this.vive(); this.lecon[this.charge ? 'esquive' : 'pare'] = false; Object.assign(this.him, { vide: true, trick: false, budget: 0 }); }      // rompre à temps : son élan est déjà parti, il finit dans le vide
     this.go(me, 'dash', DASH.time, { way: dir, cool: DASH.wait, v: dir * 2 }); if (dir > 0) me.jumpT = 0.6;
     this.emit('dash', { dir, esquive: juste && !!this.him.vide }); return true;
   }
@@ -142,21 +145,21 @@ export class Duel {
     line = line || (Math.abs(me.b) > 0.25 ? -Math.sign(me.b) : mine ? -mine : this.chance(0.5) ? 1 : -1);
     if (chain === null) { chain = 0; while (chain < 2 && this.chance(foe.chain * 0.75 ** chain)) chain++; if (kind === 'fleche') chain = 0; }
     if (kind !== 'riposte') this.reason = ''; if (kind !== 'suite') this.assauts = (this.assauts || 0) + 1;
-    this.go(him, 'prep', foe.tell * k * (kind === 'fleche' ? 1.25 : 1), { kind, line, chain, fake: !this.calm && kind === 'fente' && !this.lecon.pare && this.chance(this.face && this.fakes < 2 && foe.feinte > 0.05 ? 0.6 : foe.feinte), ouvert: false, hiW: this.calm || !this.chance(foe.nuance) ? 0 : this.chance(0.5) ? 0.7 : -0.7, want: line * 0.75, trick: !this.lecon.pare && kind !== 'fleche' && this.chance(this.calm ? foe.trick : foe.trick * 0.5), plan: null, fast: true, baisse: 0 });
+    this.go(him, 'prep', foe.tell * k * (kind === 'fleche' ? 1.25 : 1), { kind, line, chain, fake: !this.calm && kind === 'fente' && !this.lecon.pare && this.chance(this.face && this.fakes < 2 && foe.feinte > 0.05 ? 0.6 : foe.feinte), ouvert: false, hiW: this.calm || !this.chance(foe.nuance) ? 0 : this.chance(0.5) ? 0.7 : -0.7, want: line * 0.75, trick: !this.lecon.pare && kind !== 'fleche' && this.chance(this.calm ? foe.trick : foe.trick * mix1(0.4, 1.7, this.rude)), plan: null, fast: true, baisse: 0 });
     // Chaque coup a son tempo : franc, vif, ou lourd et retenu
     him.tempo = this.calm ? 0 : [0, 0, 1, 2][Math.floor(this.rng() * 4)];
     if (mine === line) him.dip = 1;                                     // il passe dessous pour changer de ligne
     this.emit('prepare', { line, kind });
   }
   /** Il relâche sa garde : plus il est fort, plus c'est rare et bref. */
-  ouvre() { const { him, foe } = this; this.assauts = 0; this.ouvT = 0.9 + 1.7 * foe.guard + 8 * Math.max(0, Math.min(1, foe.guard) - 0.89) + 0.8 * this.rng(); him.baisse = clamp(1.4 - 0.62 * foe.guard, 0.6, 1.3); this.emit('baisse', {}); }
+  ouvre() { const { him, foe } = this; this.assauts = 0; this.ouvT = 0.9 + 1.7 * foe.guard + 1.8 * this.rude + 8 * Math.max(0, Math.min(1, foe.guard) - 0.89) + (0.8 + 2 * this.rude) * this.rng(); him.baisse = clamp(1.4 - 0.62 * foe.guard, 0.6, 1.3) * mix1(1, 0.62, this.rude); this.emit('baisse', {}); }
   think(dt) {
     const { him, foe, me } = this;
     // Il baisse sa garde : un vrai moment, franc et tenu, où il ne fait rien d'autre. C'est ton tour
     if (him.baisse > 0) { him.v = toward(him.v, 0, 14 * dt); him.hiW = -0.85; him.want = him.b; him.fast = true; this.next = Math.max(this.next, 0.35); if (me.state !== 'lunge' && (him.baisse -= dt) <= 0) { him.hiW = 0; this.emit('ferme', {}); } return; }
     if (!him.plan?.on && (this.moodT -= dt) <= 0) { this.moodT = 1.3 + this.rng() * 1.3; this.mood = this.face ? 0 : (this.rng() - 0.42) * 0.95; if (this.chance(0.42)) { him.want = (him.want > 0 ? -1 : 1) * 0.55; him.fast = true; } him.hiW = this.chance(foe.nuance * 0.35) ? 0.6 : 0; }
     if (this.calm) { him.v = toward(him.v, 0, 12 * dt); return; }
-    const du = this.assauts >= (foe.guard > 0.9 ? 4 : 3), d = this.gap - (du ? REACH + 0.35 : foe.reach + foe.dist + this.mood * foe.dance), max = foe.speed * 1.7;
+    const du = this.assauts >= 3 + Math.round(3 * this.rude), d = this.gap - (du ? REACH + 0.35 : foe.reach + foe.dist + this.mood * foe.dance), max = foe.speed * 1.7;
     him.v = toward(him.v, me.charge > 0 || me.state === 'lunge' ? 0 : clamp(-d * 5, -max, max * 0.9 * clamp((4.2 - him.z) / 1.5, 0, 1)), 13 * dt);
     if (me.state === 'lunge') return;      // tu attaques : c'est ton tour, il se défend
     if (((this.ouvT -= dt) <= 0 || du) && !him.plan && him.sword.grip > 0.6 && this.gap < REACH + FAR - 0.05 && this.gap > NEAR + 0.2) { this.ouvre(); return; }
@@ -169,11 +172,13 @@ export class Duel {
   }
 
   // --- Le temps -----------------------------------------------------------------
+  /** Lire tôt l'ouvre ; lire au dernier moment te sauve, sans plus. Plus il est fort, plus il faut être vif. */
+  vive() { this.him.tenu = !this.calm && !this.apprend && this.slowT > 0 && this.slowT < this.slowFull * 0.72 * this.rude; }
   /** Le bon geste, fait à temps : la lame part fermer la ligne, un demi-pas en arrière lui en laisse la place. */
   lire() {
     if (this.agite && !this.apprend) return;      // la lame part dans tous les sens : ce n'est pas une parade
     const { me, him } = this; if (me.state === 'lunge' || him.vide || !this.threat) return;
-    him.lu = true; this.lecon[this.charge ? 'esquive' : 'pare'] = false; Object.assign(me, { gx: him.line, gy: 0, gT: 0, slip: clamp(0.3 - 0.12 * (this.gap - 1.9), 0.12, 0.3) }); this.emit('rompt', { line: him.line });
+    this.vive(); him.lu = true; this.lecon[this.charge ? 'esquive' : 'pare'] = false; Object.assign(me, { gx: him.line, gy: 0, gT: 0, slip: clamp(0.3 - 0.12 * (this.gap - 1.9), 0.12, 0.3) }); this.emit('rompt', { line: him.line });
   }
   /** Il a vu partir une attaque simple et sa parade est lancée : elle ne passera pas. Une feinte, si. */
   get prevue() { const { me, him } = this; return me.state === 'lunge' && !!him.plan?.on && !him.plan.again && !me.feints; }
@@ -188,11 +193,11 @@ export class Duel {
       if (this.slowT > 0) {
         // Le bon geste relance le temps d'un coup ; le mauvais le presse, mais laisse une chance de se reprendre
         const side = input.held && Math.abs(input.hand) > 0.36 ? Math.sign(input.hand) : 0, acted = side === him.line || this.sure || me.state !== this.slowAt;
-        if (side && side !== him.line && side !== this.slowBad) { if (!this.apprend) this.slowT = Math.min(this.slowT, this.slowFull * (this.wild > 2.2 ? 0 : 0.5)); this.faute = him.line; this.emit('faux', {}); } this.slowBad = side; if (this.apprend) this.slowT = Math.max(this.slowT, this.slowFull * 0.5);      // la première fois, le temps attend
+        if (side && side !== him.line && side !== this.slowBad) { if (!this.apprend) this.slowT = Math.min(this.slowT, this.slowFull * (this.wild > 2.2 ? 0 : mix1(0.5, 0.25, this.rude))); this.faute = him.line; this.emit('faux', {}); } this.slowBad = side; if (this.apprend) this.slowT = Math.max(this.slowT, this.slowFull * 0.5);      // la première fois, le temps attend
         if ((this.slowT -= d) <= 0 || acted || this.over || !this.threat) { if (side === him.line) this.lire(); else if (!acted) this.tard = 0.1; this.slowT = 0; this.slowWait = 0.05; this.emit('slow', { on: false, acted }); }
       } else if (this.tard > 0 && this.threat && !him.lu && input.held && input.hand * him.line > 0.36) { this.tard = 0; this.lire(); }      // un cheveu trop tard : on ne chipote pas
       else if ((this.tard -= d, this.slowWait -= d) <= 0 && !this.over && this.threat && !this.sure && !him.vide && me.state !== 'lunge' && him.t > him.dur * [0.24, 0.34, 0.2][him.tempo || 0] && him.t < him.dur * 0.55 && (!him.moments || him.moments < 2 && him.line !== him.vuL)) {
-        this.slowT = this.slowFull = Math.max(0.7, 2.5 * foe.window - 1.05) * (this.wild > 2.2 ? 0.6 : 1) * (him.moments ? 0.85 : 1) * [1, 0.85, 1.12][him.tempo || 0]; him.moments++; him.vuL = him.line; this.slowAt = me.state; this.slowBad = input.held && Math.abs(input.hand) > 0.36 ? Math.sign(input.hand) : 0; this.emit('slow', { on: true, line: him.line, tempo: him.tempo || 0, kind: him.kind, encore: him.moments > 1 });
+        this.slowT = this.slowFull = mix1(1.25, 0.32, this.rude) * (this.wild > 2.2 ? 0.6 : 1) * (him.moments ? mix1(0.9, 0.72, this.rude) : 1) * [1, 0.85, 1.12][him.tempo || 0]; him.moments++; him.vuL = him.line; this.slowAt = me.state; this.slowBad = input.held && Math.abs(input.hand) > 0.36 ? Math.sign(input.hand) : 0; this.emit('slow', { on: true, line: him.line, tempo: him.tempo || 0, kind: him.kind, encore: him.moments > 1 });
       }
       if (!this.slowT && this.avalider && !me.sword.pin && !(him.plan?.on && me.bladeT < 0.12) && !this.prevue && me.t > me.dur * 0.3) {
         // C'était à toi : même si son fer traîne sur le chemin, la pointe passe
@@ -289,14 +294,14 @@ export class Duel {
       if (him.t < him.dur) return;
       if (this.gap > foe.reach + (him.kind === 'fleche' ? 2.4 : 0.95)) { this.go(him, 'guard'); this.next = 0.2 + this.rng() * 0.4; return; }
       if (Math.sign(me.b) === him.line && Math.abs(me.b) > 0.3 && this.chance(Math.max(0, foe.follow - 0.5) * 0.5)) { him.line = -him.line; him.want = him.line * 0.75; him.fast = true; him.dip = 1; }      // ta lame l'attend : il change de ligne
-      this.go(him, 'lunge', foe.travel * (him.kind === 'fleche' ? 1.3 : 1) * [1, 0.9, 1.15][him.tempo || 0], { budget: him.kind === 'fleche' ? 2.6 : 0.75, full: clamp((this.gap - 1.5) / 0.6, 0.3, 1), met: false, vide: false, lu: false, moments: 0, v: 0 }); this.emit('foeLunge', { line: him.line, kind: him.kind });
+      this.go(him, 'lunge', foe.travel * (him.kind === 'fleche' ? 1.3 : 1) * [1, 0.9, 1.15][him.tempo || 0], { budget: him.kind === 'fleche' ? 2.6 : 0.75, full: clamp((this.gap - 1.5) / 0.6, 0.3, 1), met: false, vide: false, lu: false, moments: 0, v: 0, tenu: false }); if (!this.calm && !this.lecon.pare && him.kind !== 'fleche' && me.gx === him.line && this.chance(0.75 * this.rude)) him.trick = true; this.emit('foeLunge', { line: him.line, kind: him.kind });
     } else if (s === 'lunge') {
       const go = Math.min(Math.max(0, this.gap - (REACH - 0.14 + foe.reach - 2.4)), him.budget, 9 * dt); if (!him.clear) { him.z -= go; him.budget -= go; }
       if (!him.clear) this.glide(him, 1, dt);
       if (him.trick && him.t > him.dur * 0.5) { him.trick = false; him.lu = false; if (me.gx !== him.line || him.met) return; him.line = -him.line; him.want = him.line * 0.75; him.dip = 1; him.t = him.dur * 0.3; this.emit('change', { line: him.line }); }
       if (him.t >= him.dur + HOLD) {
         if (him.met) return this.parried();
-        this.go(him, 'recover', foe.recover * (him.vide ? 1.25 : 0.9)); Object.assign(me, { hot: 1.4, bonus: 'esquive' }); this.emit('foeShort');
+        this.go(him, 'recover', him.tenu ? 0.5 : foe.recover * (him.vide ? 1.25 : 0.9)); Object.assign(me, { hot: him.tenu ? 0 : 1.4, bonus: 'esquive' }); this.emit('foeShort');
       }
     } else {
       if (him.t > him.dur * 0.6) him.z = Math.min(him.z + 1.4 * dt, Math.max(him.z, me.z + foe.reach + 0.3));
@@ -310,7 +315,7 @@ export class Duel {
     this.stats.parades++; this.tire(me, -0.3); this.tire(him, 0.1); if (late) this.stats.eclairs++; Object.assign(me, { hot: 1.3, bonus: this.phrase > 4 ? 'contreRiposte' : late ? 'parfaite' : 'riposte' });
     this.emit('parade', { line: Math.sign(him.sword.t[0]) || 1, late, n: this.phrase });
     // Une parade l'ouvre TOUJOURS. S'il a de la suite dans les idées, il ne repart que si tu laisses passer ta chance
-    this.go(him, 'parried', foe.recover * (him.chain > 0 ? 0.8 : 0.95), { ouvert: false });
+    this.go(him, 'parried', him.tenu ? 0.5 : foe.recover * (him.chain > 0 ? 0.8 : 0.95) * mix1(1, 0.75, this.rude), { ouvert: false }); if (him.tenu) { me.hot = 0; this.emit('repris', {}); }
   }
 
   // --- Le fer contre fer -------------------------------------------------------------

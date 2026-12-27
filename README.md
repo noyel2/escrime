@@ -8,7 +8,9 @@ Deux gestes, une seule règle :
 - **Il charge de loin : tire vers le bas.** Tu recules, il finit dans le vide. Parer marche aussi.
 - **Un petit point s'allume sur lui : tape,** n'importe où. Après ta parade, ton esquive, ou quand il baisse sa lame. La touche part d'un seul élan.
 
-Quand tu marques, tout le lieu s'allume en vert ; quand c'est lui, en rouge.
+Quand tu marques, les lampes du lieu et les bords de la piste passent au vert ; quand c'est lui, au rouge. La lumière est dans le décor : rien n'est peint sur l'écran.
+
+Plus il est fort, moins il laisse de temps : une parade vive l'ouvre, une parade tardive te sauve sans plus, et il change de côté si tu te couvres trop tôt. Gagner largement durcit les suivants, perdre les détend.
 
 On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
 
