@@ -95,8 +95,8 @@ export const sfx = {
   tambourin() { for (const f of [5200, 6400, 7800]) tone(f, 0.014, 0.001, 0.07, 'triangle'); hiss(420, 0.06, 0.001, 0.03, 260); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   /** De vraies lames sur de la vraie glace (src/sons) : quatre poussées, jamais deux fois la même de suite, et le freinage. */
-  patin(k = 1) { if (!ctx || ctx.currentTime - lameT < 0.3) return; lameN = (lameN + 1 + Math.floor(Math.random() * 3)) % 4; lame(lameN, 0.34 * k, 0.94 + Math.random() * 0.12); },
-  freine() { lame(4, 0.55, 0.92 + Math.random() * 0.1); },
+  patin(k = 1) { if (!ctx || ctx.currentTime - lameT < 0.3) return; lameN = (lameN + 1 + Math.floor(Math.random() * 3)) % 4; lame(lameN, 0.11 * k, 0.94 + Math.random() * 0.12); },
+  freine() { lame(4, 0.19, 0.92 + Math.random() * 0.1); },
   /** Le silence de la pluie, puis la première goutte. */
   silence() { tone(1568, 0.026, 0.004, 0.9, 'sine', 1560); tone(2349, 0.012, 0.004, 0.7); },
   goutte() { tone(880, 0.09, 0.001, 0.07, 'sine', 1760); tone(1320, 0.035, 0.001, 0.09, 'sine', 2500, 0.03); },
