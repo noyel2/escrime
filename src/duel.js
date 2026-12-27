@@ -12,6 +12,8 @@ const mix1 = (a, b, k) => a + (b - a) * k;
 const ARME = { haut: [[0, 0.3, 0.12, 0.35], [0.1, 0.95, -0.4]], cote: [[0.24, 0.04, 0.24, 0], [0.85, 0.5, -0.22]], fauche: [[0.26, -0.1, 0.24, 0], [1, 0.16, 0.05]] };
 /** La même chose quand on tient l'arme à deux mains : les poings restent devant le corps, jamais dans le masque. */
 const ARME2 = { haut: [[0, 0.3, 0.32, 0.25], [0.08, 0.9, -0.5]], cote: [[0.2, 0.06, 0.38, 0.25], [0.82, 0.56, 0.05]], fauche: [[0.2, -0.1, 0.4, 0.2], [0.94, 0.16, 0.25]] };
+/** Sa garde quand rien ne presse, propre à chaque arme : [main (de côté, depuis l'épaule, devant)], [direction]. L'épée droite devant soi, la hache en travers du corps, la lance basse. */
+const GARDE2 = { hache: [[-0.14, -0.1, 0.36], [-0.4, 0.88, 0.22]], espadon: [[-0.01, -0.34, 0.36], [-0.02, 0.94, 0.32]], lance: [[0.05, -0.27, 0.42], [0, 0.22, 0.97]] };
 const TRAVEL = 0.42, HOLD = 0.1, DOUBLE = 0.05, H = 1 / 540;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), toward = (v, to, d) => v + clamp(to - v, -d, d);
 const ease = (q) => 1 - (1 - clamp(q, 0, 1)) ** 2, smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
@@ -292,6 +294,7 @@ export class Duel {
     me.z = Math.min(me.z + me.v * dt * (me.state === 'guard' ? 1 : 0.55), Math.max(me.z, him.z - NEAR));
   }
   stepHim(dt) {
+    if (this.foe.deux) { const { him: h, me: m } = this, q = h.state === 'guard' && m.state !== 'lunge' && !this.bind && !(h.baisse > 0) && h.hi > -0.3 && !this.over ? 1 : 0; h.leve = toward(h.leve ?? 1, q, dt * (q ? 4 : 15)); }      // au repos l'arme se redresse ; au premier danger elle retombe en ligne
     const { him, foe, me } = this, s = him.state;
     // Il a lu la feinte : sa lame revient d'abord à l'intérieur, et ne ferme qu'une fois la tienne remontée
     if (him.plan?.again && !him.plan.on && me.dip > 0.35) { him.plan.t = Math.max(him.plan.t, dt * 1.5); him.want = -me.line * 0.25; him.hiW = -0.7; him.fast = true; }
@@ -383,6 +386,7 @@ export class Duel {
     const { sh, arm } = this.bodies[i], other = this.bodies[1 - i].parts, { L } = p.sword, { dir, b, dip, lx: line, A } = p, coupe = i ? p.coupe : '', W = coupe && p.state === 'lunge' ? 1 : p.W; if (i && p.plante) return this.fiche(p, sh);
     const hi = p.hi - 0.35 * (1 - p.stam) * (1 - A), trunk = other[0];
     const deux = i && this.foe.deux, x0 = dir * (deux ? 0.04 : 0.1) * (1 - Math.abs(b)) + (deux ? 0.21 : K.hand) * b, h0 = [x0, sh[1] - (deux ? 0.2 : 0.16) + K.low * hi, sh[2] + dir * ((deux ? 0.47 : 0.36) - 0.1 * W)], d0 = unit([K.tip * L / BLADE * b - x0, 0.3 - (p === this.me && this.threat ? K.flat : 0) + 0.1 * W + K.tilt * hi * (hi < 0 ? 1.25 : 0.8), dir * 0.94]);
+    if (deux && p.leve > 0) { const [gh, gd] = GARDE2[deux], q = p.leve; h0.splice(0, 3, ...mix(h0, [gh[0] + 0.06 * b, sh[1] + gh[1], sh[2] + dir * gh[2]], q)); d0.splice(0, 3, ...unit(mix(d0, unit([gd[0] + 0.16 * b, gd[1], dir * gd[2]]), q))); }
     if (coupe && W > 0) { const [ah, ad] = (deux ? ARME2 : ARME)[coupe], q = Math.min(1, W); h0.splice(0, 3, ...mix(h0, [sh[0] * ah[3] + line * ah[0], sh[1] + ah[1], sh[2] + dir * ah[2]], q)); d0.splice(0, 3, ...unit(mix(d0, unit([line * ad[0], ad[1], dir * ad[2]]), q))); }      // une lame qui coupe s'arme loin : au-dessus de la tête, ou de côté
     const aim = mix(trunk[1], trunk[2], 0.7 - 0.35 * Math.max(0, -hi)); if (hi > 0.25) aim.splice(0, 3, ...mix(aim, other[1][1], smooth(0.25, 0.8, hi))); else if (hi < -0.6) aim.splice(0, 3, ...mix(aim, mix(other[2][1], other[2][2], 0.3), smooth(0.6, 0.95, -hi))); const near = clamp((len(sub(aim, sh)) - 1.15) / 0.4, 0, 1) * (A > 0 && p.tight || 1); aim[0] += line * (K.aim * near * (1 - smooth(0.25, 0.7, Math.abs(hi))) + 0.15 * near * (1 - smooth(0.1, 0.65, A)));
     if (i && A > 0) { const large = near * (1 - smooth(0.6, 1, A)) * (p.wide ?? 1); aim[0] += line * (coupe === 'haut' ? 0 : coupe === 'fauche' ? 0.95 : K.large) * large; if (coupe === 'haut' && p.vide) { const q = smooth(0.35, 1, A); aim[1] += (0.02 - aim[1]) * q; aim[2] += (sh[2] + dir * (0.5 + L * 0.42) - aim[2]) * q; } }

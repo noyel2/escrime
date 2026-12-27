@@ -528,7 +528,7 @@ export class Fencer {
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
     const hl = this.lames ? LAME : 0, an = 0.085 + hl, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
-    const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ar = V(lerp(-0.07, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
+    const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ec = (w.ecart || 0) * (1 - 0.6 * L), ar = V(lerp(-0.07 - ec, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 + ec - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
 
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
     const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.61 - w.wide - 0.78 * L) * 0.16;
@@ -537,7 +537,7 @@ export class Fencer {
       (0.02 + (this.weapon.prise ? 0.07 : 0) + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up - 0.2 * J.lean * jw);
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
     // À deux mains, on ne se tient pas de profil : la poitrine fait face, les deux épaules viennent devant, et le buste suit les mains
-    const prise = this.weapon.prise, car = prise ? (1 - T) * (1 - G) * (1 - C) : 0; if (prise) { const h1 = this.steel > 0 && this.sword ? this.sword.h : hip, a0 = Math.atan2(h1.x - hip.x, Math.max(0.3, h1.z - hip.z)), a = clamp(a0 * (a0 < 0 ? 0.75 : 0.6) - 0.06, -0.5, 0.42) + 0.12 * AR; this.face = lerp(this.face ?? a, a, 1 - Math.exp(-13 * dt)); }
+    const prise = this.weapon.prise, car = prise ? (1 - T) * (1 - G) * (1 - C) : 0; if (prise) { const h1 = this.steel > 0 && this.sword ? this.sword.h : hip, a0 = Math.atan2(h1.x - hip.x, Math.max(0.3, h1.z - hip.z)), a = clamp(a0 * (a0 < 0 ? 0.75 : 0.6) - 0.06, -0.5, 0.42) + 0.12 * AR + (w.face || 0) * (1 - 0.5 * AR); this.face = lerp(this.face ?? a, a, 1 - Math.exp(-13 * dt)); }
     const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
     const yaw0 = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop, yaw = lerp(yaw0, 0.3 + this.face * 0.55, car);
     const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw + gl.A * (0.15 * Math.max(0, gl.D) - 0.1 * Math.min(0, gl.D)) - 0.16 * gl.stop;
@@ -558,7 +558,8 @@ export class Fencer {
     for (const k of ['R', 'L']) { const n = slip[k].length(), d = n > 1e-5 ? slip[k].transformDirection(tip).multiplyScalar(n) : slip[k], m = this.bones[BONES.indexOf('clav' + k)].matrix.copy(this.bones[1].matrix); m.elements[12] += d.x; m.elements[13] += d.y; m.elements[14] += d.z; SH[k] = K(R['sh' + k]).add(d); }
 
     // Jambes : la pointe se lève à la fente et le talon se pose ; le talon arrière pousse
-    for (const [k, a, pole, turn, f] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T - 0.6 * (fr.p || 0) + 0.95 * gl.stop, fr], ['L', al, V(lerp(1, 0.18, Math.max(up, gl.A)), 0.1, lerp(0.35, 1, Math.max(up, gl.A))), lerp(1.35, 0.3, Math.max(up, gl.A * 0.92)) + 0.6 * (fl.p || 0), fl]]) {
+    const cv = (w.jambe || 0) * (1 - 0.55 * L);      // chevalier, bûcheron : la jambe arrière regarde devant, comme celle de quelqu'un qui marche
+    for (const [k, a, pole, turn, f] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T - 0.6 * (fr.p || 0) + 0.95 * gl.stop, fr], ['L', al, V(lerp(1, 0.18, Math.max(up, gl.A, cv * 0.8)), 0.1, lerp(0.35, 1, Math.max(up, gl.A, cv * 0.8))), lerp(1.35, 0.3, Math.max(up, gl.A * 0.92, cv * 0.7)) + 0.6 * (fl.p || 0), fl]]) {
       const hp = P(R['hp' + k]), [kn, end, ref] = bend(hp, a, R.thigh, R.shin, pole);
       this.put('thigh' + k, hp, kn, ref); this.put('shin' + k, kn, end, ref);
       const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe = k === 'R' ? (f.heel ? -0.6 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) - 0.4 * back * clamp(L * 3, 0, 1) + tip0 * 9 : 0.5 * sw + tip0 * 7 + 0.3 * poise * (1 - gl.A), pousse = (f.p || 0) * 0.3 + (this.patins ? f.y * 2.2 : 0);
@@ -658,8 +659,8 @@ export class Fencer {
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
     if (mainG) { const up = th.clone().addScaledVector(mainG.q, -th.dot(mainG.q)); if (up.lengthSq() < 0.02) up.set(0, 1, 0).addScaledVector(mainG.q, -mainG.q.y); up.normalize(); const Q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(mainG.q), up, mainG.q)); this.handL.quaternion.slerp(Q1, mainG.k); this.handL.position.addScaledVector(mainG.q, 0.045 * mainG.k); }
-    { const w = this.tranche || 0; this.tranche0 = lerp(this.tranche0 || 0, w, 1 - Math.exp(-15 * dt)); wpn.rotation.z = wpn.prise || o.sword?.kind === 'cimeterre' ? this.tranche0 : 0; wpn.position.z = lerp(wpn.position.z, (J.glis || 0) * jw, 1 - Math.exp(-12 * dt)); }
-    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time); this.serre = !!mainG && mainG.k > 0.55; this.libre();
+    { const w = this.tranche || 0; this.tranche0 = lerp(this.tranche0 || 0, w, 1 - Math.exp(-15 * dt)); wpn.rotation.z = wpn.prise || o.sword?.kind === 'cimeterre' ? this.tranche0 : 0; wpn.position.z = lerp(wpn.position.z, (J.glis || 0) * jw, 1 - Math.exp(-12 * dt)); if (wpn.prise && jw) wpn.rotation.z = lerp(wpn.rotation.z, J.tr || 0, jw); }
+    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time); this.serre = !!mainG && mainG.k > 0.96; this.libre();
     if (!this.serre) this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5 || !!this.lampe; this.porte(dt); if (!this.serre) this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
@@ -671,13 +672,13 @@ export class Fencer {
   }
   /** Tenir à deux mains : le manche se place là où les deux bras l'atteignent, devant le corps. La main libre glisse, l'arme se rapproche ; on ne lâche que dans un geste voulu. */
   deuxMains(hand, point, J, jw, dt) {
-    const pr = this.weapon.prise; if (!pr) return; const { R, o: { build: b } } = this, sL = this.now.SH.L, sR = this.now.SH.R, max = 0.955 * (R.up + R.fore), tient = J.wL * jw > 0.35 && !(J.deux > 0.5) ? 0 : 1; this.deux = this.deux === undefined ? tient : this.deux + clamp(tient - this.deux, -2.8 * dt, 2.8 * dt); if (this.deux < 0.001) { this.glisse2 = pr[0]; return; }
-    const at = (s) => hand.clone().addScaledVector(point, s - 0.045), loin = (s) => at(s).distanceTo(sL); let s = pr[0];
-    if (loin(s) > max) { let a = pr[0], c = pr[1]; for (let i = 0; i < 8; i++) { const m = (a + c) / 2; if (loin(m) > max) a = m; else c = m; } s = c; } this.glisse2 = this.glisse2 === undefined ? s : lerp(this.glisse2, s, 1 - Math.exp(-14 * dt));
+    const pr = this.weapon.prise; if (!pr) return; const { R, o: { build: b } } = this, sL = this.now.SH.L, sR = this.now.SH.R, max = 0.955 * (R.up + R.fore), gz = this.weapon.position.z, bout = gz - this.weapon.talon, pr0 = Math.min(pr[1], Math.max(bout + 0.075, (J.pres || 0) * jw > 0.5 ? pr[1] : -9, lerp(pr[0], pr[2], smooth(Math.max(0.8 * this.wind, this.arm))))), tient = J.wL * jw > 0.35 && !(J.deux > 0.5) ? 0 : 1; this.deux = this.deux === undefined ? tient : this.deux + clamp(tient - this.deux, -2.8 * dt, 2.8 * dt); if (this.deux < 0.001) { this.glisse2 = pr[0]; return; }
+    const at = (s) => hand.clone().addScaledVector(point, s - 0.045), loin = (s) => at(s).distanceTo(sL); let s = pr0;
+    if (loin(s) > max) { let a = pr0, c = pr[1]; for (let i = 0; i < 8; i++) { const m = (a + c) / 2; if (loin(m) > max) a = m; else c = m; } s = c; } this.glisse2 = this.glisse2 === undefined ? s : lerp(this.glisse2, s, 1 - Math.exp(-14 * dt));
     const h0 = hand.clone(), k = smooth(this.deux), z = V(0, 0, 1).transformDirection(this.now.tip); z.y = 0; z.normalize();
     for (let i = 0; i < 4; i++) {
       const g = at(this.glisse2), d = g.clone().sub(sL), l = d.length(); if (l > max) hand.addScaledVector(d, (max - l) / l);
-      const e = Math.max(this.dansLeCorps(at(this.glisse2), b.fore * 0.95), this.dansLeCorps(at(-this.weapon.talon + 0.06), 0.03), this.dansLeCorps(at(0), b.fore)); if (e > 0) hand.addScaledVector(z, e);
+      const e = Math.max(this.dansLeCorps(at(this.glisse2), b.fore * 0.95), this.dansLeCorps(at(bout + 0.06), 0.03), this.dansLeCorps(at(0), b.fore)); if (e > 0) hand.addScaledVector(z, e);
       const r = hand.clone().addScaledVector(point, -0.045).sub(sR), m = r.length(); if (m > max) hand.addScaledVector(r, (max - m) / m);
     }
     const off = hand.clone().sub(h0), n = off.length(); if (n > 0.2) off.multiplyScalar(0.2 / n); hand.copy(h0).addScaledVector(off, k);

@@ -140,7 +140,7 @@ export class BossDuel extends Duel {
       const suit = n < this.vagues ? 1 : 0; super.attack(kind, k * 1.32 * Math.max(0.68, 0.89 ** (n - 1)), this.cote, suit); Object.assign(him, { fake: false, trick: false, chain: suit, tempo: 0, coupe }); this.elan = 1.36 * Math.max(0.8, 0.94 ** (n - 1)); this.ligne = this.cote; this.coteT = 0.9 + this.rng(); this.emit('don', { id, don, volte: n, cote: this.cote }); return;
     }
     if (don === 'torvald') coupe = neuf && !sage && this.chance(this.haut ? 0.45 : 0.68) ? 'haut' : 'cote';
-    else if (don === 'aldric') { const r = this.rng(); coupe = neuf && !sage && r < 0.34 ? 'haut' : r < 0.82 ? 'cote' : ''; }
+    else if (don === 'aldric') coupe = neuf && !sage && this.chance(0.36) ? 'haut' : 'cote';      // un paladin tranche, il ne pique pas
     else coupe = neuf && !sage && !this.haut && this.chance(0.42) ? 'fauche' : '';
     const lourd = this.haut = LOURD.includes(coupe); super.attack(kind, k * (coupe === 'fauche' ? 1.75 : lourd ? 1.4 : coupe ? 1.12 : 1), line, lourd ? 0 : chain); him.coupe = coupe;
     if (coupe) { this.ligne = him.line; Object.assign(him, { trick: false }); this.elan = coupe === 'fauche' ? 1.4 : (lourd ? 1.28 : 1.16) - 0.03 * Math.min(1.6, this.rude); } if (lourd) { him.fake = false; him.tempo = 0; this.emit('don', { id, don, arme: coupe, cote: him.line }); }

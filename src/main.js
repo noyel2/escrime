@@ -111,7 +111,7 @@ function bulle(p) { const m = bulles[nextBulle++ % bulles.length]; m.position.co
 function monter(dt) { for (const m of bulles) if (m.visible) { const u = m.userData; if ((u.t += dt) > u.life) { m.visible = false; continue; } const q = u.t / u.life; m.position.y += (0.35 + 0.7 * q) * dt; m.position.x += Math.sin(u.t * 7 + u.p) * 0.12 * dt; m.scale.setScalar(u.r * Math.min(1, q * 6) * pres(m.position, 0.3, 1)); m.material.opacity = 0.42 * (1 - q); } }
 /** L'acrobate : sa pirouette et son salto s'ajoutent à l'image, d'un bloc ; la simulation, elle, n'en sait rien. */
 /** Au repos, les grandes armes se portent haut : c'est là qu'on les voit. */
-const LEVE = { torvald: 0.72, aldric: 0.5, leila: 0.42 };
+const LEVE = { leila: 0.42 };
 let saltoT = 0, tourT = 0, plieT = 0, plieS = 1, penche = 0, monte = 0, monteV = 0; const GIVRE = ['#ffffff', '#cfeeff', '#9ad8ff'], M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4();
 let gravT = 0;
 /** La cavalière tourne autour de toi : le duel reste droit dans la simulation, et tout le groupe pivote à l'image, l'œil avec lui. C'est le monde qui défile. */
@@ -475,7 +475,7 @@ function animate(dt, time) {
     m.root.rotation.y = Math.PI + 0.12 - slide * 1.4 + spin; m.root.position.set(-slide * 1.6, FLOOR, 1); m.target.set(0.3, 1.3, 3); m.swing(dt); m.update(time, dt); m.root.updateMatrixWorld(true); return;
   }
   hero.root.visible = foe.root.visible = true;
-  { const h = duel.him; foe.tranche = h.coupe && h.coupe !== 'haut' && ['prep', 'lunge'].includes(h.state) ? -h.line * Math.PI / 2 : 0; const lv = LEVE[duel.don] && mode === 'fight' && !duel.over && h.state === 'guard' && duel.me.state !== 'lunge' && !duel.bind && !(h.hi < -0.3) && !h.baisse ? LEVE[duel.don] : 0; foe.leve = ease(foe.leve || 0, lv, lv > (foe.leve || 0) ? 5 : 16, dt); foe.lat = (duel.thetaV || 0) * Math.max(1.2, h.z - duel.me.z); }
+  { const h = duel.him; foe.tranche = h.coupe && h.coupe !== 'haut' && ['prep', 'lunge'].includes(h.state) ? -h.line * Math.PI / 2 : duel.foe.deux === 'hache' ? (h.state === 'guard' ? 1.35 * (h.leve ?? 1) : h.state === 'prep' ? 0.85 : h.plante ? 0.75 : 0.45) : 0; const lv = LEVE[duel.don] && mode === 'fight' && !duel.over && h.state === 'guard' && duel.me.state !== 'lunge' && !duel.bind && !(h.hi < -0.3) && !h.baisse ? LEVE[duel.don] : 0; foe.leve = ease(foe.leve || 0, lv, lv > (foe.leve || 0) ? 5 : 16, dt); foe.lat = (duel.thetaV || 0) * Math.max(1.2, h.z - duel.me.z); }
   const { me, him } = duel, hail = mode === 'salute'; if (hail) saluteT += dt; else if (duel.over) overT += dt;
   const T = duel.over && mode === 'fight' ? lastTouch : null, joy = overT > 0.36 ? 1 : 0, wins = [T?.me && !T.him, T?.him && !T.me];
   // Le corps d'abord, puis l'acier entre ces deux corps, puis les bras qui tiennent l'acier
