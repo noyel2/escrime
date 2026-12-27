@@ -1,5 +1,6 @@
 // Une salle qui retient son souffle : pas, acier, sonnerie. Tout est synthétisé.
-let ctx, out, veil, noise;
+import PATIN from './sons/patin.mp3';
+let ctx, out, veil, noise, glace, lameT = -1, lameN = 0;
 export let muted = false;
 export function setMuted(m) { muted = m; if (out) out.gain.value = m ? 0 : 0.6; }
 export function unlock() {
@@ -9,6 +10,7 @@ export function unlock() {
     out = ctx.createGain(); veil = ctx.createBiquadFilter(); veil.type = 'lowpass'; veil.frequency.value = 18000; out.connect(veil).connect(ctx.createDynamicsCompressor()).connect(ctx.destination); setMuted(muted);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    ctx.decodeAudioData(Uint8Array.from(atob(PATIN.split(',')[1]), (c) => c.charCodeAt(0)).buffer, (b) => { glace = b; }, () => {});
     ctx.resume?.().catch(() => {});
   } catch { ctx = null; }
 }
@@ -25,6 +27,10 @@ function hiss(f, v, a, d, to = f, q = 1.2, t = 0, pan = 0) {
   if (!ctx) return; const [g, n, e] = env(v, a, d, t, pan), s = ctx.createBufferSource(), b = ctx.createBiquadFilter();
   s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, n); b.frequency.exponentialRampToValueAtTime(to, n + a + d);
   s.connect(b).connect(g); s.start(n, Math.random()); s.stop(e);
+}
+function lame(i, v, vite) {
+  if (!ctx || !glace) return; const s = ctx.createBufferSource(), g = ctx.createGain(); lameT = ctx.currentTime;
+  s.buffer = glace; s.playbackRate.value = vite; g.gain.value = v; s.connect(g).connect(out); s.start(0, i + 0.02, 0.95);
 }
 let mesureV = -1;
 export const sfx = {
@@ -88,9 +94,9 @@ export const sfx = {
   cymbale() { for (const f of [3170, 4230, 5610, 7090]) tone(f, 0.022, 0.001, 0.4, 'triangle', f * 0.99); hiss(7200, 0.1, 0.001, 0.16, 6000, 0.7); },
   tambourin() { for (const f of [5200, 6400, 7800]) tone(f, 0.014, 0.001, 0.07, 'triangle'); hiss(420, 0.06, 0.001, 0.03, 260); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
-  /** La lame du patin : un trait de glace, clair et court ; et le freinage, qui racle. */
-  patin(k = 1) { tone(1240, 0.016 * k, 0.05, 0.3, 'triangle', 1720); tone(2480, 0.008 * k, 0.06, 0.26, 'sine', 3300); hiss(5200, 0.022 * k, 0.05, 0.2, 7000, 2.4); },
-  freine() { hiss(4200, 0.13, 0.004, 0.17, 2100, 0.9); tone(1900, 0.03, 0.004, 0.16, 'triangle', 900); tone(140, 0.12, 0.003, 0.1, 'sine', 80); },
+  /** De vraies lames sur de la vraie glace (src/sons) : quatre poussées, jamais deux fois la même de suite, et le freinage. */
+  patin(k = 1) { if (!ctx || ctx.currentTime - lameT < 0.3) return; lameN = (lameN + 1 + Math.floor(Math.random() * 3)) % 4; lame(lameN, 0.34 * k, 0.94 + Math.random() * 0.12); },
+  freine() { lame(4, 0.55, 0.92 + Math.random() * 0.1); },
   /** Le silence de la pluie, puis la première goutte. */
   silence() { tone(1568, 0.026, 0.004, 0.9, 'sine', 1560); tone(2349, 0.012, 0.004, 0.7); },
   goutte() { tone(880, 0.09, 0.001, 0.07, 'sine', 1760); tone(1320, 0.035, 0.001, 0.09, 'sine', 2500, 0.03); },
