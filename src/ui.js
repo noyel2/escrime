@@ -25,6 +25,8 @@ export const ecus = (n) => `<span class="or">${num(n)}${ECU}</span>`;
 export const ecusson = (niv) => { const [, c] = blason(niv); return `<svg viewBox="0 0 32 36" class="blason" aria-hidden="true"><path d="M3 3h26v15c0 8-6 12.500-13 15.500C9 30.500 3 26 3 18z" fill="${c}" stroke="#ffffffb0" stroke-width="2"/><text x="16" y="21.500" text-anchor="middle" font-size="14.500" font-weight="800" fill="#12141b">${niv}</text></svg>`; };
 
 /** h : { career, tap, view(nom), hero(tenue d'essai ou null), foe(tireur ou null), hall(id), assaut(), rapide(choix), soon(tenues) } */
+// Tous les textes possibles, empilés et invisibles sauf un : le cadre a la taille du plus long et ne bouge jamais
+const pile = (cl, vu, tous) => `<div class="pile"><div class="${cl}">${vu}</div>${tous.filter((x) => x !== vu).map((x) => `<div class="${cl}" aria-hidden="true">${x}</div>`).join('')}</div>`;
 export function hub(h) {
   const k = h.career, S = { top: 0.5, tab: 'jouer', page: 'accueil', rayon: 'epees', vu: null, volet: 'qualites', liste: 'monde', vise: null, duel: { moi: 'moi', lui: 'gaston', salle: 'arene' }, leg: null }, c = () => k.c;
   const panel = $('#panel'), nav = $('#tabs');
@@ -54,9 +56,9 @@ export function hub(h) {
         <p class="defi">Défi : ${u.defiTxt} ${ecus(Math.round(u.cat.or * 0.6))}</p><button class="big" data-a="assaut" id="go">En garde</button>`;
     },
     legendes() {
-      const f = bossOf(S.leg ||= (BOSS.find((x) => !c().legendes[x.id] && k.ouverte(x.id)) || BOSS[0]).id), ok = k.ouverte(f.id), n = c().legendes[f.id] || 0, i = BOSS.indexOf(f), gain = COIFFES.find((x) => x.won === f.id); h.view('foe'); h.foe(f); h.hall(f.monde); h.approche([BOSS[(i + 1) % 12]]);
+      const f = bossOf(S.leg ||= (BOSS.find((x) => !c().legendes[x.id] && k.ouverte(x.id)) || BOSS[0]).id), ok = k.ouverte(f.id), i = BOSS.indexOf(f), dit = (x) => `<b>${esc(x.name)}</b>${etoiles(x.etoiles)}<p><strong>${nb(x.don)}.</strong> ${nb(x.tip)}</p>`, prix = (x) => { const v = c().legendes[x.id] || 0; return `${v ? `Vaincue ${v} fois` : `À gagner : ${COIFFES.find((y) => y.won === x.id).n}`} ${ecus(v ? 24 + 14 * x.etoiles : 160 * x.etoiles)}`; }; h.view('foe'); h.foe(f); h.hall(f.monde); h.approche([BOSS[(i + 1) % 12]]);
       return `${back('Légendes', `${k.vaincues} sur ${BOSS.length} vaincues`)}<div class="rail affiches">${BOSS.map((x) => `<button class="affiche" aria-pressed="${x === f}" aria-label="${esc(x.name)}" data-a="legende:${x.id}"><i style="${affiche(x.id)}" class="${k.ouverte(x.id) ? '' : 'cache'}"></i>${c().legendes[x.id] ? '<u>✓</u>' : k.ouverte(x.id) ? '' : `<u class="clos">${PIC.cadenas}</u>`}<b>${x.court || x.name}</b></button>`).join('')}</div>
-        <div class="face"><b>${esc(f.name)}</b>${etoiles(f.etoiles)}<p><strong>${nb(f.don)}.</strong> ${nb(f.tip)}</p></div><p class="defi">${n ? `Vaincue ${n} fois` : `À gagner : ${gain.n}`} ${ecus(n ? 24 + 14 * f.etoiles : 160 * f.etoiles)}</p>
+        ${pile('face', dit(f), BOSS.map(dit))}${pile('defi', prix(f), BOSS.map(prix))}
         <button class="big" data-a="defier" id="go" ${ok ? '' : 'disabled'}>${ok ? 'Défier' : `${PIC.cadenas} Bats ${SECRET} légendes`}</button>`;
     },
     rapide() {
