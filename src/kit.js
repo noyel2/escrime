@@ -119,17 +119,20 @@ export function quartiers({ p, i }) {
   for (let t = 0; t < n; t++) { const s = cle[t], q = w[s]++ * 3, B = box[s]; for (let e = 0; e < 3; e++) { const v = o[q + e] = i[t * 3 + e]; for (let k = 0; k < 3; k++) { const y = p[v * 3 + k]; if (y < B[k]) B[k] = y; if (y > B[k + 3]) B[k + 3] = y; } } } i.set(o);
   return box.flatMap((B, s) => nb[s] ? [[de[s] * 3, nb[s] * 3, [0, 1, 2].map((k) => (B[k] + B[k + 3]) / 2), Math.hypot(B[3] - B[0], B[4] - B[1], B[5] - B[2]) / 2]] : []);
 }
-export function pose(root, { p, c, u: uv, i, parts }) {
-  const I = new THREE.BufferAttribute(i, 1), A = [new THREE.BufferAttribute(p, 3), new THREE.BufferAttribute(c, 4, true), new THREE.BufferAttribute(uv, 2)], u = { value: 1 }, t = { value: new THREE.Color(0) }, m = matiere(u, t);
+export function pose(root, { p, c, u: uv, i, parts }, nue) {
+  const I = new THREE.BufferAttribute(i, 1), A = [new THREE.BufferAttribute(p, 3), new THREE.BufferAttribute(c, 4, true), new THREE.BufferAttribute(uv, 2)], u = { value: 1 }, t = { value: new THREE.Color(0) }, m = matiere(u, t, nue);
   for (const [a, n, q, r] of parts) { const g = new THREE.BufferGeometry(); g.setIndex(I); g.setAttribute('position', A[0]); g.setAttribute('teint', A[1]); g.setAttribute('mes', A[2]); g.setDrawRange(a, n); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...q), r); const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; root.add(o); } return [u, t];
 }
+/** Ce qui s'éloigne de la piste entre dans la pénombre, à la couleur de la nuit du lieu ; ce qui est éclairé, lui, le reste. */
+export const loin = { value: new THREE.Color('#fff') };
+export const OMBRE = 'float ombre(vec3 w){ float d = length(vec2(max(0.,abs(w.x)-1.6), max(0.,abs(w.z)-6.))); return max(smoothstep(2.6,15.,d), .75*smoothstep(2.6,8.5,w.y)); }';
 /** La matière sur la lumière : la teinte varie, et le relief accroche le jour par le haut. */
-export function matiere(u, t) {
-  const m = new THREE.MeshBasicMaterial(); m.onBeforeCompile = (s) => { s.uniforms.uJour = u; s.uniforms.uTouche = t; s.uniforms.uPile = pile;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 teint;attribute vec2 mes;varying vec3 vT;varying vec4 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = teint.rgb*teint.rgb*2.; float code = floor(teint.a*255.+.5), nu = step(7.5, mod(code,16.)); vM = vec4(mes/200., floor(code/16.), 1.-nu);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;varying vec4 vM;uniform float uJour;uniform vec3 uTouche;uniform highp sampler2DArray uPile;')
-      .replace('#include <color_fragment>', 'float ly = floor(vM.z+.5); vec2 a = texture(uPile, vec3(vM.xy, ly)).rg; float b = texture(uPile, vec3(vM.xy+vec2(.0035,.0075), ly)).g, k = step(.5, vM.w); vec3 q = vT*mix(1., clamp((.38+1.24*a.r)*(1.+2.3*(a.g-b)), .12, 2.1), k); diffuseColor.rgb = q*uJour + q*uTouche;'); };
-  m.customProgramCacheKey = () => 'maquette'; return m;
+export function matiere(u, t, nue) {
+  const m = new THREE.MeshBasicMaterial(); m.onBeforeCompile = (s) => { s.uniforms.uJour = u; s.uniforms.uTouche = t; if (!nue) s.uniforms.uPile = pile; s.uniforms.uLoin = loin;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 teint;attribute vec2 mes;varying vec3 vT;varying vec4 vM;varying float vO;' + OMBRE).replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = teint.rgb*teint.rgb*2.; float code = floor(teint.a*255.+.5), nu = step(7.5, mod(code,16.)); vM = vec4(mes/200., floor(code/16.), 1.-nu); vO = ombre((modelMatrix*vec4(position,1.)).xyz);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;varying vec4 vM;varying float vO;uniform float uJour;uniform vec3 uTouche,uLoin;' + (nue ? 'float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}' : 'uniform highp sampler2DArray uPile;'))
+      .replace('#include <color_fragment>', (nue ? 'float ly = floor(vM.z+.5), k = step(.5,vM.w), t = 1.; if (ly > 1.5 && ly < 3.5) { vec2 w = vM.xy*vec2(3.,5.); w.x += mod(floor(w.y),2.)*.5; vec2 f = fract(w); t = (.7+.5*hs(floor(w)))*(.86+.28*ns(w*7.))*(.42+.58*smoothstep(.01,.09,min(min(f.x,1.-f.x)*1.4,min(f.y,1.-f.y)))); } else if (ly < 1.5 && ly > .5 || ly > 10.5 && ly < 11.5) t = .74+.34*ns(vM.xy*vec2(3.,34.))+.2*ns(vM.xy*vec2(1.5,7.)); else if (ly > 3.5 && ly < 4.5) t = .8+.4*ns(vM.xy*22.); vec3 q = vT*mix(1., t, k);' : 'float ly = floor(vM.z+.5); vec2 a = texture(uPile, vec3(vM.xy, ly)).rg; float b = texture(uPile, vec3(vM.xy+vec2(.0035,.0075), ly)).g, k = step(.5, vM.w); vec3 q = vT*mix(1., clamp((.38+1.24*a.r)*(1.+2.3*(a.g-b)), .12, 2.1), k);') + ' q *= mix(mix(vec3(1.), uLoin, vO), vec3(1.), smoothstep(.55,1.35,max(vT.r,max(vT.g,vT.b)))); diffuseColor.rgb = q*uJour + q*uTouche;'); };
+  m.customProgramCacheKey = () => 'maquette' + !!nue; return m;
 }
 
 /** Le ciel : une toile tout autour. paint(x, W, H, az) ; az(degrés) donne l'abscisse : 0 au bout de la piste, 90 à droite de la scène, H est l'horizon. */

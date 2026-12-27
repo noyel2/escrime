@@ -112,5 +112,5 @@ export const HALLS = {
   chateau: { ...base, n: 'La cour du château', rows: [3, 2, 2], fill: 0.85, flags: 2, loud: 0.7, glow: 0.07, night: '#070b16', fog: [16, 46], stone: true, wood: ['#565c68', '#70757f'], tier: ['#1d1a1a', '#262120'], rail: '#4a3626', warm: '#ffc489', key: '#ffeed8', rim: '#a9c4ff', rim2: '#ffa45c', sky: '#a8bdf0', rig: false, decor: chateau },
   opera: { ...base, n: 'L’opéra', rows: [3, 1, 3], fill: 0.97, flags: 0.4, loud: 0.85, glow: 0.05, night: '#0a0405', wood: ['#6b3a24', '#874c30'], tier: ['#2a0d10', '#341115'], rail: '#a87a34', warm: '#ffd9a4', key: '#fff1dc', rim: '#ffd2a8', rim2: '#ff9d7a', sky: '#f5d2c4', rig: false, decor: opera },
   verriere: { ...base, n: 'La verrière', rows: [6, 5, 4], fill: 0.93, loud: 0.9, night: '#0b1524', fog: [18, 52], wood: ['#75685a', '#8d7f6e'], tier: ['#101815', '#16201c'], rail: '#2f4a40', panels: true, rig: true, warm: '#fff0d8', key: '#fff6e8', rim: '#bcd4ff', rim2: '#ffe0b4', sky: '#c3d6f8', decor: verriere },
-  arene: { ...base, n: 'L’arène', rig: true, panels: true, screen: true, beams: true },
+  arene: { ...base, n: 'L’arène', fRim: 1.45, rig: true, panels: true, screen: true, beams: true },
 };

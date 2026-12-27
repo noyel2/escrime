@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { crowdU } from './arena.js';
+import { loin, OMBRE } from './kit.js';
 import { skin, melt, limb, ball as boule, smax } from './sculpt.js';
 
 // Le peuple des Légendes : badauds, pirates, samouraïs… Des corps sculptés, des visages et des étoffes peints par la carte graphique, une pose et une carrure à chacun.
@@ -140,12 +141,13 @@ const FP = `vec3 c = vT, o = vO; float pt = floor(vI.x+.5), mo = floor(vI.y+.5),
   vec3 V = normalize(cameraPosition-vW), Hh = normalize(uDir+V); float up = n.y*.5+.5, ao = vJ.z*mix(.36,1.,smoothstep(-.95,.42,o.y+step(.5,vI.z)*.75))*occ; if (vI.z > .5) ao *= mix(.7, 1., smoothstep(-.02,-.14,o.y)); ao *= mix(1., .6, smoothstep(.56,.5,o.y)*vJ.y*step(pt,.5));
   vec3 vers = normalize(vec3(-vW.x, 1.3, clamp(vW.z,-5.,5.)-vW.z)); float pr = max(0., dot(n, vers)*.8+.2)/(1.+dot(vW.xz-vec2(0.,clamp(vW.z,-5.,5.)),vW.xz-vec2(0.,clamp(vW.z,-5.,5.)))*.028);
   vec3 L = mix(uTerre, uCiel, up)*ao*1.15 + uSol*max(0., dot(n, uDir))*vJ.w*1.1 + vL*(.22+.95*max(0., dot(n, vD)))*mix(.6,1.,ao) + uPiste*pr*mix(.35,1.,ao);
+  L = mix(L*mix(vec3(1.), uLoin, ombre(vW)), L, .25+.5*smoothstep(.1,.6,max(vL.r,vL.g)));
   float brille = (pt > 6.5 && pt < 8.5) ? 1.4 : (pt < 2.5 && pt > 1.5) ? .22 : .06; L += (uSol*vJ.w*pow(max(0.,dot(n,Hh)),24.) + vL*pow(max(0.,dot(n,normalize(vD+V))),18.))*brille; float ed = pow(1.-max(0.,dot(n,V)), 2.6);
   diffuseColor.rgb = mix(c*L*uSoir*uDim, c, lit) + (uRimC*uRim*(.3+.7*up)*(.25+c) + uGlow*.8)*ed*ao + uGlow*c*.25;`;
 function matiere(o) {
-  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, crowdU, o);
+  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { Object.assign(s.uniforms, crowdU, o); s.uniforms.uLoin = loin;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + VS).replace('#include <begin_vertex>', VN + VP + '\nvW = (modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + FS).replace('#include <color_fragment>', FP); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform vec3 uLoin;' + OMBRE + FS).replace('#include <color_fragment>', FP); };
   m.customProgramCacheKey = () => 'peuple'; return m;
 }
 const num = (c) => Math.round(c.r * 255) * 65536 + Math.round(c.g * 255) * 256 + Math.round(c.b * 255), lin = (c, k = 1) => new THREE.Color(c).multiplyScalar(k);
