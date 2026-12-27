@@ -10,7 +10,7 @@ Deux gestes, une seule règle :
 
 Quand tu marques, les lampes du lieu et les bords de la piste passent au vert ; quand c'est lui, au rouge. La lumière est dans le décor : rien n'est peint sur l'écran.
 
-Plus il est fort, moins il laisse de temps : une parade vive l'ouvre, une parade tardive te sauve sans plus, et il change de côté si tu te couvres trop tôt. Gagner largement durcit les suivants, perdre les détend.
+Plus il est fort, moins il laisse de temps : une parade vive l'ouvre, une parade tardive te sauve sans plus, et il change de côté si tu te couvres trop tôt. Les maîtres enchaînent : seule la dernière parade les ouvre. Mené au score, il se réveille. Le jeu suit ta forme (de -5 à 12) : gagner largement le durcit, perdre le détend.
 
 On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
 
