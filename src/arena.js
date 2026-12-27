@@ -96,7 +96,9 @@ function flags(list, map) {
 /** Lames de chêne fumé, vernies : la piste s'y reflète, puis tout se perd dans le noir. */
 /** Ce qu'un monde donne à entendre : il le demande ici, le jeu joue le son. */
 export const bruit = { sur: null };
-export const stage = { uCourbe: { value: 0 }, uTunnel: { value: new THREE.Vector2(1e4, 1e4) }, uOn: { value: 1 }, uStripL: { value: new THREE.Color() }, uStripR: { value: new THREE.Color() }, uWave: { value: new THREE.Vector3(0, 9, 0) }, uWaveC: { value: new THREE.Color() }, uSpot: { value: new THREE.Vector2() }, uFoyer: { value: new THREE.Vector2(0, 1) } };
+/** Ce que le duel raconte à son décor : la pluie (1 tombe, 0 suspendue), l'ombre du théâtre, le faisceau du phare (tours ; null : il tourne seul). */
+export const jeu = { pluie: 1, ombre: null, phare: null };
+export const stage = { uCourbe: { value: 0 }, uTunnel: { value: new THREE.Vector2(1e4, 1e4) }, uOn: { value: 1 }, uStripL: { value: new THREE.Color() }, uStripR: { value: new THREE.Color() }, uWave: { value: new THREE.Vector3(0, 9, 0) }, uWaveC: { value: new THREE.Color() }, uSpot: { value: new THREE.Vector2() }, uFoyer: { value: new THREE.Vector2(0, 1) }, uJeu: { value: new THREE.Vector4() } };
 const glsl = (c) => { const q = new THREE.Color(c); return `vec3(${q.r.toFixed(4)},${q.g.toFixed(4)},${q.b.toFixed(4)})`; };
 function parquet(near, H, lamps = []) {
   const m = new THREE.MeshLambertMaterial();

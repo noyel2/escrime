@@ -88,6 +88,20 @@ export const sfx = {
   cymbale() { for (const f of [3170, 4230, 5610, 7090]) tone(f, 0.022, 0.001, 0.4, 'triangle', f * 0.99); hiss(7200, 0.1, 0.001, 0.16, 6000, 0.7); },
   tambourin() { for (const f of [5200, 6400, 7800]) tone(f, 0.014, 0.001, 0.07, 'triangle'); hiss(420, 0.06, 0.001, 0.03, 260); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
+  /** La lame du patin : un trait de glace, clair et court ; et le freinage, qui racle. */
+  patin(k = 1) { tone(1240, 0.016 * k, 0.05, 0.3, 'triangle', 1720); tone(2480, 0.008 * k, 0.06, 0.26, 'sine', 3300); hiss(5200, 0.022 * k, 0.05, 0.2, 7000, 2.4); },
+  freine() { hiss(4200, 0.13, 0.004, 0.17, 2100, 0.9); tone(1900, 0.03, 0.004, 0.16, 'triangle', 900); tone(140, 0.12, 0.003, 0.1, 'sine', 80); },
+  /** Le silence de la pluie, puis la première goutte. */
+  silence() { tone(1568, 0.026, 0.004, 0.9, 'sine', 1560); tone(2349, 0.012, 0.004, 0.7); },
+  goutte() { tone(880, 0.09, 0.001, 0.07, 'sine', 1760); tone(1320, 0.035, 0.001, 0.09, 'sine', 2500, 0.03); },
+  bambou() { tone(415, 0.13, 0.001, 0.07, 'triangle', 330); tone(830, 0.05, 0.001, 0.04, 'sine', 700); tone(196, 0.09, 0.001, 0.09, 'sine', 160, 0.01); },
+  /** Les fils qui se tendent : trois pincements ; et le bois qui claque. */
+  fils() { for (const [i, f] of [659, 988, 1318].entries()) tone(f, 0.034, 0.001, 0.16, 'triangle', f * 1.012, i * 0.03); tone(1720, 0.03, 0.001, 0.03, 'triangle', 1300); },
+  bois() { tone(1180, 0.06, 0.001, 0.035, 'triangle', 900); tone(1460, 0.04, 0.001, 0.03, 'triangle', 1100, 0.055); },
+  /** Le phare : la grande lentille qui passe ; la corne de brume ; le tonnerre, loin. */
+  lentille() { tone(98, 0.14, 0.09, 0.32, 'sine', 131); tone(196, 0.03, 0.1, 0.3, 'triangle', 262); },
+  corne() { tone(87, 0.13, 0.12, 1.1, 'triangle', 84); tone(131, 0.06, 0.14, 1, 'sine', 128); },
+  tonnerre() { for (let i = 0; i < 5; i++) tone(58 - i * 4, 0.14 - 0.02 * i, 0.03, 0.5 + 0.16 * i, 'sine', 30, 0.5 + i * 0.17 + Math.random() * 0.08, Math.random() - 0.5); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },
   tap() { tone(420, 0.06, 0.002, 0.06, 'triangle'); },
 };

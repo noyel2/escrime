@@ -157,6 +157,10 @@ function makeHead(o) {
 // ---------------------------------------------------------------- Masque
 /** Motif peint sur le treillis : chaque tireur a le sien. t : teinte du motif, q : position sur la face. */
 const PAINT = {
+  flocon: 'vec2 fq = vec2(p.x,p.y-.018); float fr = length(fq), fa = abs(mod(atan(fq.x,fq.y)+.5236,1.0472)-.5236); vec2 fb2 = vec2(sin(fa),cos(fa))*fr; t = max(t, line(fb2.x,.0046)*step(fr,.09)); for (int i=0;i<3;i++) { float fy = .03+float(i)*.022, fl = .023-float(i)*.0045; t = max(t, line(fb2.y-fy-fb2.x*.75,.0038)*step(fb2.x,fl)); } t = max(t, line(fr-.017,.0036)); t = max(t, 1.-edge(length(fb2-vec2(0.,.094))-.0062));',
+  enso: 'vec2 eq2 = vec2(p.x,p.y-.016); float er = length(eq2), ea = fract(atan(eq2.x,-eq2.y)/6.2832+.08); float ew = .0145*(.35+.75*sin(ea*2.6+.35))*step(.05,ea); float eh = .5+.3*sin(er*330.+ea*5.)+.2*sin(er*790.-ea*9.); t = max(t, (1.-edge(abs(er-.068-.007*ea)-ew))*smoothstep(.12,.42,eh+1.1-ea*1.15));',
+  pantin: 'float px = ax-.05, py = p.y-.036; t = max(t, line(length(vec2(px,py*1.25))-.02,.0042)); t = max(t, 1.-edge(length(vec2(px,py*1.25))-.0085)); t = max(t, line(px,.0024)*step(.036,p.y)*step(p.y,.12)); t = max(t, line(px,.0034)*step(-.05,p.y)*step(p.y,.004)); t = max(t, 1.-edge(length(vec2(ax-.058,p.y+.022))-.011)); float ps = p.y+.058-ax*ax*7.; t = max(t, line(ps,.0046)*step(ax,.036)); t = max(t, 1.-edge((abs(p.x)*1.2+abs(p.y+.057))-.012)); t = max(t, line(ax-.036,.0026)*step(p.y,-.045));',
+  ancre: 't = max(t, line(p.x,.007)*step(-.078,p.y)*step(p.y,.062)); t = max(t, line(length(vec2(p.x,p.y-.078))-.0145,.0055)); t = max(t, line(p.y-.038,.0062)*step(ax,.036)); float ar = length(vec2(p.x,p.y+.012))-.068; t = max(t, line(ar,.0068)*step(p.y,-.028)); vec2 af = vec2(ax-.066,p.y+.03); t = max(t, (1.-edge(abs(af.x)*1.1+af.y-.018))*step(-.012,af.y)*step(af.y,.02)); t = max(t, 1.-edge(abs(p.x)+abs(p.y+.084)-.012));',
   cadran: 'vec2 cq = vec2(p.x,p.y-.018); float cr = length(cq), ca = fract(atan(cq.x,cq.y)*1.90986+.5)-.5; t = max(t, line(cr-.088,.0046)); t = max(t, line(ca*cr*.5236,.0034)*step(.064,cr)*step(cr,.079)); t = max(t, line(cq.x,.0042)*step(-.012,cq.y)*step(cq.y,.056)); vec2 ch = vec2(cq.x*.5-cq.y*.866, cq.x*.866+cq.y*.5); t = max(t, line(ch.x,.0048)*step(-.01,ch.y)*step(ch.y,.038)); t = max(t, 1.-edge(cr-.0095));',
   trident: 't = max(t, line(p.x,.0055)*step(-.115,p.y)*step(p.y,.092)); float tr1 = length(vec2(p.x,p.y-.036))-.046; t = max(t, line(tr1,.0055)*step(p.y,.036)); t = max(t, line(ax-.046,.0055)*step(.036,p.y)*step(p.y,.078)); t = max(t, (1.-edge(abs(ax-.046)-(.098-p.y)*.42))*step(.074,p.y)*step(p.y,.098)); t = max(t, (1.-edge(ax-(.115-p.y)*.42))*step(.088,p.y)*step(p.y,.115)); t = max(t, line(p.y+.052,.0045)*step(ax,.026)); for (int i=0;i<3;i++) { float fi = float(i); t = max(t, line(p.y+.03+fi*.021-.0055*sin(p.x*70.+fi*1.4),.0026)*step(.05+fi*.004,ax)); }',
   braise: 'float bz = p.y+.008-.52*ax; t = max(t, line(bz-.02,.0072)*step(.018,ax)*step(ax,.098)); t = max(t, line(p.x,.0058)*step(-.1,p.y)*step(p.y,.012)); t = max(t, line(p.y+.034+ax*1.05,.0052)*step(ax,.05)); t = max(t, line(p.y+.07-ax*1.05,.0052)*step(ax,.036)); t = max(t, 1.-edge(abs(ax-.056)*.9+abs(p.y+.012)-.0135));',
@@ -279,6 +283,7 @@ const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2,
 /** Le bras libre, vu d'en face : [bras, avant-bras, [rotation de l'avant-bras, cassure du poignet]]. x vers l'extérieur, z vers l'adversaire.
  *  L'avant-bras ne file jamais droit derrière le coude (on n'en verrait qu'un moignon) et la main prolonge l'avant-bras. */
 const LIBRE = {
+  fanal: [[0.62, -0.72, 0.02], [0.52, 0.06, 0.72], [0, 0]],               // le fanal tenu devant lui, à hauteur de poitrine
   haute: [[0.84, -0.1, -0.42], [0.2, 0.95, -0.05], [-0.35, -0.3]],        // à l'ancienne : le coude à l'épaule, la main souple au-dessus
   demi: [[0.8, -0.42, -0.36], [0.5, 0.78, 0.02], [-0.2, -0.24]],
   ouverte: [[0.7, -0.62, -0.34], [0.66, -0.3, 0.42], [0, -0.14]],
@@ -288,6 +293,13 @@ const LIBRE = {
   pare: [[0.68, -0.6, -0.4], [0.68, -0.52, 0.1], [0, -0.08]],
 };
 const CALME = { L: null, wL: 0, wR: 0, wD: 0, wW: 0, T: [0, 0, 0], lean: 0, yaw: 0, roll: 0, bas: 0, pas: 0, large: 0, poing: 0, chap: 0 };
+/** Un fanal de gardien : cage de laiton, verre, flamme, et son halo. */
+function fanal() {
+  const g = new THREE.Group(), l = new THREE.MeshStandardMaterial({ color: '#c8963e', metalness: 0.8, roughness: 0.3, envMapIntensity: 3 }), f = new THREE.MeshBasicMaterial({ color: '#ffd890' }), t = [], y0 = -0.13;
+  t.push(new THREE.TorusGeometry(0.052, 0.0052, 8, 28, Math.PI).translate(0, y0 + 0.045, 0), new THREE.CylinderGeometry(0.02, 0.052, 0.03, 20).translate(0, y0 + 0.03, 0), new THREE.CylinderGeometry(0.056, 0.056, 0.012, 24).translate(0, y0 + 0.01, 0), new THREE.CylinderGeometry(0.058, 0.064, 0.026, 24).translate(0, y0 - 0.142, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; t.push(new THREE.CylinderGeometry(0.0034, 0.0034, 0.14, 6).translate(Math.sin(a) * 0.052, y0 - 0.062, Math.cos(a) * 0.052)); } for (const y of [-0.04, -0.09]) t.push(new THREE.TorusGeometry(0.053, 0.003, 6, 28).rotateX(Math.PI / 2).translate(0, y0 + y, 0));
+  for (const q of t) mesh(q, l, g); mesh(new THREE.SphereGeometry(0.03, 16, 12).scale(1, 1.6, 1), f, g, V(0, y0 - 0.066, 0)).castShadow = false;
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,214,140,.85)'); r.addColorStop(0.18, 'rgba(255,184,92,.4)'); r.addColorStop(0.5, 'rgba(255,160,70,.1)'); r.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); const s = g.userData.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); s.position.y = y0 - 0.066; s.scale.setScalar(0.85); g.add(s); return g;
+}
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
@@ -384,7 +396,7 @@ export class Fencer {
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
-    root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return;
+    root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return; if (o.tient) root.add(this.lampe = fanal());
     // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
     if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
@@ -443,6 +455,9 @@ export class Fencer {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
     const { wide } = this.way, reach = (l) => 0.29 + wide * 0.5 + (0.78 - wide * 0.5) * l * (1 - 0.35 * F) - 0.03 * this.wind, pas = (this.jq?.pas || 0) * this.jw * up, goal = { R: s + fwd + lerp(reach(L), 0.04, up) + pas, L: s + lerp(-0.32 - wide * 0.5 - 0.03 * L - 0.22 * F * L, -0.04, up) - pas * 0.5 };
     for (const k of ['R', 'L']) if (!(Math.abs(feet[k].s - goal[k]) < 1.6)) Object.assign(feet[k], { s: goal[k], y: 0, t: 1, dur: 0.1, lift: 0, from: goal[k], heel: 0 });
+    // Sur la glace, les pieds ne marchent pas : ils filent avec elle, l'un pousse pendant que l'autre porte
+    const glisse = this.patins && L < 0.04 && !this.kick0 && !(this.full > 0.12 && this.dL > 0), ds = this.sp0 === undefined ? 0 : s - this.sp0; this.sp0 = s;
+    if (glisse && Math.abs(ds) < 0.5) { const v = clamp(Math.abs(vz) / 2, 0, 1) * (1 - up); this.foulee = (this.foulee || 0) + dt * (2.2 + 1.6 * v); const c = Math.sin(this.foulee); for (const [k, e] of [['R', 1], ['L', -1]]) { const f = feet[k], q = 1 - Math.exp(-8 * dt); f.s += ds; f.s += (goal[k] + 0.13 * c * e * v - f.s) * q; f.t = 1; f.y = (f.y || 0) + (0.07 * v * Math.max(0, -c * e) - (f.y || 0)) * q; } this.idle = 0; return goal; }
     const lead = vz >= 0 ? ['R', 'L'] : ['L', 'R']; this.idle = Math.abs(vz) < 0.25 ? (this.idle || 0) + dt : 0;
     // Fente : le pied avant part en coup de pied, pointe levée, rase le sol et se pose talon d'abord, quand la jambe arrière a fini de pousser
     const K = this.full > 0.12 && this.dL > 0 || this.kick0 && L > this.pL - 1e-4 && L < this.full * 0.97; if (K && !this.kick0) this.kick0 = { s: feet.R.s, y: feet.R.y, L }; if (!K && this.kick0) { if (feet.R.t < 1) { feet.R.t = 1; feet.R.y = 0; this.land = 'R'; this.springs.sink.v -= 1.5 * this.full; this.springs.nod.v += 1.6 * this.full; } this.kick0 = null; }
@@ -598,10 +613,12 @@ export class Fencer {
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
     this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time);
-    this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5; this.palm.visible = !this.fist.visible; this.drape(dt);
+    this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5 || !!this.lampe; this.porte(dt); this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
   }
+  /** Le fanal pend à son poing : il reste d'aplomb, et balance avec lui. */
+  porte(dt) { const l = this.lampe; if (!l) return; const p = l.position, u = l.userData, h = this.handL.position; dt = Math.min(dt, 0.033); const vx = u.x0 ? (h.x - u.x0) / Math.max(dt, 1e-3) : 0, vz = u.z0 ? (h.z - u.z0) / Math.max(dt, 1e-3) : 0; u.x0 = h.x; u.z0 = h.z; u.ax = (u.ax || 0) + ((u.vx = (u.vx || 0) + (-(u.ax || 0) * 60 + clamp(vz, -3, 3) * 9 - (u.vx || 0) * 3) * dt) * dt); u.az = (u.az || 0) + ((u.vz = (u.vz || 0) + (-(u.az || 0) * 60 - clamp(vx, -3, 3) * 9 - (u.vz || 0) * 3) * dt) * dt); p.copy(h); p.y -= 0.02; l.rotation.set(clamp(u.ax, -0.7, 0.7), 0, clamp(u.az, -0.7, 0.7)); }
   /** Plumes, crêtes et pans de coiffe : ils traînent derrière la tête, puis la dépassent. */
   vent(dt, time) {
     const u = this.coiffe?.userData.vent; if (!u || dt < 1e-5) return; const z = this.root.position.z, p = this.head.position, q = this.head.rotation, a = [p.x + 0.2 * q.z * -1, p.y + 0.2 * q.x, (this.root.rotation.y ? -z : z) + p.z + 0.25 * q.x], w = this.air0; this.air0 = a; if (!w) { this.airV = [0, 0, 0]; u.value.set(0, 0, 0); return; }
@@ -620,7 +637,7 @@ export class Fencer {
   replay(a, b, k) {
     if (this.nu) this.rest0();
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.drape(1 / 90);
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.porte(1 / 90); this.drape(1 / 90);
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1), SIDER = V(-0.7, -0.7, 0).normalize();

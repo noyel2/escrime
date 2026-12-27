@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld } from './world.js';
 import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
-import { bruit } from './arena.js';
+import { bruit, jeu } from './arena.js';
 import { closest, mix } from './steel.js';
 import { Duel, BOTTES, REACH } from './duel.js';
 import { FOES, CAST, soften, durcir, forme, castOf } from './foes.js';
@@ -99,19 +99,21 @@ const at0 = V();
 const pres = (p, a, b) => clamp((p.distanceTo(camera.position) - a) / (b - a), 0, 1);
 function trait(m, q) { const u = m.userData, k = pres(m.position, 0.25, 0.8); m.lookAt(at0.copy(m.position).add(u.v)); m.scale.set(u.r * k + 1e-5, u.r * k + 1e-5, (0.012 + u.v.length() * 0.034 * q) * k + 1e-5); m.material.opacity = Math.min(1, q * 1.8) * k; }
 /** Une gerbe d'étincelles : des traits fins, couleur d'acier chaud, qui filent et s'éteignent. */
-function burst(p, n, r, speed, life, dir = null) {
-  r *= 1 - 0.5 * near; for (let i = 0; i < n; i++) { const m = bits[nextBit++ % bits.length], u = m.userData; m.position.copy(p); m.visible = true; m.material.color.set(['#fff6e0', '#ffd9a0', '#ffb765'][i % 3]); Object.assign(u, { t: 0, life: life * (0.5 + Math.random() * 0.9), r: r * (0.6 + 0.6 * Math.random()) }); u.v.randomDirection().multiplyScalar(speed * (0.35 + Math.random())); u.v.y += speed * 0.2; if (dir) u.v.addScaledVector(dir, speed * 0.7); trait(m, 1); }
+function burst(p, n, r, speed, life, dir = null, tons = ['#fff6e0', '#ffd9a0', '#ffb765']) {
+  r *= 1 - 0.5 * near; for (let i = 0; i < n; i++) { const m = bits[nextBit++ % bits.length], u = m.userData; m.position.copy(p); m.visible = true; m.material.color.set(tons[i % tons.length]); Object.assign(u, { t: 0, life: life * (0.5 + Math.random() * 0.9), r: r * (0.6 + 0.6 * Math.random()) }); u.v.randomDirection().multiplyScalar(speed * (0.35 + Math.random())); u.v.y += speed * 0.2; if (dir) u.v.addScaledVector(dir, speed * 0.7); trait(m, 1); }
 }
 // Un éclat à sa pointe quand il arme : on le voit venir sans qu'on te le dise
 let nextBulle = 0; const bulles = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: '#c8fff4', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; m.userData = { t: 9 }; scene.add(m); return m; });
 function bulle(p) { const m = bulles[nextBulle++ % bulles.length]; m.position.copy(p).add(V((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.3)); Object.assign(m.userData, { t: 0, r: 0.008 + 0.016 * Math.random(), p: Math.random() * 6, life: 0.7 + 0.7 * Math.random() }); m.visible = true; }
 function monter(dt) { for (const m of bulles) if (m.visible) { const u = m.userData; if ((u.t += dt) > u.life) { m.visible = false; continue; } const q = u.t / u.life; m.position.y += (0.35 + 0.7 * q) * dt; m.position.x += Math.sin(u.t * 7 + u.p) * 0.12 * dt; m.scale.setScalar(u.r * Math.min(1, q * 6) * pres(m.position, 0.3, 1)); m.material.opacity = 0.42 * (1 - q); } }
 /** L'acrobate : sa pirouette et son salto s'ajoutent à l'image, d'un bloc ; la simulation, elle, n'en sait rien. */
-let saltoT = 0, tourT = 0; const M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4();
+let saltoT = 0, tourT = 0, plieT = 0, plieS = 1, penche = 0, monte = 0, monteV = 0; const GIVRE = ['#ffffff', '#cfeeff', '#9ad8ff'], M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4();
 function voltige() {
-  const v = duel?.vrille || tourT, s = saltoT; if (!v && !s || reel) return false; const r = foe.root, q = v * v * (3 - 2 * v), e = s * s * (3 - 2 * s); r.updateMatrix(); M1.copy(r.matrix);
+  const v = duel?.vrille || tourT, s = saltoT, pl = plieT ? Math.sin(Math.PI * plieT ** 0.7) * 0.34 * plieS : 0; if (!v && !s && !pl && Math.abs(penche) < 0.004 && Math.abs(monte) < 0.002 || reel) return false; const r = foe.root, q = v * v * (3 - 2 * v), e = s * s * (3 - 2 * s); r.updateMatrix(); M1.copy(r.matrix);
   if (v) M1.premultiply(M0.makeTranslation(-r.position.x, 0, -r.position.z)).premultiply(M0.makeRotationY(-q * Math.PI * 2)).premultiply(M0.makeTranslation(r.position.x, 0.07 * Math.sin(v * Math.PI), r.position.z));
   if (s) { const y = 0.98; M1.premultiply(M0.makeTranslation(0, -y, -r.position.z)).premultiply(M0.makeRotationX(e * Math.PI * 2)).premultiply(M0.makeTranslation(0, y + 0.62 * Math.sin(s * Math.PI), r.position.z)); }
+  // Tout d'une pièce, autour de ses pieds : la patineuse se couche dans sa vitesse, le sage ploie comme un bambou, les fils soulèvent la marionnette
+  if (pl || penche || monte) M1.premultiply(M0.makeTranslation(0, -FLOOR, -r.position.z)).premultiply(M0.makeRotationX(-penche)).premultiply(M0.makeRotationZ(pl + monte * 0.7 * plieS)).premultiply(M0.makeTranslation(0, FLOOR + Math.max(0, monte), r.position.z));
   r.matrixAutoUpdate = false; r.matrix.copy(M1); r.updateMatrixWorld(true); return true;
 }
 const glint = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const gr = x.createRadialGradient(64, 64, 0, 64, 64, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const a of [0, Math.PI / 2]) { x.save(); x.translate(64, 64); x.rotate(a); x.scale(1, 0.07); x.translate(-64, -64); x.fillRect(0, 0, 128, 128); x.restore(); } x.globalAlpha = 0.5; x.translate(64, 64); x.scale(0.35, 0.35); x.translate(-64, -64); x.fillRect(0, 0, 128, 128);
@@ -152,7 +154,7 @@ const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 /** La touche reste accrochée au corps : il recule, l'image recule avec lui. */
 let plaie = null;
 const accroche = (p, zone) => { const b = foe.bones[zone === 'main' || zone === 'bras' ? 3 : 1]; plaie = { b, l: b.worldToLocal(p.clone()) }; }, saignee = () => { const q = plaie.b.localToWorld(plaie.l.clone()), t = tipOf(hero); return t.distanceTo(q) < 0.22 ? t : q; };
-bruit.sur = (n, k) => { if (document.hidden || mode === 'menu') return; if (n === 'rail') sfx.rail(k); else if (n === 'croise') { sfx.croise(); world.secoue(0.6); shake = Math.max(shake, 0.35); } else { sfx.stomp(); shake = Math.max(shake, 0.25); } };
+bruit.sur = (n, k) => { if (document.hidden || mode === 'menu') return; if (n === 'rail') sfx.rail(k); else if (n === 'bambou') sfx.bambou(); else if (n === 'tonnerre') sfx.tonnerre(); else if (n === 'croise') { sfx.croise(); world.secoue(0.6); shake = Math.max(shake, 0.35); } else { sfx.stomp(); shake = Math.max(shake, 0.25); } };
 let braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
@@ -177,7 +179,7 @@ function events(type, x = {}) {
   else if (type === 'delie') { const w = x.how; if (w === 'rompu' || w === 'lache') { sfx.whoosh(0.15); return; } const mine = w === 'gagne' || w === 'derobe'; sfx.clash(x.line, 1.3, 3); sfx.whoosh(0.3); punch = Math.max(punch, mine ? 0.9 : 0.3); shake = Math.max(shake, 0.7); buzz(mine ? [20, 20, 40] : 30);
     if (w === 'derobe') foe.springs.lean.v += 5; else if (mine) { foe.springs.lean.v -= 4; foe.springs.yaw.v -= x.line * 9; } else hero.springs.lean.v -= 3; if (mine) call(w === 'gagne' ? 'Ouvert !' : 'Dans le vide !', 0.6); }
   else if (type === 'lunge') { sfx.stomp(); sfx.whoosh(0.25); buzz(12); info(''); }
-  else if (type === 'dash' || type === 'foeDash') { const f = type === 'dash' ? hero : foe; f.leap(x.dir); sfx.whoosh(type === 'dash' ? 0.2 : 0.1); sfx.step(1.3); after(0.2, () => sfx.step(1.6)); if (type === 'dash') buzz(x.esquive ? [16, 30, 16] : 10); if (x.esquive) nearT = 0.3; }
+  else if (type === 'dash' || type === 'foeDash') { const f = type === 'dash' ? hero : foe; if (f === foe && duel.don === 'hojin' && x.dir < 0) { plieT = 0.001; plieS = Math.random() < 0.5 ? 1 : -1; sfx.bambou(); } f.leap(x.dir); sfx.whoosh(type === 'dash' ? 0.2 : 0.1); sfx.step(1.3); after(0.2, () => sfx.step(1.6)); if (type === 'dash') buzz(x.esquive ? [16, 30, 16] : 10); if (x.esquive) nearT = 0.3; }
   else if (type === 'rompt') { sfx.step(1.5); hero.springs.sink.v -= 0.8; hero.springs.lean.v -= 1.2; }
   else if (type === 'prepare') { sfx.whoosh(0.1); sfx.step(1.4); sfx.glint(); glint.userData.t = 0; }
   else if (type === 'foeLunge') { sfx.stomp(); sfx.whoosh(0.18); buzz(14); }
@@ -223,6 +225,13 @@ function don(x) {
   else if (x.brule) { sfx.trempe(); sfx.stomp(); hero.springs.lean.v -= 5; hero.springs.sink.v += 1.4; shake = Math.max(shake, 0.7); buzz(40); burst(contact, 20, 0.004, 3.4, 0.4); call('Trop chaud !', 0.55); }
   else if (x.vrille) { sfx.roulement(); foe.springs.hop.v += 0.5; buzz(7); }
   else if (x.salto) { saltoT = 0.001; sfx.whoosh(0.16); after(0.36, () => sfx.tambourin()); }
+  else if (x.elan) { sfx.patin(1.3); foe.springs.lean.v += 1.6; burst(V(0, FLOOR + 0.03, foe.root.position.z + 0.3), 12, 0.003, 1.7, 0.32, V(0, 0.2, 0.8), GIVRE); buzz(7); }
+  else if (x.pousse) { sfx.patin(0.8); burst(V(0, FLOOR + 0.03, foe.root.position.z - 0.3), 7, 0.0026, 1.3, 0.3, V(0, 0.2, -0.5), GIVRE); }
+  else if (x.freine) { sfx.freine(); foe.springs.lean.v -= 3.4; foe.springs.yaw.v += 5; for (const q of [-0.16, 0.16]) burst(V(q, FLOOR + 0.03, foe.root.position.z - 0.35), 15, 0.0036, 2.5, 0.46, V(q * 2, 0.7, -0.7), GIVRE); buzz([8, 20, 8]); }
+  else if (x.suspend) { sfx.silence(); foe.pep = 0; buzz(9); }
+  else if (x.pleut) { sfx.goutte(); buzz(6); }
+  else if (x.fils || x.pantin) { sfx[x.fils ? 'fils' : 'bois'](); plieS = Math.random() < 0.5 ? 1 : -1; monteV += 1.7; foe.springs.nod.v += 3; foe.springs.tilt.v += plieS * 4; if (x.fils) buzz(8); }
+  else if (x.eblouit) { sfx.lentille(); if (Math.random() < 0.3) sfx.corne(); buzz(7); }
   else if (x.connu) { call('Déjà vu', 0.5); sfx.glint(); }
 }
 let lastWin = null;
@@ -285,7 +294,7 @@ function launch(f, o) {
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); duel.enGarde(); board(); world.lamp(false, false); if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
-  sfx.seul = world.roule; const f = rival; mode = 'salute'; cut = true; saltoT = tourT = 0; if (f.id === 'zephyrin') after(0.95, () => { tourT = 0.001; sfx.roulement(); after(0.5, () => sfx.cymbale()); }); for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
+  sfx.seul = world.roule; const f = rival; mode = 'salute'; cut = true; saltoT = tourT = plieT = penche = monte = monteV = 0; if (f.id === 'oksana') after(0.9, () => sfx.patin(1.2)); if (f.id === 'lucrece') for (const t of [0.8, 1.4, 1.95]) after(t, () => sfx.fils()); if (f.id === 'hojin') after(0.2, () => sfx.bambou()); if (f.id === 'gaspard') after(0.3, () => sfx.corne()); if (f.id === 'zephyrin') after(0.95, () => { tourT = 0.001; sfx.roulement(); after(0.5, () => sfx.cymbale()); }); for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
   $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.titre || f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
   world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(foe.o.jeu ? 3.1 : 2.3, begin);
 }
@@ -562,7 +571,7 @@ addEventListener('resize', () => { resize(); if (mode === 'menu') ui.draw(true);
 
 let last = performance.now(), time = 0, beat = 0;
 /** Au menu, les ombres se contentent d'une image sur deux. */
-function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; const v = voltige(); renderer.render(scene, camera); if (v) { foe.root.matrixAutoUpdate = true; foe.root.updateMatrix(); foe.root.updateMatrixWorld(true); } }
+function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; const v = voltige(); tendre(); renderer.render(scene, camera); if (v) { foe.root.matrixAutoUpdate = true; foe.root.updateMatrix(); foe.root.updateMatrixWorld(true); } }
 // La fluidité avant la définition : on mesure par paquets, on baisse d'un cran, on garde le réglage pour la prochaine fois
 let gaps = [], lite = false, before = 0, tries = 0, floor = 1;
 function pace(gap) {
@@ -579,6 +588,21 @@ function frame(now) {
   const gap = now - last, real = clamp(gap / 1000, 0, 0.05); last = now; pace(gap); if (!document.hidden && hold !== was) { was = hold; $('#stop').hidden = hold; }
   if (mode === 'menu' && !$('#menu').hidden) settle(); if (!hold) advance(real, now); draw(); requestAnimationFrame(frame);
 }
+/** Les fils de la marionnettiste : trois traits d'or, tendus vers les cintres. */
+const fils = (() => { const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3)); g0.setAttribute('color', new THREE.BufferAttribute(new Float32Array([1, 0.82, 0.5, 0.05, 0.03, 0.01, 1, 0.82, 0.5, 0.05, 0.03, 0.01, 1, 0.82, 0.5, 0.05, 0.03, 0.01]), 3)); const m = new THREE.LineSegments(g0, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
+/** Ce que le duel raconte au décor : la pluie qui se fige, l'ombre sur la toile, le tour du phare. */
+let noirci = 1;
+function conte(dt, real, now) {
+  const d = duel && (mode === 'fight' || mode === 'ready') ? duel : null, don = d?.don;
+  jeu.pluie = don === 'hojin' && d.suspens > 0 ? 0 : 1; jeu.ombre = don === 'lucrece' && mode === 'fight' ? d.ombre : null; jeu.phare = don === 'gaspard' ? d.faisceau : null;
+  foe.patins = foe.o.jeu === 'oksana'; penche = ease(penche, d && don === 'oksana' && d.him.state === 'guard' ? 0.2 * d.patine : 0, 6, dt);
+  monteV += (-monte * 170 - monteV * 15) * Math.min(dt, 0.03); monte += monteV * Math.min(dt, 0.03);
+  if (don === 'hojin' && d.suspens <= 0) foe.pep = ease(foe.pep, foe.pep0, 3, dt);
+  // Entre deux passages du faisceau, la nuit se referme : il ne reste que son fanal
+  if (don === 'gaspard') { const f = (d.faisceau * 2) % 1, e = Math.min(f, 1 - f), v = 0.5 + 0.5 * Math.exp(-((e / 0.13) ** 2)); noirci = ease(noirci, d.over ? 1 : v, 9, real); world.eclipse(noirci); } else if (don === 'hojin' && d.suspens > 0) { noirci = ease(noirci, 0.62, 12, real); world.eclipse(noirci); } else if (noirci < 1) { noirci = Math.min(1, noirci + real * 5); world.eclipse(noirci); }
+  if (foe.lampe) foe.lampe.userData.halo.scale.setScalar((0.85 + 0.5 * (1 - noirci)) * (1 + 0.03 * Math.sin(now * 0.017) + 0.02 * Math.sin(now * 0.041)));
+}
+function tendre() { const on = fils.visible = foe.o.jeu === 'lucrece' && foe.root.visible && !reel && !(duel?.over && lastTouch?.end && lastTouch.me); if (!on) return; const p = fils.geometry.attributes.position, h = foe.root.position; [[foe.handR, -0.2], [foe.handL, 0.2], [foe.head, 0]].forEach(([o, x], i) => { const v = o.getWorldPosition(at0); if (o === foe.head) v.y += 0.36; p.setXYZ(i * 2, v.x, v.y, v.z); p.setXYZ(i * 2 + 1, h.x + x, 4.2, h.z); }); p.needsUpdate = true; }
 function advance(real, now) {
   let slow = 1; if (slows.length) { slow = slows[0][0]; if ((slows[0][1] -= real) <= 0) slows.shift(); }
   const dt = duel && mode === 'fight' ? duel.tick(real * slow) : real * slow; time += dt; if (reel) reel.t += real;
@@ -587,7 +611,7 @@ function advance(real, now) {
     if (keys.size) { const i = duel.input; const [x, y] = arrows(); if (x) aimKeys(); else i.walk = y; }
   }
   for (const m of bits) if (m.visible) { const u = m.userData, h = Math.max(dt, real * 0.35), q = 1 - (u.t += h) / u.life; if (q <= 0) { m.visible = false; continue; } u.v.y -= 7 * h; u.v.multiplyScalar(Math.exp(-2.2 * h)); m.position.addScaledVector(u.v, h); trait(m, q); }
-  if (saltoT && (saltoT += dt / 0.5) >= 1) saltoT = 0; if (tourT && (tourT += dt / 0.55) >= 1) tourT = 0; monter(Math.max(dt, real * 0.3));
+  if (saltoT && (saltoT += dt / 0.5) >= 1) saltoT = 0; if (tourT && (tourT += dt / 0.55) >= 1) tourT = 0; if (plieT && (plieT += dt / 0.46) >= 1) plieT = 0; conte(dt, real, now); monter(Math.max(dt, real * 0.3));
   { const c = duel && mode !== 'menu' && mode !== 'end' ? duel.blanc ? 3.4 + 0.5 * Math.sin(now * 0.03) : duel.chaud || 0 : 0; braise = ease(braise, c, 7, real); if (foe.o.jeu && (braise > 0.01 || foe.braise)) { foe.braise = braise > 0.01; foe.weapon.chauffe?.(foe.braise ? braise : 0); } }
   animate(dt, time); for (const f of [hero, foe]) if (f.land) { if (mode !== 'menu') sfx.step(f === hero ? 0.9 : 0.55); f.land = null; }
   { const u = glint.userData; u.t += Math.max(dt, real * 0.4); const q = u.t / 0.34; glint.visible = q > 0 && q < 1 && mode === 'fight'; if (glint.visible) { const l = Math.sin(Math.sqrt(q) * Math.PI); glint.position.copy(tipOf(foe)); glint.scale.setScalar((0.02 + 0.62 * l) * (0.12 + 0.88 * pres(glint.position, 0.3, 2.2))); glint.material.rotation = q * 0.9; glint.material.opacity = Math.min(1, l * 1.4); } }

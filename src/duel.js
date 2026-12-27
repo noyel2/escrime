@@ -447,7 +447,7 @@ export class Duel {
     }
     // Ta lame vient chercher la sienne : il peut la dérober, et partir de l'autre côté
     const sweep = !this.bind && me.state === 'guard' && Math.abs(me.sword.vt[0]) > 2.6 && this.gap < REACH + 0.7;
-    if (sweep && !this.swept) { this.tire(me, 0.03); this.spam = Math.min(5, this.spam + 1); this.actT = 0; if (!this.calm && ['guard', 'prep'].includes(him.state) && this.chance(foe.evade * (0.1 + 0.42 * (this.spam - 1)))) { him.dip = 1; him.want = -Math.sign(me.sword.vt[0]) * 0.7; him.fast = true; this.emit('evade', {}); if (him.state === 'guard') this.attack('fente', 0.8, Math.sign(-me.sword.vt[0])); } }
+    if (sweep && !this.swept) { this.tire(me, 0.03); this.spam = Math.min(5, this.spam + 1); this.actT = 0; if (!this.calm && ['guard', 'prep'].includes(him.state) && this.chance(foe.evade * (0.1 + 0.42 * (this.spam - 1)))) { him.dip = 1; him.want = -Math.sign(me.sword.vt[0]) * 0.7; him.fast = true; this.emit('evade', {}); if (him.state === 'guard' && !this.patiente) this.attack('fente', 0.8, Math.sign(-me.sword.vt[0])); } }
     this.swept = sweep;
   }
   touch(me = this.hits.some((h) => !h.who), him = this.hits.some((h) => h.who)) {

@@ -127,5 +127,6 @@ export const DETAILS = {
   glaces(k) { const v = { c: '#aeb6cc', f: '#5a2670' }; cordon(k, [[2.25, -7.4], [2.25, 8.3]], 'velours', v); cordon(k, [[1.5, 9.2], [4.8, 8.5]], 'velours', v); cordon(k, [[-1.5, 9.2], [-6, 7.8]], 'velours', v); },
   volcan(k) { cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'chaine'); cordon(k, [[1.5, 9.2], [4.4, 8.7]], 'chaine'); cordon(k, [[-1.5, 9.2], [-4.6, 8.5]], 'chaine'); },
   abysse(k) { const c = { c: '#d8b070', f: '#c8b890' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); cordon(k, [[1.5, 9.2], [4.4, 8.6]], 'corde', c); cordon(k, [[-1.5, 9.2], [-4.6, 8.4]], 'corde', c); },
+  bambous(k) { const c = { c: '#5a6a3a', f: '#a8946a' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); },
   chapiteau(k) { const v = { f: '#8e2434' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); },
 };
