@@ -55,7 +55,7 @@ export function buildMonde(scene, small, id) {
   return {
     root, H, roulis: () => U.roulis?.(time) || 0,
     dispose() { root.removeFromParent(); carte.dispose(); root.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); },
-    round(f, foe) { crowdU.uFoe.value.set(H.camp || foe).multiplyScalar(0.55); crowdU.uRimC.value.set(H.contre || '#9fb4e6'); crowdU.uSoir.value.set(H.soir || '#fff'); }, score() {}, lamps() {},
+    round(f, foe) { crowdU.uFoe.value.set(H.camp || foe).multiplyScalar(0.55); crowdU.uRimC.value.set(H.contre || '#9fb4e6'); crowdU.uSoir.value.set(H.soir || '#fff'); }, score(...a) { api.score = a; }, lamps() {},
     cheer(who, k = 1) { joy[who] = max(joy[who], k * 1.6); }, strike(col, z, k = 1) { hue.set(col); hit = k; stage.uWave.value.set(z, 0, 1); stage.uWaveC.value.set(col); },
     focus(z, k) { aim.position.z = z; aim.material.uniforms.o.value = 0.34 * k; aim.visible = k > 0.01; stage.uSpot.value.set(z, k); }, gold(on) { goldT = on ? 14 : 0; },
     lighten() { moins(); },

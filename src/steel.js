@@ -79,7 +79,7 @@ export function flesh(a, parts, vb, appuyee) {
   if (a.pin) return null;
   for (const [zone, p, q, r] of parts) {
     const ax = sub(q, p), k = clamp(dot(sub(a.t, p), ax) / (dot(ax, ax) || 1), 0, 1), c = mix(p, q, k), d = sub(a.t, c), l = len(d);
-    const pousse = appuyee && (zone === 'corps' || zone === 'tete'); if (appuyee && !pousse) continue;
+    const pousse = appuyee === zone; if (appuyee && !pousse) continue;
     if (l < r + (pousse ? 0.025 : 0)) {
       const n = l > 1e-6 ? unit(d) : [0, 0, -1]; if (pousse && -dot(a.dir, n) < 0.35) n.splice(0, 3, ...unit([n[0] * 0.8, n[1] * 0.5, -Math.sign(a.dir[2])]));      // poussée de biais : elle se plante de face
       const into = -dot(sub(a.vt, vb), n), face = -dot(a.dir, n);

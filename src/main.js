@@ -3,7 +3,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld } from './world.js';
 import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
-import { Duel, BOTTES, REACH, MOMENT } from './duel.js';
+import { closest } from './steel.js';
+import { Duel, BOTTES, REACH, MOMENT, CERCLE } from './duel.js';
 import { FOES, CAST, soften, castOf } from './foes.js';
 import TAILLES from './affiches/tailles.json';
 import { BOSS, bossOf } from './boss.js';
@@ -136,7 +137,16 @@ const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 
 
 // --- Déroulement ---------------------------------------------------------
-const visee = { p: V(), k: 0 };      // l'estocade : ce que vise la pointe, et la présence du gros plan
+/** D'où l'œil regarde la pointe arriver : jamais deux fois de suite le même angle. [recul, hauteur, long de la piste, élan], en mètres. */
+const ANGLES = [[-0.93, 0.26, -0.8], [-1.12, -0.06, -0.3], [-0.52, 0.5, -1.02], [-1.05, 0.2, 0.18], [-0.86, 0.6, -0.45], [-0.72, -0.2, -0.86]];
+/** Choisit un angle neuf, d'où ni son bras ni sa lame ne cachent la pointe. */
+function viser(p) {
+  const h = V().setFromMatrixPosition(foe.handR.matrixWorld), t = tipOf(foe), s = V(-(duel.him.dir * 0.14), 1.23, foe.root.position.z - 0.17), arr = (v) => [v.x, v.y, v.z], d = 0.95;
+  const vus = ANGLES.map((a, i) => { const o = V(p.x + a[0] * d, p.y + a[1] * d, p.z + a[2] * d), v = V(p.x + a[0] * 0.14, p.y + a[1] * 0.14, p.z + a[2] * 0.14), m = (x, y) => { const c = closest(arr(o), arr(v), arr(x), arr(y))[2]; return Math.hypot(...c); }; return [i, Math.min(m(h, t) + 0.04, m(h, s))]; }).filter(([i]) => i !== visee.angle).sort((a, b) => b[1] - a[1]);
+  const bons = vus.filter((x) => x[1] > 0.2); visee.angle = (bons.length ? bons[Math.floor(Math.random() * bons.length)] : vus[0])[0];
+}
+const rond = { p: V(), fin: 0, t: 9, k: 1 };      // le cercle qui valide la touche, et comment il s'éteint
+const visee = { angle: 0, p: V(), k: 0 };      // l'estocade : ce que vise la pointe, et la présence du gros plan
 let ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
@@ -168,10 +178,10 @@ function events(type, x = {}) {
   else if (type === 'faux') { buzz(40); sfx.whoosh(0.12); shake = Math.max(shake, 0.25); }
   else if (type === 'slow') { sfx.time(x.on); $('#c').classList.toggle('slow', x.on); if (x.on) buzz([10, 60, 10]); else { punch = Math.max(punch, 0.5); if (x.pour === 'passe' && x.acted && !store.get().passe) store.set({ passe: true }); } }
   else if (type === 'vise') {
-    sfx.time(x.on); $('#c').classList.toggle('vise', x.on); if (x.on) { buzz([8, 40, 8]); visee.p.copy(spot(x.p)); }
-    else if (x.pousse) { sfx.whoosh(0.35); sfx.stomp(); buzz(24); punch = 1.1; hero.springs.lean.v += 4; if (!store.get().pousse) store.set({ pousse: true }); }
+    sfx.time(x.on); $('#c').classList.toggle('vise', x.on); if (x.on) { buzz([8, 40, 8]); sfx.heart(); visee.p.copy(spot(x.p)); viser(visee.p); Object.assign(rond, { p: visee.p.clone(), fin: 0, k: 1 }); if (x.premier) info('Tape quand les deux cercles se rejoignent'); }
+    else { rond.fin = x.pousse ? (x.net ? 2 : 1) : x.rate ? -1 : 0; rond.t = 0; if (x.pousse) { info(''); if (x.net) sfx.glint(); sfx.whoosh(0.35); sfx.stomp(); buzz(24); punch = 1.1; hero.springs.lean.v += 4; if (!store.get().cercle) store.set({ cercle: true }); } else if (x.rate) { sfx.scrape(0.5); buzz(18); foe.springs.yaw.v += 5; foe.springs.lean.v -= 2; } }
   }
-  else if (type === 'missed') { if (!x.parried) call('Trop court', 0.5); }
+  else if (type === 'missed') { if (!x.parried) call(x.cercle === 'tot' ? 'Trop tôt' : x.cercle ? 'Trop tard' : 'Trop court', 0.5); }
   else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'degage') { buzz(x.vu ? [14, 20, 14] : 12); punch = x.vu ? 0.8 : 0.4; hero.springs.yaw.v -= x.line * 3; } }
   else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.07; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
   else if (type === 'parried') call('Paré', 0.5);
@@ -245,7 +255,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow', 'vise'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(soften(f, store.get().lost?.[f.id]));
-  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.first = !store.get().vu; duel.firstA = !store.get().passe; duel.firstE = !store.get().pousse; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
+  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.first = !store.get().vu; duel.firstA = !store.get().passe; duel.firstE = !store.get().cercle; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
 function salute() {
   const f = rival; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
@@ -328,7 +338,7 @@ thumb($('#c'), {
   stick(walk, hand, p, high) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p, high); },
   keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && duel.presse || fighting() && duel.open && (duel.him.state === 'parried' || duel.me.hot > 0) && duel.me.state !== 'lunge',
   haut: () => fighting() && duel.haut(),
-  moment: () => fighting() && (duel.slowT > 0 || duel.presse),
+  moment: () => fighting() && duel.slowT > 0,
   dash, tap: strike, press(on) { coiled = on && mode === 'fight'; },
 });
 $('#c').addEventListener('pointerdown', () => { if (mode === 'replay') next(); else if (mode === 'fight' && duel?.over && overT > 0.45 && !lastTouch.end) next(); else if (mode === 'salute' && saluteT > 0.4) begin(); });
@@ -336,7 +346,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || !duel || mode === 'menu' || mode === 'end' || e.target.closest?.('button')) return;
   keys.add(e.code); if (e.code === 'Space') strike(); else if (!e.code.startsWith('Arrow')) return;
   else if (arrows()[0] && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') aimKeys();
-  else if (e.code === 'ArrowUp' && (duel.slowT > 0 || duel.presse)) duel.haut();
+  else if (e.code === 'ArrowUp' && duel.slowT > 0) duel.haut();
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') aimKeys(); else { const n = performance.now(); if (press[0] === e.code && n - press[1] < 260 || e.code === 'ArrowDown' && duel.slowT > 0) dash(e.code === 'ArrowUp' ? 1 : -1); press = [e.code, n]; }
   e.preventDefault();
 });
@@ -445,17 +455,17 @@ function shoot(dt, time) {
       const c = plan.cadre, q = 1 - Math.exp(-1.6 * plan.t); e.lerp(V((c.x || 0) * duel.him.line, c.y + c.dy * q, hz + c.z + c.dz * q), near); l.lerp(V(0, c.ly, hz + c.lz), near); fov += (c.fov + (c.df || 0) * q - (tall ? 0 : 26) - fov) * near; k = 9 + 5 * near;
     }
     // L'estocade : l'œil plonge sur la pointe et reste là quand elle se plante
-    const mienne = duel.over && lastTouch?.me && !lastTouch.him && lastTouch.hits.find((h) => !h.who), gros = mode === 'fight' && (duel.estocT > 0 || duel.vient || (duel.me.perce && !duel.over && duel.me.state === 'lunge') || (mienne && duel.reason !== 'sortie' && overT < 0.15));
+    const mienne = duel.over && lastTouch?.me && !lastTouch.him && lastTouch.hits.find((h) => !h.who), gros = mode === 'fight' && (duel.presse || (duel.me.perce && !duel.over && duel.me.state === 'lunge') || (mienne && duel.reason !== 'sortie' && overT < 0.15));
     visee.k = ease(visee.k, gros ? 1 : 0, gros ? 10 : 5, dt);
     if (gros) { const p = mienne ? spot(mienne.p) : duel.reste[1] ? spot(duel.reste[1]) : visee.p; visee.p.lerp(p, 1 - Math.exp(-14 * dt)); }
-    if (visee.k > 0.01) { const p = visee.p, d = tall ? 1.16 : 0.95, t = V(p.x, p.y, p.z - 0.1); e.lerp(V(p.x - 0.8 * d, p.y + 0.24, p.z - 0.72 * d), visee.k); l.lerp(t, visee.k); fov += ((tall ? 50 : 38) - fov) * visee.k; k += (14 - k) * visee.k; }
+    if (visee.k > 0.01) { const p = visee.p, d = (tall ? 1.08 : 0.9) * (1 + 0.16 * clamp(duel.cercle, 0, 1)), t = V(p.x, p.y, p.z - 0.1), a = ANGLES[visee.angle]; e.lerp(V(p.x + a[0] * d, Math.max(0.3, p.y + a[1] * d), p.z + a[2] * d), visee.k); l.lerp(t, visee.k); fov += ((tall ? 50 : 38) - fov) * visee.k; k += (14 - k) * visee.k; }
     if (duel.over && lastTouch && mode === 'fight' && !gros) { e.x -= 0.5 * smooth(0.1, 0.9, overT); fov -= 4;
       // Ta touche : la caméra glisse sur le côté et te montre, toi
       if (lastTouch.me && !lastTouch.him && duel.reason !== 'sortie' && overT > 0.3) { e.set(tall ? -1.75 : -2, 1.2, hz + 2.75); l.set(0, tall ? 1.02 : 1.1, hz); fov = tall ? 48 : 34; k = 8; } }
   }
   const cut0 = cut;
   if (cut) { eye.copy(e); look.copy(l); camera.fov = fov; cut = false; } else { const q = 1 - Math.exp(-k * dt); eye.lerp(e, q); look.lerp(l, q); }
-  hero.head.visible = !(near > 0.12 && eye.z > hero.root.position.z - 0.75) || mode !== 'fight';      // on regarde par son masque : il s'efface
+  hero.head.visible = !(near > 0.12 && eye.z > hero.root.position.z - 0.75 || visee.k > 0.02 && eye.distanceTo(V().setFromMatrixPosition(hero.head.matrixWorld)) < 0.55) || mode !== 'fight';      // on regarde par son masque : il s'efface
   camera.position.copy(eye); kickX = ease(kickX, 0, 11, dt); punch = ease(punch, 0, 6, dt); if (!still && !reel) camera.position.x -= kickX; shake = ease(shake, 0, 9, dt);
   if (!still && shake > 0.02) camera.position.add(V((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
   camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14 + plan.roll * near + world.roulis * 0.035), !still && !reel && duel && camera.rotateX(-(duel.houle ?? 0) * 0.045); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
@@ -466,7 +476,7 @@ const ghost = { t: 0, k: 0, key: '', side: 0 };
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
-  if (duel.estocT > 0 || duel.vient && !store.get().pousse) return 'haut'; if (duel.libre) return duel.libre;
+  if (duel.presse) return 0; if (duel.libre) return duel.libre;
   const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu)) return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && h.t > h.dur * 0.25) return h.haut ? 'haut' : h.line;
   return duel.open && duel.me.hot > 0 || duel.faille && duel.gap < REACH + 0.6 && duel.me.state === 'guard' ? 'tape' : 0;
 }
@@ -519,27 +529,30 @@ function lueur(f, halo, coeur, k, u) {
   for (const [m, c, blur] of [[1.5, `rgba(${halo},.4)`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
-/** Les derniers centimètres : un fil de lumière entre la pointe et lui, et ce qu'il reste à franchir. */
-function ligne(u) {
-  const [d, p] = duel.reste; if (!p || d <= 0) return; const a = toScreen(tipOf(hero)), b = toScreen(spot(p)), k = duel.estocT / duel.estocFull, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], s = n[1] < 0 ? 1 : -1;
-  g.lineCap = 'round'; g.shadowColor = 'rgba(150,200,255,1)'; g.shadowBlur = 12 * u * fxr; g.globalAlpha = 0.95; g.setLineDash([1, 7 * u]); g.beginPath(); g.moveTo(...a); g.lineTo(...b); stroke('#fff', 2.6 * u); g.setLineDash([]);
-  g.beginPath(); g.arc(b[0], b[1], 4 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.shadowColor = 'rgba(8,10,26,.9)'; g.shadowBlur = 8 * u * fxr;
-  g.font = `800 ${24 * u}px Rubik, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${Math.max(1, Math.round(d * 100))}\u202fcm`, (a[0] + b[0]) / 2 + n[0] * s * 30 * u, (a[1] + b[1]) / 2 + n[1] * s * 30 * u); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
-  const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3);
+/** L'instant de la touche : un point de mire minuscule, et un trait de lumière qui se referme dessus. */
+function cercle(dt, u) {
+  const on = duel.presse && mode === 'fight'; rond.t += dt; if (!on && (rond.t > 0.32 || !rond.fin)) return;
+  if (on) { rond.k = duel.cercle; const p = duel.reste[1]; if (p) rond.p.lerp(spot(p), Math.min(1, dt * 12)); }
+  const [x, y] = toScreen(rond.p), R = 15 * u, r = R + 66 * u * Math.max(0, rond.k) + 9 * u * Math.min(0, rond.k) * 3, q = on ? 0 : rond.t / 0.32, marge = CERCLE.avant / CERCLE.t;
+  const trait = (rayon, w, a) => { if (rayon < 1 || a <= 0.01) return; g.globalAlpha = a; for (const [c, b] of [['rgba(4,8,30,1)', 5], ['rgba(4,8,30,.8)', 9], ['rgba(190,215,255,.9)', 7]]) { g.shadowColor = c; g.shadowBlur = b * u * fxr; g.beginPath(); g.arc(x, y, rayon, 0, 7); stroke('#fff', w * u); } };
+  if (on) { const pres = 1 - Math.min(1, Math.abs(rond.k) / marge), vu = 1 - smooth(0.82, 1, rond.k); trait(R, 1.4 + 0.8 * pres, (0.55 + 0.45 * pres) * Math.max(0.3, vu)); trait(r, 1.7 + 0.5 * pres, (0.35 + 0.6 * (1 - Math.max(0, rond.k))) * vu); }
+  else if (rond.fin > 0) { const e = 1 - (1 - q) ** 3; trait(R * (1 + (rond.fin > 1 ? 2.6 : 1.1) * e), 2.2 * (1 - q), (1 - q) ** 1.5); }      // validé : les deux n'en font plus qu'un, qui s'ouvre et disparaît
+  else { trait(R, 1.4, 0.5 * (1 - q)); trait(r, 1.5, 0.45 * (1 - q)); }
+  g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
 function overlay(dt, now) {
   if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.p), flash.mine, u);
-  veil = ease(veil, !fight ? 0 : duel.slowT > 0 || duel.estocT > 0 ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
+  veil = ease(veil, !fight ? 0 : duel.slowT > 0 || duel.presse ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
   if (veil > 0.02) {                                        // le ralenti se voit : deux bandes noires, l'image se vide de ses couleurs
     const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);
     if (duel.slowT > 0) { const k = duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
   if (veil > 0.02 && fight && duel.libre) { passage(); lueur(foe, '255,70,40', '255,226,205', 1, u); lueur(hero, '90,160,255', '225,240,255', 1, u); }
   else if (veil > 0.02 && fight && duel.him.state === 'lunge') { if (duel.slowT > 0) danger(); lueur(hero, '90,160,255', '225,240,255', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
-  if (fight && duel.estocT > 0) ligne(u);
+  cercle(dt, u);
   helper(dt, u);
   if (!fight) return;
   if (stick) { g.beginPath(); g.arc(stick[0], stick[1], 30 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); stroke('rgba(255,255,255,.85)', 3 * u); }
