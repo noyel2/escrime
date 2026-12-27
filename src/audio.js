@@ -68,6 +68,18 @@ export const sfx = {
   cloche() { for (const [f, v, d] of [[196, 0.2, 1.5], [392, 0.09, 1.1], [470, 0.07, 0.9], [588, 0.05, 0.7], [1046, 0.03, 0.4]]) tone(f, v, 0.003, d); },
   scratch() { hiss(1500, 0.1, 0.004, 0.06, 3600, 2); hiss(3200, 0.09, 0.004, 0.07, 1300, 2, 0.08); tone(68, 0.3, 0.003, 0.14, 'sine', 44); },
   miroir(k = 1) { for (const [i, f] of [2093, 2794, 3520].entries()) tone(f, 0.022 * k, 0.001, 0.26, 'sine', f, i * 0.028); },
+  /** La voie : les roues qui crissent dans la courbe, puis le choc des attelages. */
+  crisse() { tone(1870, 0.03, 0.06, 0.4, 'triangle', 1560); tone(2790, 0.018, 0.1, 0.34, 'sine', 2360); tone(118, 0.12, 0.05, 0.3, 'triangle', 92); },
+  attelage() { for (const [t, v] of [[0, 1], [0.13, 0.6]]) { tone(74, 0.75 * v, 0.002, 0.2, 'sine', 34, t); tone(410, 0.12 * v, 0.001, 0.14, 'triangle', 280, t); tone(1130, 0.05 * v, 0.001, 0.3, 'sine', 1110, t); hiss(1700, 0.16 * v, 0.001, 0.05, 700, 0.9, t); } },
+  /** Des bulles qui montent, de plus en plus pressées. */
+  bulles(n = 1) { for (let i = 0; i < 4 + n * 2; i++) { const f = 320 + 160 * n + Math.random() * 420, t = i * (0.075 - 0.014 * n) + Math.random() * 0.02; tone(f, 0.055, 0.004, 0.055, 'sine', f * 1.9, t, Math.random() * 1.6 - 0.8); } tone(70 + 18 * n, 0.24, 0.03, 0.26, 'sine', 48); },
+  /** L'enclume : une note par degré de chaleur. */
+  enclume(n = 1) { const k = 1 + 0.19 * n; for (const [f, v, d] of [[523, 0.13, 0.9], [1318, 0.09, 0.7], [2217, 0.05, 0.45], [3136, 0.025, 0.3]]) tone(f * k, v, 0.001, d, 'sine', f * k * 0.998); tone(150, 0.4, 0.001, 0.12, 'sine', 60); },
+  trempe() { hiss(5200, 0.13, 0.004, 0.34, 2600, 0.8); tone(260, 0.1, 0.002, 0.3, 'sine', 90); },
+  /** Le cirque : un roulement serré, puis la cymbale à la sortie du tour. */
+  roulement() { for (let i = 0; i < 11; i++) { hiss(320, 0.05 + 0.011 * i, 0.001, 0.03, 220, 0.8, i * 0.031); tone(172, 0.035 + 0.008 * i, 0.001, 0.03, 'sine', 130, i * 0.031); } },
+  cymbale() { for (const f of [3170, 4230, 5610, 7090]) tone(f, 0.022, 0.001, 0.4, 'triangle', f * 0.99); hiss(7200, 0.1, 0.001, 0.16, 6000, 0.7); },
+  tambourin() { for (const f of [5200, 6400, 7800]) tone(f, 0.014, 0.001, 0.07, 'triangle'); hiss(420, 0.06, 0.001, 0.03, 260); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },
   tap() { tone(420, 0.06, 0.002, 0.06, 'triangle'); },

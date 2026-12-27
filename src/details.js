@@ -23,6 +23,10 @@ export const MATIERES = {
   monastere: { '#4a3426': 'bois', '#3c4258': 'tuile', '#dbe6f6': 'sable' },
   parking: { '#5a5870': 'crepi', '#46445a': 'crepi', '#23222e': 'metal' },
   glaces: { '#1c1a28': 'peint' },
+  express: { '#1f4038': 'peint', '#c99a4a': 'metal', '#1b1c22': 'metal', '#5a1f2c': 'peint', '#2c3a38': 'metal' },
+  volcan: { '#4a434e': 'bloc', '#38323c': 'bloc', '#2c2b34': 'metal', '#a8743a': 'metal' },
+  abysse: { '#a9c8c4': 'bloc', '#7fa5a6': 'bloc', '#f2dccb': 'peint', '#8fb4ae': 'crepi', '#739a98': 'crepi', '#d8b070': 'metal' },
+  chapiteau: { '#d2a349': 'metal', '#e6d6b8': 'peint', '#28356e': 'peint', '#8e2434': 'peint' },
 };
 export const DETAILS = {
   village(k) {
@@ -121,4 +125,7 @@ export const DETAILS = {
   monastere(k) { const c = { c: '#4a3426', f: '#a8946c' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); cordon(k, [[1.5, 9.2], [4.8, 8.6]], 'corde', c); cordon(k, [[-1.5, 9.2], [-5, 8.6]], 'corde', c); },
   parking(k) { cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'chaine'); cordon(k, [[1.5, 9.2], [4, 8.7]], 'chaine'); cordon(k, [[-1.5, 9.2], [-4.4, 8.7]], 'chaine'); },
   glaces(k) { const v = { c: '#aeb6cc', f: '#5a2670' }; cordon(k, [[2.25, -7.4], [2.25, 8.3]], 'velours', v); cordon(k, [[1.5, 9.2], [4.8, 8.5]], 'velours', v); cordon(k, [[-1.5, 9.2], [-6, 7.8]], 'velours', v); },
+  volcan(k) { cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'chaine'); cordon(k, [[1.5, 9.2], [4.4, 8.7]], 'chaine'); cordon(k, [[-1.5, 9.2], [-4.6, 8.5]], 'chaine'); },
+  abysse(k) { const c = { c: '#d8b070', f: '#c8b890' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); cordon(k, [[1.5, 9.2], [4.4, 8.6]], 'corde', c); cordon(k, [[-1.5, 9.2], [-4.6, 8.4]], 'corde', c); },
+  chapiteau(k) { const v = { f: '#8e2434' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); },
 };

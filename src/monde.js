@@ -52,7 +52,7 @@ export function buildMonde(scene, small, id) {
   const parts = [], ctx = { root, THREE, V, mesh, still, small, rnd, kit, lum: U.lum, motes: (o) => parts.push(motes(root, small ? { ...o, n: Math.round((o.n || 160) * 0.6) } : o)), fond: Object.assign(new THREE.Group(), { matrixAutoUpdate: false }), tour, water: (...a) => { const o = a.at(-1); if (o.lamps) o.lamps = o.lamps.map(tour); const f = water(root, ...a); parts.push(f); return f; }, flammes: (l) => parts.push(flammes(root, l.map(tour))), feux: (l, size, color, wild) => parts.push(feux(root, l.map(tour), size, color, wild)), etendards: (l, k) => parts.push(etendards(root, l.map((q) => { const [X, Z, a] = q[9] ? [q[0], q[2], 0] : bout(q[0], q[2], T0); return [X, q[1], Z, q[3], q[4], q[5] + a, ...q.slice(6)]; }), k)) }; ctx.fond.matrix.copy(pivot(T0)); root.add(ctx.fond); parts.push(halos(root, (U.lum.lamps || []).map(tour))); const vieux = U.vie?.(ctx) || (() => {});
   const ray = new THREE.CylinderGeometry(0.09, 0.8, 7, 24, 1, true).translate(0, -3.5, 0), aim = still(mesh(ray, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffe9c4') }, o: { value: 0 } }, vertexShader: 'varying float t;varying vec3 n,e;void main(){t=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float o;varying float t;varying vec3 n,e;void main(){float f=abs(dot(normalize(n),normalize(e)));gl_FragColor=vec4(c,o*pow(t,1.35)*f*f);}' }), root, V(0, 6.9, 0))); aim.matrixAutoUpdate = true; aim.visible = false;
   const or = motes(root, { n: 150, size: 0.1, color: '#ffd98a', color2: '#ffb03a', box: [8, 6.5, 8], at: [0, 0, 1], fall: 0.6, sway: 0.25, blink: 3 }), orO = root.children.at(-1); orO.visible = false; chantier.l = null;
-  let calm = 0, house = 0.6, hit = 0, goldT = 0, time = 0; const joy = [0, 0], hue = new THREE.Color('#fff'), nuit = new THREE.Color(H.loin || '#8088a0'), api = { on: 1, house: 1, hit: 0, joie: 0, mode: '', dt: 0, nuit: 1 };
+  let calm = 0, house = 0.6, hit = 0, goldT = 0, time = 0; const joy = [0, 0], hue = new THREE.Color('#fff'), nuit = new THREE.Color(H.loin || '#8088a0'), api = { on: 1, house: 1, hit: 0, joie: 0, mode: '', dt: 0, nuit: 1, coup: 0 };
   return {
     root, H, roulis: () => U.roulis?.(time) || 0,
     dispose() { root.removeFromParent(); carte.dispose(); root.traverse((o) => { o.geometry?.dispose(); o.dispose?.(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } }); },
@@ -61,7 +61,7 @@ export function buildMonde(scene, small, id) {
     focus(z, k) { aim.position.z = z; aim.material.uniforms.o.value = 0.34 * k; aim.visible = k > 0.01; stage.uSpot.value.set(z, k); }, gold(on) { goldT = on ? 14 : 0; },
     lighten() { moins(); },
     /** Le boss éteint les lumières du monde : 1 plein jour, 0 noir. */
-    eclipse(v) { api.nuit = v; },
+    eclipse(v) { api.nuit = v; }, secoue(v) { api.coup = Math.max(api.coup, v); },
     /** Où sont les tireurs : tout le public les suit des yeux, les uns plus vite que les autres. */
     vise(x, a, b, dt) { const u = crowdU.uVise.value, m = (a + b) / 2; u.x += (m - u.x) * min(1, dt * 7); u.y += (m - u.y) * min(1, dt * 2.6); u.z += (Math.abs(b - a) * 0.7 - u.z) * min(1, dt * 5); u.w += (x - u.w) * min(1, dt * 5); },
     update(dt, mode, on, scene, camera) {
@@ -70,7 +70,7 @@ export function buildMonde(scene, small, id) {
       house += ((party ? 1 : tense || mode === 'replay' ? 0.45 : 0.8) - house) * min(1, dt * 3); const L = (H.sombre ?? 0.55), e = (L + (1 - L) * house) * (0.12 + 0.88 * on) * (0.08 + 0.92 * api.nuit);
       jour.value = e; loin.value.copy(nuit); crowdU.uDim.value = e; crowdU.uRim.value = (H.contre0 ?? 0.3) * 0.9 * (0.3 + 0.7 * e); crowdU.uGlow.value.copy(hue).multiplyScalar(h * 0.7); stage.uOn.value = on * (0.25 + 0.75 * api.nuit);
       const w = stage.uWave.value; if (w.z > 0) { w.y += dt * 9; w.z = max(0, w.z - dt * 0.75); } if (goldT > 0) goldT -= dt; orO.visible = goldT > 0; Object.assign(api, { on, house: e, hit: h, joie: max(...joy), mode, dt });
-      or(time, 900); for (const f of parts) f(time, 900, api); vieux(time, api); return h;
+      or(time, 900); for (const f of parts) f(time, 900, api); vieux(time, api); api.coup = max(0, api.coup - dt * 1.5); return h;
     },
   };
 }

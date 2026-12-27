@@ -102,6 +102,17 @@ function burst(p, n, r, speed, life, dir = null) {
   r *= 1 - 0.5 * near; for (let i = 0; i < n; i++) { const m = bits[nextBit++ % bits.length], u = m.userData; m.position.copy(p); m.visible = true; m.material.color.set(['#fff6e0', '#ffd9a0', '#ffb765'][i % 3]); Object.assign(u, { t: 0, life: life * (0.5 + Math.random() * 0.9), r: r * (0.6 + 0.6 * Math.random()) }); u.v.randomDirection().multiplyScalar(speed * (0.35 + Math.random())); u.v.y += speed * 0.2; if (dir) u.v.addScaledVector(dir, speed * 0.7); trait(m, 1); }
 }
 // Un éclat à sa pointe quand il arme : on le voit venir sans qu'on te le dise
+let nextBulle = 0; const bulles = Array.from({ length: 26 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: '#c8fff4', transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; m.userData = { t: 9 }; scene.add(m); return m; });
+function bulle(p) { const m = bulles[nextBulle++ % bulles.length]; m.position.copy(p).add(V((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.3)); Object.assign(m.userData, { t: 0, r: 0.008 + 0.016 * Math.random(), p: Math.random() * 6, life: 0.7 + 0.7 * Math.random() }); m.visible = true; }
+function monter(dt) { for (const m of bulles) if (m.visible) { const u = m.userData; if ((u.t += dt) > u.life) { m.visible = false; continue; } const q = u.t / u.life; m.position.y += (0.35 + 0.7 * q) * dt; m.position.x += Math.sin(u.t * 7 + u.p) * 0.12 * dt; m.scale.setScalar(u.r * Math.min(1, q * 6) * pres(m.position, 0.3, 1)); m.material.opacity = 0.42 * (1 - q); } }
+/** L'acrobate : sa pirouette et son salto s'ajoutent à l'image, d'un bloc ; la simulation, elle, n'en sait rien. */
+let saltoT = 0, tourT = 0; const M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4();
+function voltige() {
+  const v = duel?.vrille || tourT, s = saltoT; if (!v && !s || reel) return false; const r = foe.root, q = v * v * (3 - 2 * v), e = s * s * (3 - 2 * s); r.updateMatrix(); M1.copy(r.matrix);
+  if (v) M1.premultiply(M0.makeTranslation(-r.position.x, 0, -r.position.z)).premultiply(M0.makeRotationY(-q * Math.PI * 2)).premultiply(M0.makeTranslation(r.position.x, 0.07 * Math.sin(v * Math.PI), r.position.z));
+  if (s) { const y = 0.98; M1.premultiply(M0.makeTranslation(0, -y, -r.position.z)).premultiply(M0.makeRotationX(e * Math.PI * 2)).premultiply(M0.makeTranslation(0, y + 0.62 * Math.sin(s * Math.PI), r.position.z)); }
+  r.matrixAutoUpdate = false; r.matrix.copy(M1); r.updateMatrixWorld(true); return true;
+}
 const glint = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const gr = x.createRadialGradient(64, 64, 0, 64, 64, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const a of [0, Math.PI / 2]) { x.save(); x.translate(64, 64); x.rotate(a); x.scale(1, 0.07); x.translate(-64, -64); x.fillRect(0, 0, 128, 128); x.restore(); } x.globalAlpha = 0.5; x.translate(64, 64); x.scale(0.35, 0.35); x.translate(-64, -64); x.fillRect(0, 0, 128, 128);
   const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, fog: false })); m.visible = false; m.renderOrder = 8; m.userData.t = 9; scene.add(m); return m; })();
 // Le fer contre le fer : une étoile brève, là où les lames se croisent vraiment
@@ -140,7 +151,7 @@ const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 /** La touche reste accrochée au corps : il recule, l'image recule avec lui. */
 let plaie = null;
 const accroche = (p, zone) => { const b = foe.bones[zone === 'main' || zone === 'bras' ? 3 : 1]; plaie = { b, l: b.worldToLocal(p.clone()) }; }, saignee = () => { const q = plaie.b.localToWorld(plaie.l.clone()), t = tipOf(hero); return t.distanceTo(q) < 0.22 ? t : q; };
-let ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
+let braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
 const tipOf = (f) => V(0, 0, BLADE - 0.005 - (f.bow?.[1] || 0)).applyMatrix4(f.handR.matrixWorld);
@@ -160,7 +171,7 @@ function events(type, x = {}) {
   else if (type === 'lien') { sfx.lien(); buzz([12, 20, 12]); punch = Math.max(punch, 0.3); }
   else if (type === 'frotte') { sfx.scrape(clamp(0.2 + x.k * 0.4, 0.2, 1)); burst(spot(x.p), 1 + Math.round(x.k * 2), 0.0028, 1.7, 0.2); buzz(5); shake = Math.max(shake, 0.12 + 0.1 * x.k); }
   else if (type === 'pousse') { sfx.stomp(); buzz(22); foe.springs.lean.v += 3.2; shake = Math.max(shake, 0.4); }
-  else if (type === 'feinte') { sfx.whoosh(0.08); sfx.step(1.2); foe.springs.lean.v -= 1; }
+  else if (type === 'feinte') { if (duel.don === 'zephyrin') { sfx.tambourin(); foe.springs.hop.v += 0.5; foe.springs.tilt.v += (Math.random() - 0.5) * 9; } sfx.whoosh(0.08); sfx.step(1.2); foe.springs.lean.v -= 1; }
   else if (type === 'delie') { const w = x.how; if (w === 'rompu' || w === 'lache') { sfx.whoosh(0.15); return; } const mine = w === 'gagne' || w === 'derobe'; sfx.clash(x.line, 1.3, 3); sfx.whoosh(0.3); punch = Math.max(punch, mine ? 0.9 : 0.3); shake = Math.max(shake, 0.7); buzz(mine ? [20, 20, 40] : 30);
     if (w === 'derobe') foe.springs.lean.v += 5; else if (mine) { foe.springs.lean.v -= 4; foe.springs.yaw.v -= x.line * 9; } else hero.springs.lean.v -= 3; if (mine) call(w === 'gagne' ? 'Ouvert !' : 'Dans le vide !', 0.6); }
   else if (type === 'lunge') { sfx.stomp(); sfx.whoosh(0.25); buzz(12); info(''); }
@@ -201,7 +212,15 @@ function don(x) {
   else if (x.retient) { foe.springs.hop.v += 0.5; foe.springs.tilt.v += 3; sfx.scratch(); }
   else if (x.part) { sfx.whoosh(0.3); }
   else if (x.reflet) { glint.userData.t = -0.05; sfx.miroir(0.6); }
-  else if (x.eclat) { glint.userData.t = -0.1; foe.springs.yaw.v += x.eclat * 2; sfx.miroir(1); buzz(8); }
+  else if (x.eclat) { glint.userData.t = -0.1; foe.springs.yaw.v += x.eclat * 2; if (x.don === 'zephyrin') sfx.cymbale(); else sfx.miroir(1); buzz(8); }
+  else if (x.crisse) { sfx.crisse(); buzz(7); world.secoue(0.35); }
+  else if (x.secousse) { sfx.attelage(); buzz([18, 30, 12]); world.secoue(1); shake = Math.max(shake, 0.85); punch = Math.max(punch, 0.25); for (const f of [hero, foe]) { f.springs.hop.v += 0.8; f.springs.sink.v += 0.9; f.springs.tilt.v += (Math.random() - 0.5) * 3; } glint.userData.t = 0; }
+  else if (x.flot) { sfx.bulles(x.flot); foe.springs.tilt.v += x.flot % 2 ? 2.4 : -2.4; foe.springs.hop.v += 0.25; for (let i = 0; i < 3 + 3 * x.flot; i++) bulle(tipOf(foe)); }
+  else if (x.chaud !== undefined) { if (x.chaud) { sfx.enclume(x.chaud); burst(tipOf(foe), 5 + 5 * x.chaud, 0.0034, 2.4, 0.4); } else { sfx.trempe(); foe.springs.nod.v += 3; } }
+  else if (x.blanc) { sfx.enclume(4); sfx.heart(); buzz([10, 40, 10]); glint.userData.t = -0.05; }
+  else if (x.brule) { sfx.trempe(); sfx.stomp(); hero.springs.lean.v -= 5; hero.springs.sink.v += 1.4; shake = Math.max(shake, 0.7); buzz(40); burst(contact, 20, 0.004, 3.4, 0.4); call('Trop chaud !', 0.55); }
+  else if (x.vrille) { sfx.roulement(); foe.springs.hop.v += 0.5; buzz(7); }
+  else if (x.salto) { saltoT = 0.001; sfx.whoosh(0.16); after(0.36, () => sfx.tambourin()); }
   else if (x.connu) { call('Déjà vu', 0.5); sfx.glint(); }
 }
 let lastWin = null;
@@ -264,7 +283,7 @@ function launch(f, o) {
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); duel.enGarde(); board(); world.lamp(false, false); if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
-  const f = rival; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
+  const f = rival; mode = 'salute'; cut = true; saltoT = tourT = 0; if (f.id === 'zephyrin') after(0.95, () => { tourT = 0.001; sfx.roulement(); after(0.5, () => sfx.cymbale()); }); for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
   $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.titre || f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
   world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(foe.o.jeu ? 3.1 : 2.3, begin);
 }
@@ -508,10 +527,10 @@ function danger(k) {
   gr.addColorStop(0, `rgba(255,70,40,${0.5 * k})`); gr.addColorStop(1, 'rgba(255,80,45,0)'); g.fillStyle = gr; g.fillRect(0, H * 0.075, W, H * 0.85);
 }
 /** Une lame qui luit, plus large là où elle est plus proche de l'œil. */
-function lueur(f, halo, coeur, k, u) {
+function lueur(f, halo, coeur, k, u, gros = 1) {
   const w = f.handR.matrixWorld, pts = []; for (let i = 1; i <= 14; i++) { const q = i / 14, c = Math.sin(Math.PI * q ** 1.15), [up = 0, squash = 0, side = 0] = f.bow || [], v = V(side * c, up * c, 0.1 + q * (BLADE - 0.1 - squash)).applyMatrix4(w), d = -v.clone().applyMatrix4(camera.matrixWorldInverse).z; if (d < 0.14) break; pts.push([...toScreen(v), clamp(5.2 / d, 2.6, 13) * u * (1 - 0.35 * i / 14)]); }
   if (pts.length < 2) return; g.globalAlpha = veil * k; g.lineCap = 'round';
-  for (const [m, c, blur] of [[1.5, `rgba(${halo},.4)`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
+  for (const [m, c, blur] of [[1.5, `rgba(${halo},${gros > 1 ? 0.6 : 0.4})`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m * gros / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m * gros / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
 function overlay(dt, now) {
@@ -525,6 +544,7 @@ function overlay(dt, now) {
     if (duel.slowT > 0) { const k = duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
   { const h = duel.him; alerte = ease(alerte, !fight || h.lu || h.vide ? 0 : duel.slowT > 0 ? 1 : h.state === 'prep' && !h.fake && !duel.flou ? 0.6 : 0, 14, dt); if (alerte > 0.02) danger(alerte); }
+  if (braise > 0.05 && fight) { const v = veil, k = Math.min(1, braise / 3); veil = Math.min(1, 0.45 + 0.55 * k) * Math.min(1, braise); lueur(foe, k > 0.9 ? '255,176,70' : `255,${Math.round(70 + 90 * k)},20`, k > 0.9 ? '255,252,240' : k > 0.6 ? '255,214,130' : '255,140,70', 1.1 + 0.8 * k, u, 1.15 + 0.75 * k); veil = v; }      // le fer rouge éclaire
   if (veil > 0.02 && fight && duel.him.state === 'lunge') { lueur(hero, '50,225,130', '220,255,235', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
   if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u); veil = v; }      // la lame qui a touché reste allumée
   if (mode === 'fight') apprend();
@@ -540,7 +560,7 @@ addEventListener('resize', () => { resize(); if (mode === 'menu') ui.draw(true);
 
 let last = performance.now(), time = 0, beat = 0;
 /** Au menu, les ombres se contentent d'une image sur deux. */
-function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; renderer.render(scene, camera); }
+function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; const v = voltige(); renderer.render(scene, camera); if (v) { foe.root.matrixAutoUpdate = true; foe.root.updateMatrix(); foe.root.updateMatrixWorld(true); } }
 // La fluidité avant la définition : on mesure par paquets, on baisse d'un cran, on garde le réglage pour la prochaine fois
 let gaps = [], lite = false, before = 0, tries = 0, floor = 1;
 function pace(gap) {
@@ -565,6 +585,8 @@ function advance(real, now) {
     if (keys.size) { const i = duel.input; const [x, y] = arrows(); if (x) aimKeys(); else i.walk = y; }
   }
   for (const m of bits) if (m.visible) { const u = m.userData, h = Math.max(dt, real * 0.35), q = 1 - (u.t += h) / u.life; if (q <= 0) { m.visible = false; continue; } u.v.y -= 7 * h; u.v.multiplyScalar(Math.exp(-2.2 * h)); m.position.addScaledVector(u.v, h); trait(m, q); }
+  if (saltoT && (saltoT += dt / 0.5) >= 1) saltoT = 0; if (tourT && (tourT += dt / 0.55) >= 1) tourT = 0; monter(Math.max(dt, real * 0.3));
+  { const c = duel && mode !== 'menu' && mode !== 'end' ? duel.blanc ? 3.4 + 0.5 * Math.sin(now * 0.03) : duel.chaud || 0 : 0; braise = ease(braise, c, 7, real); if (foe.o.jeu && (braise > 0.01 || foe.braise)) { foe.braise = braise > 0.01; foe.weapon.chauffe?.(foe.braise ? braise : 0); } }
   animate(dt, time); for (const f of [hero, foe]) if (f.land) { if (mode !== 'menu') sfx.step(f === hero ? 0.9 : 0.55); f.land = null; }
   { const u = glint.userData; u.t += Math.max(dt, real * 0.4); const q = u.t / 0.34; glint.visible = q > 0 && q < 1 && mode === 'fight'; if (glint.visible) { const l = Math.sin(Math.sqrt(q) * Math.PI); glint.position.copy(tipOf(foe)); glint.scale.setScalar((0.02 + 0.62 * l) * (0.12 + 0.88 * pres(glint.position, 0.3, 2.2))); glint.material.rotation = q * 0.9; glint.material.opacity = Math.min(1, l * 1.4); } }
   { const u = star2.userData; u.t += real; const q = u.t / 0.16; star2.visible = q < 1; if (star2.visible) { if (plaie && duel?.over && overT < 0.32) star2.position.copy(saignee()); star2.scale.setScalar(1.15 * u.k * (0.35 + 0.65 * Math.sqrt(q)) * (0.1 + 0.9 * pres(star2.position, 0.3, 2))); star2.material.opacity = (1 - q) ** 1.5; } }

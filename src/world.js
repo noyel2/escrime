@@ -52,7 +52,7 @@ export function buildWorld(scene, small, first = 'arene') {
     /** Change de salle : murs, sol, public, couleur du soir. */
     setHall(n) { if (n === id) return; for (const f of this.prepare(n).userData.todo?.splice(0) || []) f(); arena.root.visible = false; id = n; arena = built.get(n); arena.root.visible = true; this.mood(); },
     mood() { const { H } = arena; night.set(H.night); scene.fog.color.set(H.night); [scene.fog.near, scene.fog.far] = H.fog; for (const k in tint) tint[k].set(H[k]); key.color.copy(tint.key); hemi.color.set(H.sky); hemi.groundColor.set(H.reflet || '#4a3728'); piste.visible = !H.gens; pur.set(H.filet || PURE); side.forEach((q) => q.copy(pur)); lum.hemi = H.fHemi || 1; lum.key = H.fKey || 1; lum.rim = H.fRim || 1; },
-    get monde() { return !!arena.H.gens; }, get roulis() { return arena.roulis?.() || 0; }, eclipse(v) { noir = v; arena.eclipse?.(v); },
+    get monde() { return !!arena.H.gens; }, get roulis() { return arena.roulis?.() || 0; }, eclipse(v) { noir = v; arena.eclipse?.(v); }, secoue(v) { arena.secoue?.(v); },
     get hall() { return id; }, get loud() { return arena.H.loud; },
     setRound(f, round) { accent.value.set(f.light); arena.round({ round }, f.look.color); arena.score(f.name, null, null, f.light); },
     score: (...a) => arena.score(...a), cheer: (...a) => arena.cheer(...a), lighten() { light = true; for (const a of built.values()) a.lighten(); }, gold: (v) => arena.gold(v),
