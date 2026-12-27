@@ -62,6 +62,12 @@ export const sfx = {
   ooh(k = 1) { for (const t of [0, 0.21]) { tone(88, 0.2 * k, 0.003, 0.13, 'sine', 48, t); hiss(260, 0.06 * k, 0.002, 0.05, 160, 0.8, t); } },
   /** Le reflet qui court sur sa lame quand il arme : un tintement d'acier, tenu, qui ne monte pas. */
   glint() { tone(2480, 0.02, 0.001, 0.16); tone(3910, 0.011, 0.001, 0.1); },
+  /** Le cercle qui se referme : une note grave monte et culmine à l'instant juste. Rend de quoi la faire taire. */
+  anneau(d) {
+    if (!ctx) return () => {}; const n = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.13, n + d); g.gain.exponentialRampToValueAtTime(0.0001, n + d + 0.16); g.connect(out);
+    const l = [[147, 294], [220.5, 441]].map(([a, b]) => { const o = ctx.createOscillator(); o.frequency.setValueAtTime(a, n); o.frequency.exponentialRampToValueAtTime(b, n + d); o.connect(g); o.start(n); o.stop(n + d + 0.2); return o; });
+    return () => { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.018); l.forEach((o) => o.stop(t + 0.12)); };
+  },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },
   tap() { tone(420, 0.06, 0.002, 0.06, 'triangle'); },

@@ -376,7 +376,9 @@ export class Duel {
     const h = mix(h0, h1, A * (0.35 + 0.65 * A)), d = mix(d0, unit(sub(aim, h1)), A); d[1] -= 0.62 * Math.min(1, dip * 1.6); h[1] -= 0.05 * dip; const n = unit(d);
     return [h, add([...h], n, BLADE)];
   }
+  /** L'avant-bras, main puis coude : celui qu'on voit à l'écran, ou à défaut celui qu'on déduit de l'épée. */
   forearm(i) {
+    const vu = this.bodies[i].bras; if (vu) return ['main', vu[0], vu[1], 0.046];
     const { sh, arm } = this.bodies[i], s = [this.me, this.him][i].sword, dir = i ? -1 : 1, m = mix(sh, s.h, 0.5), half = len(sub(s.h, sh)) / 2, k = Math.sqrt(Math.max(0, (arm * 0.53) ** 2 - half * half));
     return ['main', add([...s.h], unit(sub(s.h, sh)), -0.06), add(m, unit([dir * 0.75, -0.75, 0]), k), 0.042];
   }
@@ -386,7 +388,7 @@ export class Duel {
     const from = this.bodies, n = Math.max(1, Math.ceil(dt / H)), h = dt / n, two = [this.me, this.him];
     const vb = next.map((x, i) => { const v = sub(x.sh, from[i].sh).map((c) => clamp(c / dt, -9, 9)); return v; });
     for (let k = 1; k <= n; k++) {
-      const q = k / n; this.bodies = next.map((x, i) => ({ arm: x.arm, sh: mix(from[i].sh, x.sh, q), parts: x.parts.map(([z, a, b, r], j) => [z, mix(from[i].parts[j][1], a, q), mix(from[i].parts[j][2], b, q), r]) }));
+      const q = k / n; this.bodies = next.map((x, i) => ({ arm: x.arm, bras: x.bras && (from[i].bras ? x.bras.map((c, j) => mix(from[i].bras[j], c, q)) : x.bras), sh: mix(from[i].sh, x.sh, q), parts: x.parts.map(([z, a, b, r], j) => [z, mix(from[i].parts[j][1], a, q), mix(from[i].parts[j][2], b, q), r]) }));
       two.forEach((p, i) => {
         const s = p.sword, [gh, gt] = this.intent(p, i); if (!i && p.perce && !s.pin && p.state === 'lunge' && !this.over) { const [, u, v] = this.part(p.perce), n = unit(sub(mix(u, v, clamp((s.t[1] - u[1]) / (v[1] - u[1] || 1), 0.1, 0.9)), gh)); gt.splice(0, 3, ...add([...gh], n, BLADE)); } s.drive(gh, gt, vb[i], h, p.A > 0.4 ? K.att : K.def);
         if (s.pin) { const [, a, b] = this.bodies[1 - i].parts.concat([this.forearm(1 - i)]).find((x) => x[0] === s.pin.zone); s.t = add(mix(a, b, s.pin.k), s.pin.off); s.vt = [...vb[1 - i]]; if (this.over && this.time > this.overAt + 0.4) s.pin = null; }

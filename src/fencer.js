@@ -514,8 +514,8 @@ export class Fencer {
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
   body() {
     const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, at = (v) => [s * v.x, v.y, z0 - s * v.z];
-    const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92;
-    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.172 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
+    const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92, el = V().setFromMatrixPosition(this.bones[3].matrix), po = this.handR.position;
+    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, bras: this.shownR && [at(po.clone().lerp(el, 0.22)), at(el)], parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.172 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
   }
   /** Reçoit l'épée simulée et la traduit dans le repère du tireur. */
   wield(w) {

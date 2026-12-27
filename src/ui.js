@@ -30,7 +30,7 @@ export const ecusson = (niv) => { const [, c] = blason(niv); return `<svg viewBo
 // Tous les textes possibles, empilés et invisibles sauf un : le cadre a la taille du plus long et ne bouge jamais
 const pile = (cl, vu, tous) => `<div class="pile"><div class="${cl}">${vu}</div>${tous.filter((x) => x !== vu).map((x) => `<div class="${cl}" aria-hidden="true">${x}</div>`).join('')}</div>`;
 export function hub(h) {
-  const k = h.career, S = { top: 0.5, tab: 'jouer', page: 'accueil', rayon: 'epees', vu: null, volet: 'qualites', liste: 'monde', vise: null, duel: { moi: 'moi', lui: 'gaston', salle: 'arene' }, leg: null }, c = () => k.c;
+  const k = h.career, S = { top: 0.5, droite: 0.4, tab: 'jouer', page: 'accueil', rayon: 'epees', vu: null, volet: 'qualites', liste: 'monde', vise: null, duel: { moi: 'moi', lui: 'gaston', salle: 'arene' }, leg: null }, c = () => k.c;
   const panel = $('#panel'), nav = $('#tabs');
   nav.innerHTML = ['jouer', 'boutique', 'escrimeur', 'classement'].map((t) => `<button data-a="tab:${t}">${PIC[t]}<span>${{ jouer: 'Jouer', boutique: 'Boutique', escrimeur: 'Escrimeur', classement: 'Classement' }[t]}</span></button>`).join('');
   const seg = (a, l, on) => `<div class="seg" role="tablist">${l.map(([id, n]) => `<button role="tab" aria-selected="${id === on}" data-a="${a}:${id}">${n}</button>`).join('')}</div>`;
@@ -42,7 +42,7 @@ export function hub(h) {
       const u = k.cup, r = k.rang, o = k.objectif, b = c().bilan;
       h.view('corps'); h.hero(null); chez();
       return `${b ? `<button class="bilan" data-a="bilan"><b>Saison ${b.sais} terminée</b><span>${ord(b.rang)} mondial${b.titres ? `, ${b.titres} titre${b.titres > 1 ? 's' : ''}` : ''}</span></button>` : ''}
-        <div class="rang"><b>${ord(r)}</b><span>mondial${o ? `<small>Objectif : ${o.r === 1 ? 'numéro un' : 'top ' + o.r} ${ecus(o.or)}</small>` : ''}</span></div>
+        <div class="rang"><b>${ord(r)}</b><span>mondial${o ? `<small>Objectif : ${o.r === 1 ? 'numéro un' : 'top ' + o.r}<i>+</i>${ecus(o.or)}</small>` : ''}</span></div>
         <button class="big carte" data-a="${u ? 'tableau' : 'semaine'}"><b>Carrière</b><span>${u ? `${esc(u.n)} · ${u.tour}` : `Saison ${c().sais}, semaine ${c().sem + 1} sur 8`}</span></button>
         <div class="deux"><button class="big legendes" data-a="legendes"><b>Légendes</b><span>${k.vaincues} sur ${BOSS.length}</span></button><button class="big sombre" data-a="rapide"><b>Partie rapide</b><span>Qui tu veux, où tu veux</span></button></div><div class="reglages"><button class="aide" role="switch" aria-checked="${h.aide()}" data-a="aide"><span>Gestes montrés</span><i></i></button><button class="aide" role="switch" aria-checked="${h.son()}" data-a="son"><span>Son</span><i></i></button></div>`;
     },
@@ -99,7 +99,7 @@ export function hub(h) {
     const y = keep ? [panel.scrollTop, $('.rail')?.scrollLeft, $('.monde')?.scrollTop] : null, p = S.tab === 'jouer' ? S.page : S.tab;
     panel.innerHTML = PAGES[p](); panel.dataset.p = p; $('#menu').dataset.p = p; for (const b of nav.children) b.setAttribute('aria-current', b.dataset.a === 'tab:' + S.tab);
     $('#niv').innerHTML = `${ecusson(c().niv)}`; $('#or').innerHTML = ecus(c().or); nav.children[2].classList.toggle('neuf', c().pts > 0);
-    S.top = panel.getBoundingClientRect().top / innerHeight;
+    { const q = panel.getBoundingClientRect(); S.top = q.top / innerHeight; S.droite = q.right / innerWidth; }
     if (y) { panel.scrollTop = y[0]; if ($('.rail')) $('.rail').scrollLeft = y[1] || 0; if ($('.monde')) $('.monde').scrollTop = y[2] || 0; } else panel.scrollTop = 0;
     if (!keep) { const on = panel.querySelector('.rail [aria-pressed=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.clientWidth / 2 + on.clientWidth / 2; const me = panel.querySelector('.monde .moi'); if (me) me.parentNode.scrollTop = me.offsetTop - me.parentNode.clientHeight / 2; }
   }
