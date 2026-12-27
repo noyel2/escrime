@@ -93,6 +93,6 @@ export const BOSS = [
       etoffes: [{ kind: 'cape', len: 1.16, wide: 1.06, color: '#0f1017', lining: '#28304e', haillon: 1, folds: 7.5, soft: 0.7 }], sword: { kind: 'branches', cup: '#1a1c26', rim: '#9fb4ff', grip: '#0b0c11', blade: '#dbe6ff' } } },
 ];
 BOSS.forEach((f, i) => { f.vignette = i; });      // sa place sur la planche cartes.webp, qui ne dépend pas de l'ordre de la liste
-BOSS.unshift(...BOSS.splice(BOSS.findIndex((f) => f.id === 'champion'), 1));      // le champion du monde ouvre la liste
+BOSS.push(...BOSS.splice(BOSS.findIndex((f) => f.id === 'champion'), 1));      // le champion du monde ferme la liste, en treizième
 for (const f of BOSS) { f.boss = true; f.rank = 0; f.look.back = f.look.dos || ''; f.look.jeu = f.id; }
 export const bossOf = (id) => BOSS.find((f) => f.id === id);
