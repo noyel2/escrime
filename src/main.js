@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildWorld } from './world.js';
 import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
+import { bruit } from './arena.js';
 import { closest, mix } from './steel.js';
 import { Duel, BOTTES, REACH } from './duel.js';
 import { FOES, CAST, soften, durcir, forme, castOf } from './foes.js';
@@ -151,6 +152,7 @@ const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 /** La touche reste accrochée au corps : il recule, l'image recule avec lui. */
 let plaie = null;
 const accroche = (p, zone) => { const b = foe.bones[zone === 'main' || zone === 'bras' ? 3 : 1]; plaie = { b, l: b.worldToLocal(p.clone()) }; }, saignee = () => { const q = plaie.b.localToWorld(plaie.l.clone()), t = tipOf(hero); return t.distanceTo(q) < 0.22 ? t : q; };
+bruit.sur = (n, k) => { if (document.hidden || mode === 'menu') return; if (n === 'rail') sfx.rail(k); else if (n === 'croise') { sfx.croise(); world.secoue(0.6); shake = Math.max(shake, 0.35); } else { sfx.stomp(); shake = Math.max(shake, 0.25); } };
 let braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
@@ -256,7 +258,7 @@ function next() {
 function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
   if (smooth) [hero, foe].forEach((f, i) => { f.relay(); f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } cutSteel = !smooth; overT = 0;
-  if (Math.max(...duel.score) === 4) { if (world.loud > 0.6) sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
+  if (Math.max(...duel.score) === 4) { if (world.loud > 0.6 && !world.roule) sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
   call(mot || (Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde'), mot ? 0.95 : 0.7); mot = ''; after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) store.set({ vu: true }); });
 }
 /** Les trois gestes s'apprennent en les faisant : la première fois, le temps attend ton doigt. */
@@ -283,7 +285,7 @@ function launch(f, o) {
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); duel.enGarde(); board(); world.lamp(false, false); if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
-  const f = rival; mode = 'salute'; cut = true; saltoT = tourT = 0; if (f.id === 'zephyrin') after(0.95, () => { tourT = 0.001; sfx.roulement(); after(0.5, () => sfx.cymbale()); }); for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
+  sfx.seul = world.roule; const f = rival; mode = 'salute'; cut = true; saltoT = tourT = 0; if (f.id === 'zephyrin') after(0.95, () => { tourT = 0.001; sfx.roulement(); after(0.5, () => sfx.cymbale()); }); for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
   $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.titre || f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
   world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(foe.o.jeu ? 3.1 : 2.3, begin);
 }

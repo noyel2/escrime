@@ -8,6 +8,8 @@ const A = new THREE.Matrix4(), B = new THREE.Matrix4(), v = new THREE.Vector3(),
 /** Lissage d'une ligne de n points en m : poids de Catmull-Rom, préparés une fois pour toutes. */
 function curve(n, m) { const l = []; for (let i = 0; i < m; i++) { const t = i / (m - 1) * (n - 1), a = min(n - 2, Math.floor(t)), f = t - a, q = [-0.5 * f + f * f - 0.5 * f ** 3, 1 - 2.5 * f * f + 1.5 * f ** 3, 0.5 * f + 2 * f * f - 1.5 * f ** 3, -0.5 * f * f + 0.5 * f ** 3]; l.push(q.map((k, j) => [max(0, min(n - 1, a + j - 1)), k])); } const I = new Int32Array(m * 4), K = new Float32Array(m * 4); l.forEach((q, i) => q.forEach(([a, k], j) => { I[i * 4 + j] = a; K[i * 4 + j] = k; })); return [I, K]; }
 
+/** Le vent du lieu, le long de la piste : sur le toit d'un train, il plaque tout vers l'arrière. */
+export const vent = { k: 0 };
 export class Etoffe {
   /** f : le tireur. o : { kind: 'cape' | 'jupe', len, wide, flare, gap, color, lining, trim, paint, folds, soft } */
   constructor(f, o) {
@@ -48,9 +50,9 @@ export class Etoffe {
     this.acc = min(0.06, this.acc + dt); while (this.acc >= STEP) { this.acc -= STEP; this.step(); } this.show();
   }
   step() {
-    const { x, p, g, n, m, j, o, t, caps, la, lc, ll } = this, n3 = n * 3, nl = ll.length, b = this.f.o.build, k0 = j ? 0.055 : 0.012 * (o.soft ?? 1), G = 9 * STEP * STEP * (j ? 0.6 : 1) * (o.air ?? 1), wind = (o.wind ?? 1) * 0.00022;
+    const { x, p, g, n, m, j, o, t, caps, la, lc, ll } = this, n3 = n * 3, nl = ll.length, b = this.f.o.build, k0 = j ? 0.055 : 0.012 * (o.soft ?? 1), G = 9 * STEP * STEP * (j ? 0.6 : 1) * (o.air ?? 1), wind = (o.wind ?? 1) * 0.00022, W = -vent.k * 0.00042 * (cos(this.f.root.rotation.y) < 0 ? -1 : 1);
     for (let i = 0; i < n * m; i++) { const a = i * 3; if (i < n) { for (let c = 0; c < 3; c++) p[a + c] = x[a + c] = g[a + c]; continue; }
-      const q = Math.floor(i / n) / (m - 1), s = k0 * (1 - 0.6 * q); for (let c = 0; c < 3; c++) { let d = (x[a + c] - p[a + c]) * 0.965; d = d > 0.04 ? 0.04 : d < -0.04 ? -0.04 : d; p[a + c] = x[a + c]; x[a + c] += d + (g[a + c] - x[a + c]) * s; } x[a + 1] -= G; x[a] += wind * q * sin(t * 1.7 + i * 0.9 + q * 3); x[a + 2] -= wind * q * (0.5 + sin(t * 2.3 + (i % n) * 0.7)); }
+      const q = Math.floor(i / n) / (m - 1), s = k0 * (1 - 0.6 * q); for (let c = 0; c < 3; c++) { let d = (x[a + c] - p[a + c]) * 0.965; d = d > 0.04 ? 0.04 : d < -0.04 ? -0.04 : d; p[a + c] = x[a + c]; x[a + c] += d + (g[a + c] - x[a + c]) * s; } x[a + 1] -= G; x[a] += wind * q * sin(t * 1.7 + i * 0.9 + q * 3); x[a + 2] -= wind * q * (0.5 + sin(t * 2.3 + (i % n) * 0.7)); if (W) { x[a + 2] += W * q * (0.75 + 0.45 * sin(t * 11 + (i % n) * 0.8 - q * 5)); x[a] += abs(W) * 0.3 * q * sin(t * 13 + q * 6 + i); } }
     for (let e = 0; e < 4; e++) {
       for (let q0 = 0; q0 < nl; q0++) { const i = la[q0], k = lc[q0], l = ll[q0], X = x[k] - x[i], Y = x[k + 1] - x[i + 1], Z = x[k + 2] - x[i + 2], d = sqrt(X * X + Y * Y + Z * Z) || 1e-6; let q = (d - l) / d; if (q < 0) q *= 0.25; const wa = i < n3 ? 0 : k < n3 ? 1 : 0.5, wc = k < n3 ? 0 : i < n3 ? 1 : 0.5; x[i] += X * q * wa; x[i + 1] += Y * q * wa; x[i + 2] += Z * q * wa; x[k] -= X * q * wc; x[k + 1] -= Y * q * wc; x[k + 2] -= Z * q * wc; }
       if (e < 2) continue;

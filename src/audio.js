@@ -44,6 +44,7 @@ export const sfx = {
   buzzer(me) { tone(me ? 880 : 660, 0.1, 0.004, 0.9, 'square', me ? 880 : 660); },
   /** Des applaudissements, rien d'autre : ni souffle ni sifflet, le silence revient ensuite. */
   crowd(k = 1) {
+    if (this.seul) { if (k > 0.6) this.sifflet(Math.min(1, k * 0.7)); return; }      // là où il n'y a personne, seule la machine répond
     const long = 0.9 + k * 0.7, n = Math.round(34 + 46 * Math.min(1.5, k));
     for (let i = 0; i < n; i++) { const u = Math.random(), t = 0.06 + long * u ** 1.25, near = Math.random() ** 2, f = 850 + Math.random() * 900; hiss(f, (0.035 + 0.075 * near) * Math.min(1.2, 0.55 + k * 0.5) * (1 - 0.72 * u), 0.001, 0.016 + 0.02 * Math.random(), f * 0.8, 1.5, t, Math.random() * 2 - 1); }
   },
@@ -70,6 +71,12 @@ export const sfx = {
   miroir(k = 1) { for (const [i, f] of [2093, 2794, 3520].entries()) tone(f, 0.022 * k, 0.001, 0.26, 'sine', f, i * 0.028); },
   /** La voie : les roues qui crissent dans la courbe, puis le choc des attelages. */
   crisse() { tone(1870, 0.03, 0.06, 0.4, 'triangle', 1560); tone(2790, 0.018, 0.1, 0.34, 'sine', 2360); tone(118, 0.12, 0.05, 0.3, 'triangle', 92); },
+  /** Le sifflet de la locomotive, loin devant : trois tuyaux de cuivre, deux appels. */
+  sifflet(k = 1) { for (const [t, d] of [[0, 0.22], [0.34, 0.75]]) for (const [f, v] of [[466, 0.05], [587, 0.042], [698, 0.034], [932, 0.012]]) { tone(f * 0.985, v * k, 0.05, d, 'triangle', f, t, 0.15); tone(f * 1.006, v * 0.5 * k, 0.07, d * 1.1, 'sine', f * 0.99, t, -0.2); } },
+  /** Les roues sur le raccord des rails : ta-tam, ta-tam. */
+  rail(k = 1) { for (const [t, v] of [[0, 1], [0.13, 0.75]]) { tone(96, 0.11 * v * k, 0.002, 0.07, 'sine', 52, t); tone(232, 0.022 * v * k, 0.001, 0.05, 'triangle', 170, t); } },
+  /** L'express d'en face : ses voitures claquent une à une, de droite à gauche. */
+  croise() { for (let i = 0; i < 12; i++) { const v = Math.sin((i + 1) / 13 * Math.PI); tone(120, 0.32 * v, 0.002, 0.08, 'sine', 50, i * 0.105, 0.5); tone(330, 0.05 * v, 0.001, 0.06, 'triangle', 220, i * 0.105 + 0.03, 0.5); } },
   attelage() { for (const [t, v] of [[0, 1], [0.13, 0.6]]) { tone(74, 0.75 * v, 0.002, 0.2, 'sine', 34, t); tone(410, 0.12 * v, 0.001, 0.14, 'triangle', 280, t); tone(1130, 0.05 * v, 0.001, 0.3, 'sine', 1110, t); hiss(1700, 0.16 * v, 0.001, 0.05, 700, 0.9, t); } },
   /** Des bulles qui montent, de plus en plus pressées. */
   bulles(n = 1) { for (let i = 0; i < 4 + n * 2; i++) { const f = 320 + 160 * n + Math.random() * 420, t = i * (0.075 - 0.014 * n) + Math.random() * 0.02; tone(f, 0.055, 0.004, 0.055, 'sine', f * 1.9, t, Math.random() * 1.6 - 0.8); } tone(70 + 18 * n, 0.24, 0.03, 0.26, 'sine', 48); },
