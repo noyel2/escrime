@@ -32,7 +32,7 @@ test('ma lame tenue du bon côté n’est jamais contournée par l’intérieur'
 test('une lame immobile n’arrête pas une attaque : la pointe trouve le côté ouvert', () => { for (const f of CAST) for (const mine of [1, -1]) for (const his of [0.55, -0.55]) for (const g of [2.3, 2.6, 2.9, 3.2]) { const [d, ev] = make({ ...f, chain: 0, trick: 0, slip: 0 }); d.moodT = 9; d.him.b = d.him.want = his; d.me.gx = mine; d.me.b = mine * 0.5; at(d, g); d.him.want = his; d.moodT = 9; d.lunge(); run(d, 1.6); assert.ok(last(ev)?.me, `${f.name} moi ${mine} lui ${his} écart ${g}`); } });
 test('il ne feinte pas vers une lame qui l’attend déjà', () => { for (const line of [1, -1]) { const [d, ev] = make({ trick: 1 }); d.slowWait = 99; at(d, 2.6); d.me.gx = -line; d.attack('fente', 1, line, 0); run(d, 1.2, () => hold(d, -line)); assert.ok(!has(ev, 'change')); } });
 test('après deux défaites, il laisse plus de temps ; jamais avant', () => { assert.equal(soften(FOES[2], 1), FOES[2]); assert.ok(soften(FOES[2], 3).tell > FOES[2].tell); assert.ok(soften(FOES[2], 99).tell < FOES[2].tell * 1.35); });
-test('il pare pour de vrai : sa lame rencontre la mienne et ma pointe sort de la ligne', () => { const [d, ev] = make(); at(d, 2.5); d.guard = 1; d.lunge(); run(d, 1.5); assert.ok(has(ev, 'clash')); assert.ok(has(ev, 'parried')); assert.ok(!last(ev)); });
+test('il pare pour de vrai : sa lame rencontre la mienne et ma pointe sort de la ligne', () => { const [d, ev] = make(); at(d, 2.5); d.guard = 1; d.lunge(); run(d, 2.5); assert.ok(has(ev, 'clash')); assert.ok(has(ev, 'parried')); assert.ok(!last(ev)); });
 test('passer sous sa parade touche', () => { let n = 0; for (const w of [0.3, -0.3]) for (const wait of [0, 0.05, 0.1]) { const [d, ev] = make(); d.him.want = d.him.b = w; at(d, 2.6); d.guard = 1; d.lunge(); until(d, () => has(ev, 'guarding')); run(d, wait); hold(d, -d.me.line); run(d, 1.5); if (last(ev)?.me) { n++; assert.equal(last(ev).botte, 'uneDeux'); } } assert.ok(n >= 4, n + '/6'); });
 test('bond arrière : sa pointe ne trouve que le vide', () => { const [d, ev] = make(); at(d, 2.7); attack(d, 1); d.dash(-1); run(d, 0.6); d.input.walk = -1; until(d, () => has(ev, 'foeShort')); assert.ok(!last(ev)); });
 const left = (d) => { d.rest = -0.5; d.enGarde(); };
@@ -81,4 +81,17 @@ test('le coup de haut : lever la lame pare, aller vers sa lame aussi ; lever con
   const coup = (haut, geste) => { const [d, ev] = make(); at(d, 2.5); d.me.gx = -1; run(d, 0.2); d.attack('fente', 1, 1, 0); if (haut) Object.assign(d.him, { haut: true, hiW: 0.95, want: 0.12 }); until(d, () => d.slowT > 0); run(d, 0.2); geste(d); run(d, 1.2); return ev; };
   assert.ok(has(coup(true, (d) => d.haut()), 'parade'), 'lever pare'); assert.ok(has(coup(true, (d) => hold(d, 1)), 'parade'), 'de côté aussi');
   const ev = coup(false, (d) => d.haut()); assert.ok(has(ev, 'faux')); const [d] = make(); assert.equal(d.haut(), false, 'hors du moment, rien');
+});
+
+const passe = (f, geste, attente = 0.25) => { const [d, ev] = make(f); d.guard = 1; at(d, f.gap || 2.5); d.him.hi = d.him.hiW = 0; assert.ok(d.lunge()); until(d, () => d.libre); run(d, attente); assert.ok(d.libre); geste(d); return [d, ev]; };
+test('ton attaque : quand il ferme sa garde, le temps se fige ; glisser du côté libre fait passer la pointe', () => {
+  let ok = 0, n = 0; for (const f of CAST) for (const gap of [2.3, 2.5, 2.7]) for (const attente of [0.1, 0.25, 0.4]) { const [d, ev] = passe({ ...f, chain: 0, trick: 0, slip: 0, gap }, (q) => { q.guard = 0; hold(q, q.libre); }, attente); n++; run(d, 1); assert.ok(ev.some(([t, x]) => t === 'degage' && x.vu)); ok += last(ev)?.me && !last(ev).him; } assert.ok(ok > n * 0.85, `${ok}/${n}`);
+});
+test('ton attaque : foncer dans sa lame est une erreur, tirer vers soi fait renoncer sans risque, et à qui agite sa lame le temps ne s’arrête pas', () => {
+  const [d, ev] = passe(FOES[0], (q) => hold(q, -q.libre)); d.tick(1 / 60); assert.ok(has(ev, 'faux') && !has(ev, 'degage'));
+  const [e, ev2] = passe(FOES[0], (q) => assert.ok(q.dash(-1))); assert.equal(e.me.state, 'dash'); assert.equal(e.slowT, 0); assert.ok(!e.him.vide); run(e, 1); assert.ok(!has(ev2, 'touch'));
+  const w = new Duel(FOES[0]); w.calm = true; w.guard = 1; at(w, 2.5); w.wild = 3; w.lunge(); run(w, 0.4, () => { w.wild = 3; assert.equal(w.libre, 0); });
+});
+test('ton attaque : le côté libre est toujours à l’opposé de la garde qu’il ferme, et il n’en change pas en route', () => {
+  for (const f of CAST) for (const want of [1, -1, 0.55, -0.55]) for (const gx of [1, -1]) { const [d] = make(f); d.guard = 1; d.me.gx = gx; at(d, 2.5); run(d, 0.3, (q) => { q.next = 9; }); d.him.want = d.him.b = want; d.him.hi = d.him.hiW = 0; d.lunge(); for (let i = 0; i < 90; i++) { d.tick(1 / 60); if (d.libre) assert.ok(d.him.want * d.libre < 0, `${f.name} ${d.him.want} ${d.libre}`); } }
 });

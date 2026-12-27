@@ -265,7 +265,18 @@ const CUTS = {
   chevrons: 'float v = p.y-uD.y+uE.y*.16-ax*.55; c = mix(c, uA, edge(v)*(1.-arm)); c = mix(c, uB, line(v+.022,.006)*(1.-arm)); c = mix(c, uA, line(v+.052,.014)*(1.-arm)); gHgt -= .004*fold(v,.005)*(1.-arm); c = mix(c, uA, arm*(1.-edge(al-uD.z*.8))); c = mix(c, uB, arm*line(al-uD.z*.8-.02,.006));',
 };
 /** L'allure : comment chacun se tient. low : assise, lean : buste, curl : dos rond, wide : écart des pieds, turn : profil, beat : tempo du sautillement, heel : talon arrière levé, hand : main arrière. */
-const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2, heel: 1, hand: [0.35, -0.1, -0.32], wrist: [0.45, -0.3] }, HIP = [1.25, 0.5];
+const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2, heel: 1, libre: 'ouverte' }, HIP = [1.25, 0.5];
+/** Le bras libre, vu d'en face : [bras, avant-bras, [rotation de l'avant-bras, cassure du poignet]]. x vers l'extérieur, z vers l'adversaire.
+ *  L'avant-bras ne file jamais droit derrière le coude (on n'en verrait qu'un moignon) et la main prolonge l'avant-bras. */
+const LIBRE = {
+  haute: [[0.84, -0.1, -0.42], [0.2, 0.95, -0.05], [-0.35, -0.3]],        // à l'ancienne : le coude à l'épaule, la main souple au-dessus
+  demi: [[0.8, -0.42, -0.36], [0.5, 0.78, 0.02], [-0.2, -0.24]],
+  ouverte: [[0.7, -0.62, -0.34], [0.66, -0.3, 0.42], [0, -0.14]],
+  basse: [[0.46, -0.84, -0.28], [0.3, -0.86, 0.34], [0.1, -0.12]],
+  fente: [[0.76, -0.4, -0.5], [0.76, -0.3, -0.5], [0, -0.05]],            // le balancier : tendu, en arrière et de côté
+  choc: [[0.88, -0.22, -0.28], [0.84, 0.34, 0.12], [0, 0.1]],
+  pare: [[0.68, -0.6, -0.4], [0.68, -0.52, 0.1], [0, -0.08]],
+};
 const CALME = { L: null, wL: 0, wR: 0, wD: 0, wW: 0, T: [0, 0, 0], lean: 0, yaw: 0, roll: 0, bas: 0, pas: 0, large: 0, poing: 0, chap: 0 };
 export class Fencer {
   constructor(o) {
@@ -546,34 +557,38 @@ export class Fencer {
       this.handR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(point), up, point)); } const w = sim && !this.pass && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente. Tout se mesure depuis l'épaule, en longueurs de bras : aucun corps, aucun choc ne le met de travers
-    const { hand: wh } = this.way, sL = this.now.SH.L, U = R.up + R.fore, sweep = clamp(L * 1.25, 0, 1), hit = clamp(Math.max(h, S, E) * 1.6, 0, 1);
-    const hipL = this.now.hipL.clone().sub(sL), g = this.way.akimbo ? hipL.clone() : V(wh[0] - 0.13, wh[1] - 0.02 + 0.03 * sway * free, wh[2] + 0.07).multiplyScalar(U / 0.6); let gl = g.length(); g.normalize();
+    const main = this.way.libre, sL = this.now.SH.L, U = R.up + R.fore, sweep = clamp(L * 1.25, 0, 1), hit = clamp(Math.max(h, S, E) * 1.6, 0, 1);
+    const hipL = this.now.hipL.clone().sub(sL), base = LIBRE[main] || LIBRE.ouverte, pa = V(...base[0]), pf = V(...base[1]), g2 = [...base[2]], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
+    if (main === 'hanche') { const k = 1 - Math.max(hit, sweep); pa.set(0.86, -0.42, -0.3); const at = hipL.clone().addScaledVector(pa.normalize(), -R.up); pf.lerp(at.normalize(), k); to(HIP, k); }
+    pf.y += 0.09 * sway * free; pf.x += 0.05 * Math.sin(time * 1.7 + this.seed) * free;
+    const pose = ([a, f, w], k) => { if (k <= 0) return; pa.normalize().lerp(V(...a).normalize(), k); pf.normalize().lerp(V(...f).normalize(), k); to(w, k); };
+    pose(LIBRE.fente, Math.max(sweep, AR * 0.35)); pose(LIBRE.pare, Q * 0.6); pose(LIBRE.choc, clamp(Math.max(h * 0.8, S * 0.55, E * 0.8), 0, 1));
+    const g = pa.normalize().clone().multiplyScalar(R.up).addScaledVector(pf.normalize(), R.fore); if (main === 'hanche') g.lerp(hipL, 1 - Math.max(hit, sweep)); let gl = g.length(); g.normalize();
     const to3 = (x, y, z, l, k) => { if (k <= 0) return; g.lerp(V(x, y, z).normalize(), k).normalize(); gl = lerp(gl, l * U, k); };
-    if (this.way.akimbo) to3(0.75, -0.5, -0.45, 0.72, hit);
-    to3(0.2, -0.5, -0.85, 0.93, Math.max(sweep, AR * 0.35)); to3(0.62, 0.05, -0.75, 0.8, Math.max(h * 0.45, S * 0.35, E * 0.6)); to3(0.7, -0.38, -0.6, 0.78, Q * 0.6); to3(0.3, -0.92, 0.25, 0.95, D);
+    to3(0.3, -0.92, 0.25, 0.95, D);
     { const k = Math.max(G, T); if (k > 0) { const l = hipL.length(); g.lerp(hipL.normalize(), k).normalize(); gl = lerp(gl, l, k); } }
     if (Wi === 1) to3(0.33, 0.12 - 0.5 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.8, 0.52, C); else if (Wi === 2) to3(0.95, 0.12 + 0.06 * Math.sin(wt * 3), 0.3, 0.9, C); else to3(0.3, 0.95 + 0.05 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.12, 0.88, C);
     // Après le poing serré, le bras redescend le long du corps avant de reprendre la garde : jamais par-dessus l'épaule
     if (Wi === 1) to3(0.62, -0.78, 0.05, 0.9, smooth(C / 0.22) * smooth((0.82 - C) / 0.3));
     if (J.wL) to3(J.L[0], J.L[1], J.L[2], J.L[3], J.wL * jw);
     g.multiplyScalar(gl); g.y += (0.05 * N - 0.025 * bounce * pep) * free; g.z += 0.04 * this.vz * free;
-    const off = this.follow('back', g, 120 + 130 * sweep, 0.8, dt), ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize();
+    const off = this.follow('back', g, 130 + 120 * Math.max(sweep, hit), 0.8, dt), ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize();
     // Le coude fait le tour de l'épaule sans jamais se presser : il ne passe pas d'un côté à l'autre en une image
-    let co = tourne(off, [2, -2.3, 2.5][Wi || 0], C);
+    const vers = (po, ref) => { const a0 = swivel(off, 0); po.addScaledVector(off, -po.dot(off)); const an = Math.atan2(a0.clone().cross(po).dot(off), a0.dot(po)); return an + Math.round((ref - an) / 6.2832) * 6.2832; };      // l'angle qui met le coude de ce côté
+    let co = tourne(off, [2, -2.3, 2.5][Wi || 0], C); { const k = Math.max(T, G, C, D); if (k < 1) co = lerp(vers(pa, this.coude ?? co), co + Math.round(((this.coude ?? co) - co) / 6.2832) * 6.2832, k); }
     if (J.wL) { // Dans un geste, il reste dehors et un peu bas : jamais devant le visage
-      const po = V(0.85, -0.5, -0.25), a0 = swivel(off, 0); po.addScaledVector(off, -po.dot(off)); const ref = this.coude ?? co; let an = Math.atan2(a0.clone().cross(po).dot(off), a0.dot(po)); an += Math.round((ref - an) / 6.2832) * 6.2832; co = lerp(co, an, J.wL * jw * smooth(po.length() / 0.5)); }
+      const po = V(0.85, -0.5, -0.25), an = vers(po, this.coude ?? co); co = lerp(co, an, J.wL * jw * smooth(po.length() / 0.5)); }
     if (this.coude !== undefined && Math.abs(this.coude - co) > Math.PI) this.coude -= Math.round((this.coude - co) / 6.2832) * 6.2832;
     this.coude = this.coude === undefined ? co : this.coude + clamp(co - this.coude, -10 * dt, 10 * dt);
     const [eL, wL, pL, nL] = bend(sL, sL.clone().addScaledVector(off, ol), R.up, R.fore, swivel(off, this.coude));
     this.sleeve('L', sL, eL, wL);
     // Main libre : [rotation de l'avant-bras, cassure du poignet] selon ce que fait le corps
-    const g2 = [...this.way.wrist], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
-    to([-0.5, 0.15], Math.max(sweep, AR * 0.35)); to([0.5, 0.35], E); to([0.7, 0.1], Math.max(h, S) * 0.7); to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
+    to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
     if (J.wL) to(J.W || [0.4, -0.1], (J.W ? J.wW : J.wL) * jw);
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
     this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time);
-    this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5; this.palm.visible = !this.fist.visible; this.drape(dt);
+    this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5; this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
   }
