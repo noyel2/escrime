@@ -1,3 +1,4 @@
+import { GESTES, jouer } from './gestes.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
@@ -183,7 +184,8 @@ function makeMask(o) {
   mesh(memo('bib' + zb, () => shade(skin(bib, [-0.18, -0.37, -0.12], [0.18, -0.05, 0.2], 0.009), all, 0.8)), painted(M.bib || CREAM, `
       float e = p.y+.17+.13*clamp((p.z+.02)/.13,0.,1.)-p.x*p.x*3.-.018;
       c = mix(c, uA, 1.-edge(e)); gHgt -= .004*fold(e,.004); c *= 1.-.22*line(e-.012,.0012);
-      if (p.z>0.) { float w = length(vec2(p.x/.07,(p.y+.1)/.135))-1.; c *= 1.-.16*line(w,.012); gHgt -= .003*fold(w*.09,.004); }`, { uA: col(o.color) }, { vertexColors: true }), m);
+      if (p.z>0.) { float w = length(vec2(p.x/.07,(p.y+.1)/.135))-1.; c *= 1.-.16*line(w,.012); gHgt -= .003*fold(w*.09,.004); }
+      float ax = abs(p.x), av = smoothstep(.0,.04,p.z); ${M.brode || ''}`, { uA: col(o.color), uB: col(o.trim) }, { vertexColors: true }), m);
   // Languette souple qui tient la nuque, sangle
   const dark = cloth('#2b2f3a'), tongue = melt([[limb([0, 0.18, -0.04], [0, 0.14, -0.125], 0.008), 0.005], [limb([0, 0.14, -0.125], [0, 0.062, -0.162], 0.008), 0.005], [limb([0, 0.062, -0.162], [0, -0.012, -0.16], 0.008), 0.005]]);
   mesh(memo('tongue', () => skin((x, y, z) => tongue(Math.sign(x) * Math.max(0, Math.abs(x) - 0.022), y, z), [-0.06, -0.07, -0.21], [0.06, 0.22, 0.0], 0.008)), dark, m);
@@ -264,6 +266,7 @@ const CUTS = {
 };
 /** L'allure : comment chacun se tient. low : assise, lean : buste, curl : dos rond, wide : écart des pieds, turn : profil, beat : tempo du sautillement, heel : talon arrière levé, hand : main arrière. */
 const WAY = { low: 0.01, lean: 0.03, curl: 0.09, wide: 0.02, turn: 0, beat: 5.2, heel: 1, hand: [0.35, -0.1, -0.32], wrist: [0.45, -0.3] }, HIP = [1.25, 0.5];
+const CALME = { L: null, wL: 0, wR: 0, wD: 0, wW: 0, T: [0, 0, 0], lean: 0, yaw: 0, roll: 0, bas: 0, pas: 0, large: 0, poing: 0, chap: 0 };
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
@@ -362,7 +365,7 @@ export class Fencer {
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
     root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return;
     // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
-    if (o.hat?.k) this.head.add(coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
+    if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
   /** Fixe des volumes taillés dans la pose de repos sur un os. */
   accroche(bone, l) { const inv = this.rest[bone].clone().invert(), b = this.bones[BONES.indexOf(bone)], done = new Set(); for (const [g, m] of l) { if (!done.has(g)) { g.applyMatrix4(inv); done.add(g); } mesh(g, m, b); } }
@@ -400,12 +403,24 @@ export class Fencer {
     for (let i = 0; i < n; i++) { a.copy(goal).sub(q.x).multiplyScalar(k).addScaledVector(q.v, -2 * z * w); q.v.addScaledVector(a, h); q.x.addScaledVector(q.v, h); }
     return q.x.clone().lerp(goal, snap);
   }
+  /** Le jeu d'un personnage : ce qu'il est en train de faire de lui-même (salut, victoire, manie…), et avec quelle présence. */
+  joue(n) { if (n !== (this.acte?.n || '')) this.acte = n ? { n, t: 0 } : null; }
+  jeu(dt) {
+    const set = GESTES[this.o.jeu], a = this.acte, g = a && set?.[a.n]; if (g) { a.t += dt; this.jq = jouer(g, a.t, a.n === 'repos', set.net); this.jw += (1 - this.jw) * (1 - Math.exp(-8 * dt)); if (a.n === 'tic' && a.t > g.d) this.acte = null; }
+    else if (this.jq) { this.jw *= Math.exp(-6 * dt); if (this.jw < 0.004) { this.jw = 0; this.jq = null; } }
+    return this.jq || CALME;
+  }
+  /** Le chapeau passe de la tête à la main, et revient. */
+  coiffer(main, dt) {
+    const h = this.coiffe; if (!h) return; if (main !== !!this.nu) { this.root.updateMatrixWorld(true); (main ? this.handL : this.head).attach(h); this.nu = main; this.pose1 = 0; }
+    if (!main && h.parent === this.head && this.pose1 < 1) { this.pose1 = Math.min(1, this.pose1 + dt * 5); const k = this.pose1 >= 1 ? 1 : 1 - Math.exp(-16 * dt); h.position.multiplyScalar(1 - k); h.quaternion.slerp(new THREE.Quaternion(), k); h.scale.lerp(V(1, 1, 1), k); }
+  }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
-    const { wide } = this.way, reach = (l) => 0.29 + wide * 0.5 + (0.78 - wide * 0.5) * l * (1 - 0.35 * F) - 0.03 * this.wind, goal = { R: s + fwd + lerp(reach(L), 0.04, up), L: s + lerp(-0.32 - wide * 0.5 - 0.03 * L - 0.22 * F * L, -0.04, up) };
+    const { wide } = this.way, reach = (l) => 0.29 + wide * 0.5 + (0.78 - wide * 0.5) * l * (1 - 0.35 * F) - 0.03 * this.wind, pas = (this.jq?.pas || 0) * this.jw * up, goal = { R: s + fwd + lerp(reach(L), 0.04, up) + pas, L: s + lerp(-0.32 - wide * 0.5 - 0.03 * L - 0.22 * F * L, -0.04, up) - pas * 0.5 };
     for (const k of ['R', 'L']) if (!(Math.abs(feet[k].s - goal[k]) < 1.6)) Object.assign(feet[k], { s: goal[k], y: 0, t: 1, dur: 0.1, lift: 0, from: goal[k], heel: 0 });
     const lead = vz >= 0 ? ['R', 'L'] : ['L', 'R']; this.idle = Math.abs(vz) < 0.25 ? (this.idle || 0) + dt : 0;
     // Fente : le pied avant part en coup de pied, pointe levée, rase le sol et se pose talon d'abord, quand la jambe arrière a fini de pousser
@@ -429,7 +444,7 @@ export class Fencer {
   update(time, dt = 1 / 60) { this.trunk(time, dt); this.arms(time, dt); }
   /** Jambes, bassin, buste, tête. Regarde vers +z local ; side : -1 couvre sa droite, +1 sa gauche. */
   trunk(time, dt = 1 / 60) {
-    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, beat: B, salute: G, stand: T, fleche: F, sag: D, coil: Y, brace: N, open: E, cheer: C } = this, X = 0, b = o.build, sp = this.springs, roar = this.win === 1 ? C : 0, pump = roar * Math.max(0, Math.sin(this.winT * 9)) * Math.exp(-this.winT * 0.7);
+    const J = this.jeu(dt), jw = this.jw, { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, beat: B, salute: G, stand: T, fleche: F, coil: Y, brace: N, open: E } = this, C = this.cheer * (1 - jw), D = this.sag * (1 - jw), X = 0, b = o.build, sp = this.springs, roar = this.win === 1 ? C : 0, pump = roar * Math.max(0, Math.sin(this.winT * 9)) * Math.exp(-this.winT * 0.7);
     const { way: w } = this;
     // L'inertie : le buste traîne au démarrage, plonge au freinage ; dL sait si la fente s'ouvre ou se referme
     if (dt > 1e-5) { this.dL = lerp(this.dL, (L - this.pL) / dt, 1 - Math.exp(-30 * dt)); this.pL = L; const acc = clamp((this.vz - this.pvz) / dt, -30, 30); this.pvz = this.vz; sp.lean.v -= acc * dt * 0.7; }
@@ -442,20 +457,20 @@ export class Fencer {
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
     const an = 0.085, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
-    const ar = V(lerp(-0.07, -b.hw * 0.72, up), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
+    const lg = J.large * jw * up, ar = V(lerp(-0.07, -b.hw * 0.72, up) - lg, an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up) + lg, an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
 
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
     const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.61 - w.wide - 0.78 * L) * 0.16;
     const hipGoal = V(0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
-      low + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D,
-      (0.02 + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up);
+      low + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D - (J.bas + lg * 0.25) * jw,
+      (0.02 + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up - 0.2 * J.lean * jw);
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
     const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
-    const yaw = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd;
-    const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x;
-    const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12;
+    const yaw = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw;
+    const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw;
+    const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw;
     // Colonne : bassin, ventre, cage. Chaque étage prend sa part de l'inclinaison et de la torsion, le haut arrive en dernier
-    const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free;
+    const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free + J.lean * 0.45 * jw, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free;
     const turn = (rx, ry, rz) => new THREE.Matrix4().makeRotationX(rx).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')));
     const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.35 - curl * 0.15, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel), waist = P(R.waist);
     const y0 = yaw * 0.92 - stepTwist * 0.4, gut = turn(lean * 0.8 - curl * 0.05, y0 + twist * 0.4, roll * 0.5).setPosition(waist), midp = R.mid.clone().sub(R.waist).applyMatrix4(gut);
@@ -480,6 +495,7 @@ export class Fencer {
     // Tête : le regard reste sur l'autre pendant que le corps travaille
     const hd = this.head, u = hd.userData; hd.position.copy(neck).add(V(0, b.tor * 0.12 + 0.122 * b.head, 0.02 + 0.03 * L + 0.02 * D)).add(V(0, 0, 0.14).multiplyScalar(Math.sin(curl + lean) * 0.55));
     hd.rotation.set(0.02 + 0.03 * L + 0.2 * h - 0.14 * E - 0.22 * roar + 0.5 * D + sp.nod.x * 0.6 + 0.02 * breathe * T, yaw * 0.12 * rest + 0.32 * D * Math.sin(time * 5.2) * Math.exp(-Math.max(0, this.winT - 0.3) * 0.9) + 0.06 * Math.sin(time * 0.5 + this.seed) * T - 0.1 * sd * Q, 0.1 * h + sp.tilt.x * 0.5 + 0.03 * T * Math.sin(time * 0.7) - roll * 0.5 + 0.05 * sway * free, 'YXZ');
+    if (jw) { hd.rotation.x += J.T[0] * jw; hd.rotation.y += J.T[1] * jw; hd.rotation.z += J.T[2] * jw; }
     this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: SH.R, SH, midp, hipL: P(V(b.hw * 0.62 + b.ww * 0.42 + 0.09 + 0.12 * Math.max(0, b.ww - 0.17), R.H + b.tor * 0.16, -0.035)) };
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
@@ -498,7 +514,7 @@ export class Fencer {
   relay() { if (this.shownR) this.pass = { t: 0, off: this.shownR.clone(), point: this.aimed.clone() }; }
   /** Les bras, une fois les lames calculées. */
   arms(time, dt = 1 / 60) {
-    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, cheer: C, parry: Q, salute: G, stand: T, sag: D, brace: N, open: E, win: Wi } = this, b = o.build, wt = this.winT, { K, hip, free, bounce, sway, breathe, pep } = this.now;
+    const { o, R, lunge: L, arm: AR, wind: W, hurt: h, stun: S, side: sd, parry: Q, salute: G, stand: T, brace: N, open: E, win: Wi } = this, jw = this.jw, J = this.jq || CALME, C = this.cheer * (1 - jw), D = this.sag * (1 - jw), b = o.build, wt = this.winT, { K, hip, free, bounce, sway, breathe, pep } = this.now;
     // Main armée : elle part avant le corps, vit en garde, pare large
     const sh = hip.y + b.tor * 0.84, wa = free * 0.02;
     const hr = V(-0.1 + 0.17 * sd + wa * Math.sin(time * 2.7 + this.seed), sh - 0.17 + wa * Math.sin(time * 3.4), 0.5 + 0.035 * sway * free + 0.03 * bounce * pep * free);
@@ -508,6 +524,7 @@ export class Fencer {
     const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
     dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
     dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(Wi === 1 ? V(-0.75, -0.25, 0.6) : Wi === 2 ? V(-0.05, 1, 0.22) : V(-0.12, 1, 0.12), C).normalize();
+    if (J.wR) hr.lerp(V(...J.R).multiplyScalar(R.up + R.fore).add(this.now.SH.R), J.wR * jw); if (J.wD) dir.lerp(V(...J.D).normalize(), J.wD * jw).normalize();
     const exact = 0, stiff = 420;
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
     // En combat, la main et la lame sont celles de la simulation, au millimètre. Quand elles reviennent en garde, le bras y va en arc de cercle, autour de l'épaule
@@ -538,20 +555,32 @@ export class Fencer {
     if (Wi === 1) to3(0.33, 0.12 - 0.5 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.8, 0.52, C); else if (Wi === 2) to3(0.95, 0.12 + 0.06 * Math.sin(wt * 3), 0.3, 0.9, C); else to3(0.3, 0.95 + 0.05 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.12, 0.88, C);
     // Après le poing serré, le bras redescend le long du corps avant de reprendre la garde : jamais par-dessus l'épaule
     if (Wi === 1) to3(0.62, -0.78, 0.05, 0.9, smooth(C / 0.22) * smooth((0.82 - C) / 0.3));
+    if (J.wL) to3(J.L[0], J.L[1], J.L[2], J.L[3], J.wL * jw);
     g.multiplyScalar(gl); g.y += (0.05 * N - 0.025 * bounce * pep) * free; g.z += 0.04 * this.vz * free;
     const off = this.follow('back', g, 120 + 130 * sweep, 0.8, dt), ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize();
     // Le coude fait le tour de l'épaule sans jamais se presser : il ne passe pas d'un côté à l'autre en une image
-    const co = tourne(off, [2, -2.3, 2.5][Wi || 0], C); this.coude = this.coude === undefined ? co : this.coude + clamp(co - this.coude, -10 * dt, 10 * dt);
+    let co = tourne(off, [2, -2.3, 2.5][Wi || 0], C);
+    if (J.wL) { // Dans un geste, il reste dehors et un peu bas : jamais devant le visage
+      const po = V(0.85, -0.5, -0.25), a0 = swivel(off, 0); po.addScaledVector(off, -po.dot(off)); const ref = this.coude ?? co; let an = Math.atan2(a0.clone().cross(po).dot(off), a0.dot(po)); an += Math.round((ref - an) / 6.2832) * 6.2832; co = lerp(co, an, J.wL * jw * smooth(po.length() / 0.5)); }
+    if (this.coude !== undefined && Math.abs(this.coude - co) > Math.PI) this.coude -= Math.round((this.coude - co) / 6.2832) * 6.2832;
+    this.coude = this.coude === undefined ? co : this.coude + clamp(co - this.coude, -10 * dt, 10 * dt);
     const [eL, wL, pL, nL] = bend(sL, sL.clone().addScaledVector(off, ol), R.up, R.fore, swivel(off, this.coude));
     this.sleeve('L', sL, eL, wL);
     // Main libre : [rotation de l'avant-bras, cassure du poignet] selon ce que fait le corps
     const g2 = [...this.way.wrist], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
     to([-0.5, 0.15], Math.max(sweep, AR * 0.35)); to([0.5, 0.35], E); to([0.7, 0.1], Math.max(h, S) * 0.7); to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
+    if (J.wL) to(J.W || [0.4, -0.1], (J.W ? J.wW : J.wL) * jw);
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
-    this.fist.visible = Wi === 1 && C > 0.35; this.palm.visible = !this.fist.visible; this.drape(dt);
+    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time);
+    this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5; this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
+  }
+  /** Plumes, crêtes et pans de coiffe : ils traînent derrière la tête, puis la dépassent. */
+  vent(dt, time) {
+    const u = this.coiffe?.userData.vent; if (!u || dt < 1e-5) return; const z = this.root.position.z, p = this.head.position, q = this.head.rotation, a = [p.x + 0.2 * q.z * -1, p.y + 0.2 * q.x, (this.root.rotation.y ? -z : z) + p.z + 0.25 * q.x], w = this.air0; this.air0 = a; if (!w) { this.airV = [0, 0, 0]; u.value.set(0, 0, 0); return; }
+    const x = u.value.toArray(); for (let i = 0; i < 3; i++) { const d = clamp((a[i] - w[i]) / dt, -4, 4), v = this.airV[i] += (-d * 26 - x[i] * 130 - this.airV[i] * 7) * Math.min(dt, 0.03); x[i] = clamp(x[i] + v * Math.min(dt, 0.03), -1.6, 1.6); } u.value.fromArray(x); this.coiffe.userData.temps.value = time;
   }
   /** La main libre tourne autour de l'avant-bras à vitesse humaine, même quand celui-ci passe à la verticale. */
   pouce(fo, th, dt) {
@@ -564,6 +593,7 @@ export class Fencer {
     for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow, this.fist.visible ? 1 : 0], i); return a;
   }
   replay(a, b, k) {
+    if (this.nu) this.rest0();
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
     for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.drape(1 / 90);
   }

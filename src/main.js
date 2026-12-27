@@ -237,7 +237,7 @@ function launch(f, o) {
 function salute() {
   const f = rival; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
   $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.titre || f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
-  world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(2.3, begin);
+  world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(foe.o.jeu ? 3.1 : 2.3, begin);
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
@@ -320,6 +320,12 @@ let baseFov = 50, cutSteel = true;
 const eye = V(0, 1.6, -3), look = V(0, 1, 2); let cut = true;
 const chest = (f) => f.chestY, smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
 
+/** En garde, quand rien ne presse, une légende ne reste pas de marbre : elle a ses manies, de la main libre et de la tête. */
+let manieT = 3;
+function manie(f, st, dt) {
+  const sage = st.calme && !coiled; if (!sage) { manieT = Math.max(manieT, 1.4); return ''; } if (f.acte?.n === 'tic') return 'tic';
+  if ((manieT -= dt) > 0) return ''; manieT = 4 + 5 * Math.random(); return 'tic';
+}
 /** Traduit l'état du duel en intentions du corps ; les ressorts et les appuis font le reste. */
 function pose(f, z, st, dt, time) {
   const dir = f === hero ? 1 : -1, over = duel?.over;
@@ -330,7 +336,7 @@ function pose(f, z, st, dt, time) {
   f.parry = ease(f.parry, st.guard || 0, 9, dt); f.hurt = ease(f.hurt, 0, over ? 1.6 : 5, dt); f.side = ease(f.side, st.side, 14, dt);
   f.cheer = ease(f.cheer, st.cheer || 0, st.cheer ? 7 : 4.5, dt); f.sag = ease(f.sag, Math.max(st.sag || 0, 0.4 * Math.max(0, (st.tired || 0) - 0.25)), 4, dt); f.salute = ease(f.salute, st.salute || 0, 9, dt); f.stand = ease(f.stand, st.stand || 0, 7, dt);
   f.coil = ease(f.coil, st.coil || 0, st.coil ? 26 : 9, dt); f.brace = ease(f.brace, st.brace || 0, 11, dt); f.open = ease(f.open, st.open || 0, st.open ? 16 : 6, dt); if (st.cheer || st.sag) f.winT += dt;
-  f.steel = st.free ? 0 : 1;
+  f.steel = st.free ? 0 : 1; if (f.o.jeu) f.joue(st.acte || manie(f, st, dt));
   const was = f.gz ?? base; f.gz = base; if (dt > 1e-5) f.vz = ease(f.vz, clamp((base - was) * dir / dt, -3.5, 3.5), 14, dt);
   f.root.rotation.y = dir > 0 ? 0 : Math.PI; f.root.position.set(0, FLOOR, base); f.s = f.base = dir * base; f.fwd = 0;
   f.target.set(0, 1.2, 2.2); f.swing(dt); f.trunk(time, dt);
@@ -340,15 +346,16 @@ function animate(dt, time) {
   if (!duel || mode === 'end' || mode === 'menu') {
     const m = star || (shown === 'foe' ? foe : hero), up = !star && view === 'epee' && m === hero ? 1 : 0; hero.root.visible = m === hero; foe.root.visible = m === foe; slide = ease(slide, 0, 9, dt);
     Object.assign(m, { wind: 0, side: 0, lunge: 0, arm: 0, steel: 0, stand: 1, s: 0, base: 0, fwd: 0, vz: 0, cheer: ease(m.cheer, star === hero ? 1 : 0, 6, dt), salute: ease(m.salute, up, 6, dt) });
+    if (m.o.jeu) m.joue(star === m ? 'gagne' : 'repos');
     m.root.rotation.y = Math.PI + 0.12 - slide * 1.4 + spin; m.root.position.set(-slide * 1.6, FLOOR, 1); m.target.set(0.3, 1.3, 3); m.swing(dt); m.update(time, dt); m.root.updateMatrixWorld(true); return;
   }
   hero.root.visible = foe.root.visible = true;
   const { me, him } = duel, hail = mode === 'salute'; if (hail) saluteT += dt; else if (duel.over) overT += dt;
   const T = duel.over && mode === 'fight' ? lastTouch : null, joy = overT > 0.36 ? 1 : 0, wins = [T?.me && !T.him, T?.him && !T.me];
   // Le corps d'abord, puis l'acier entre ces deux corps, puis les bras qui tiennent l'acier
-  [[hero, me], [foe, him]].forEach(([f, p], i) => pose(f, p.z, hail ? { lunge: 0, arm: 0, side: 0, stand: 1, free: true, salute: saluteT > 0.3 && saluteT < 1.4 ? 1 : 0 } : {
+  [[hero, me], [foe, him]].forEach(([f, p], i) => pose(f, p.z, hail ? { lunge: 0, arm: 0, side: 0, stand: 1, free: true, acte: 'salut', salute: saluteT > 0.3 && saluteT < 1.4 && !f.o.jeu ? 1 : 0 } : {
     arm: p.A, lunge: p.L, full: p.state === 'lunge' ? p.full : 0, prep: p.W, side: (i ? 1 : -1) * p.b * 0.6, guard: p.A < 0.2 ? Math.min(1, Math.abs(p.sword.vh[0]) * 0.45) : 0, coil: !i && coiled && p.state === 'guard' ? 1 : 0, brace: !duel.over && p.state === 'guard' && (i ? me.state === 'lunge' : duel.threat) ? 1 : 0, open: !duel.over && p.state === 'parried' && p.t < p.dur * 0.6 ? 1 : 0, stun: (1 - p.sword.grip) * 0.7, fleche: p.kind === 'fleche' && (p.state === 'lunge' || p.state === 'recover') ? 1 : 0,
-    cheer: wins[i] ? joy * 0.85 : 0, sag: wins[1 - i] ? joy * 0.7 : 0, tired: 1 - p.stam, free: joy && T && (wins[0] || wins[1]) }, dt, time));
+    cheer: wins[i] ? joy * 0.85 : 0, sag: wins[1 - i] ? joy * 0.7 : 0, tired: 1 - p.stam, free: joy && T && (wins[0] || wins[1]), ...(i && f.o.jeu && { calme: mode === 'fight' && !duel.over && !duel.threat && !duel.bind && him.state === 'guard' && me.state === 'guard' && !(duel.noirT > 0), acte: joy && wins[1] ? 'gagne' : joy && wins[0] ? 'perd' : '', stand: joy && (wins[0] || wins[1]) ? 1 : 0 }) }, dt, time));
   const bodies = [hero.body(), foe.body()];
   if (cutSteel || hail) { duel.bodies = bodies; for (const [i, p] of [me, him].entries()) p.sword.set(...duel.intent(p, i)); duel.mem = {}; cutSteel = false; } else duel.steel(dt, bodies);
   for (const [f, p] of [[hero, me], [foe, him]]) { f.wield(p.sword); f.arms(time, dt); f.root.updateMatrixWorld(true); }
@@ -364,6 +371,9 @@ function shoot(dt, time) {
   if (reel) {
     const m = (hero.root.position.z + foe.root.position.z) / 2, d = tall ? 6.2 : 4.9, a = 0.1 + reel.t * 0.05;
     e.set(-d * Math.cos(a), 1.35, m - d * Math.sin(a)); l.set(0, tall ? 0.72 : 0.8, m); fov = tall ? 62 : 38; if (reel.t < 0.05) cut = true;
+  } else if (mode === 'salute' && foe.o.jeu) {
+    // Une légende se présente de près : on la découvre en pied, puis la caméra s'approche à mesure qu'elle joue son entrée
+    const q = smooth(0, 3, saluteT), z = foe.root.position.z, d = (tall ? 4.7 : 3.8) - 0.45 * q, a = 0.46 - 0.2 * q; e.set(-d * Math.sin(a), 1.12 + 0.2 * q, z - d * Math.cos(a)); l.set(0, tall ? 0.66 + 0.05 * q : 0.95, z); fov = tall ? 50 : 40; k = 5;
   } else if (mode === 'salute') {
     const a = 0.04 + 0.05 * saluteT, d = tall ? 7.2 : 6; e.set(-d * Math.cos(a), 1.3, -d * Math.sin(a)); l.set(0, tall ? 0.45 : 0.8, 0); fov = tall ? THREE.MathUtils.clamp(2 * Math.atan(2.45 / (7.2 * camera.aspect)) * 57.3, 50, 74) : 36; k = 4;      // les deux tireurs en entier, quel que soit l'écran
   } else if (!duel || mode === 'menu' || mode === 'end') {
@@ -472,6 +482,7 @@ function advance(real, now) {
   { const u = glint.userData; u.t += Math.max(dt, real * 0.4); const q = u.t / 0.34; glint.visible = q > 0 && q < 1 && mode === 'fight'; if (glint.visible) { const l = Math.sin(Math.sqrt(q) * Math.PI); glint.position.copy(tipOf(foe)); glint.scale.setScalar(0.02 + 0.62 * l); glint.material.rotation = q * 0.9; glint.material.opacity = Math.min(1, l * 1.4); } }
   { const u = star2.userData; u.t += real; const q = u.t / 0.16; star2.visible = q < 1; if (star2.visible) { star2.scale.setScalar(1.15 * u.k * (0.35 + 0.65 * Math.sqrt(q))); star2.material.opacity = (1 - q) ** 1.5; } }
   shoot(real, time); overlay(real, now);
+  { const seul = star || (!duel || mode === 'menu' ? (foe.root.visible && !hero.root.visible ? foe : hero) : null), a = (seul || hero).root.position, b = (seul || foe).root.position; world.vise(a.x, a.z, b.z, Math.max(dt, real * 0.5)); }
   world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
   for (const t of trails) t.update(dt);
 }

@@ -35,7 +35,7 @@ function person(style, near) {
   for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.05, 0.043, 0.36, near ? 6 : 3, 1, true).translate(0, -0.17, 0), 1, s); add(ball(0.052, near ? 6 : 4, near ? 4 : 2).translate(0, -0.38, 0), 0, s); }
   return mergeGeometries(parts);
 }
-export const crowdU = { uTime: { value: 0 }, uMe: { value: 0 }, uHim: { value: 0 }, uHush: { value: 0 }, uWave: { value: 0 }, uFoe: { value: new THREE.Color() }, uDim: { value: 0.2 }, uGlow: { value: new THREE.Color() }, uRim: { value: 0.3 }, uRimC: { value: new THREE.Color(0.62, 0.7, 0.9) }, uSoir: { value: new THREE.Color('#fff') } };
+export const crowdU = { uVise: { value: new THREE.Vector4(0, 0, 1, 0) }, uTime: { value: 0 }, uMe: { value: 0 }, uHim: { value: 0 }, uHush: { value: 0 }, uWave: { value: 0 }, uFoe: { value: new THREE.Color() }, uDim: { value: 0.2 }, uGlow: { value: new THREE.Color() }, uRim: { value: 0.3 }, uRimC: { value: new THREE.Color(0.62, 0.7, 0.9) }, uSoir: { value: new THREE.Color('#fff') } };
 /** `monde` : le peuple des Légendes, avec ses chapeaux, ses jupes et sa propre lumière. */
 export function crowdMaterial(monde) {
   const m = new THREE.MeshLambertMaterial({ side: monde ? THREE.DoubleSide : THREE.FrontSide });

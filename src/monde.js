@@ -47,7 +47,7 @@ export function buildMonde(scene, small, id) {
   const T = U.piste, y0 = T.y ?? -0.1, h = 0.1 - y0, p = still(mesh(new RoundedBoxGeometry(T.w || 2.3, h, 15.1, 4, min(0.03, h * 0.3)), matiere(`${T.glsl} float az = abs(P.z), top = step(.095, P.y); c *= mix(.55, 1., top); vec3 ink = ${C(T.encre || '#e9e2d0')}; float k = ${(T.trait ?? 0.8).toFixed(2)}*top*smoothstep(.985,.97,abs(P.x)); c = mix(c, c*.6, step(5.,az)*top*step(abs(P.x),.97)); c = mix(c, ink, k*max(Ln(P.z,.018), max(Ln(az-2.,.018), Ln(az-5.,.028)))); c = mix(c, ink, ${(T.trait ?? 0.8).toFixed(2)}*top*Ln(abs(P.x)-.985,.007)*step(az,7.3));`, { amb: 0.6, pool: 8, carte, key: 'piste' + id }), root, V(0, (0.1 + y0) / 2, 0))); p.receiveShadow = true;
   const [jour, touche] = pose(root, deja); ready.delete(id);      // la carte graphique la garde ; la mémoire du téléphone la rend
   crowdU.uRimC.value.set(H.contre || '#9fb4e6'); crowdU.uSoir.value.set(H.soir || '#fff'); let crowd = [], menu = false; plusTard(() => { crowd = foule(root, U.gens, deja.places, rnd, small, U); if (menu) moins(); }); const moins = () => { menu = true; for (const o of crowd) o.count = Math.ceil(o.count * 0.6); };
-  const parts = [], ctx = { root, THREE, V, mesh, still, small, rnd, kit, lum: U.lum, motes: (o) => parts.push(motes(root, small ? { ...o, n: Math.round((o.n || 160) * 0.6) } : o)), fond: Object.assign(new THREE.Group(), { matrixAutoUpdate: false }), tour, water: (...a) => { const o = a.at(-1); if (o.lamps) o.lamps = o.lamps.map(tour); const f = water(root, ...a); parts.push(f); return f; }, feux: (l, size, color, wild) => parts.push(feux(root, l.map(tour), size, color, wild)), etendards: (l, k) => parts.push(etendards(root, l.map((q) => { const [X, Z, a] = q[9] ? [q[0], q[2], 0] : bout(q[0], q[2], T0); return [X, q[1], Z, q[3], q[4], q[5] + a, ...q.slice(6)]; }), k)) }; ctx.fond.matrix.copy(pivot(T0)); root.add(ctx.fond); const vieux = U.vie?.(ctx) || (() => {});
+  const parts = [], ctx = { root, THREE, V, mesh, still, small, rnd, kit, lum: U.lum, motes: (o) => parts.push(motes(root, small ? { ...o, n: Math.round((o.n || 160) * 0.6) } : o)), fond: Object.assign(new THREE.Group(), { matrixAutoUpdate: false }), tour, water: (...a) => { const o = a.at(-1); if (o.lamps) o.lamps = o.lamps.map(tour); const f = water(root, ...a); parts.push(f); return f; }, flammes: (l) => parts.push(flammes(root, l.map(tour))), feux: (l, size, color, wild) => parts.push(feux(root, l.map(tour), size, color, wild)), etendards: (l, k) => parts.push(etendards(root, l.map((q) => { const [X, Z, a] = q[9] ? [q[0], q[2], 0] : bout(q[0], q[2], T0); return [X, q[1], Z, q[3], q[4], q[5] + a, ...q.slice(6)]; }), k)) }; ctx.fond.matrix.copy(pivot(T0)); root.add(ctx.fond); const vieux = U.vie?.(ctx) || (() => {});
   const ray = new THREE.CylinderGeometry(0.09, 0.8, 7, 24, 1, true).translate(0, -3.5, 0), aim = still(mesh(ray, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffe9c4') }, o: { value: 0 } }, vertexShader: 'varying float t;varying vec3 n,e;void main(){t=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float o;varying float t;varying vec3 n,e;void main(){float f=abs(dot(normalize(n),normalize(e)));gl_FragColor=vec4(c,o*pow(t,1.35)*f*f);}' }), root, V(0, 6.9, 0))); aim.matrixAutoUpdate = true; aim.visible = false;
   const or = motes(root, { n: 150, size: 0.1, color: '#ffd98a', color2: '#ffb03a', box: [8, 6.5, 8], at: [0, 0, 1], fall: 0.6, sway: 0.25, blink: 3 }), orO = root.children.at(-1); orO.visible = false; chantier.l = null;
   let calm = 0, house = 0.6, hit = 0, goldT = 0, time = 0; const joy = [0, 0], hue = new THREE.Color('#fff'), S = new THREE.Vector2(), api = { on: 1, house: 1, hit: 0, joie: 0, mode: '', dt: 0, nuit: 1 };
@@ -60,6 +60,8 @@ export function buildMonde(scene, small, id) {
     lighten() { moins(); },
     /** Le boss éteint les lumières du monde : 1 plein jour, 0 noir. */
     eclipse(v) { api.nuit = v; },
+    /** Où sont les tireurs : tout le public les suit des yeux, les uns plus vite que les autres. */
+    vise(x, a, b, dt) { const u = crowdU.uVise.value, m = (a + b) / 2; u.x += (m - u.x) * min(1, dt * 7); u.y += (m - u.y) * min(1, dt * 2.6); u.z += (Math.abs(b - a) * 0.7 - u.z) * min(1, dt * 5); u.w += (x - u.w) * min(1, dt * 5); },
     update(dt, mode, on, scene, camera) {
       const party = mode === 'menu' || mode === 'salute' || mode === 'end', tense = mode === 'slow' || mode === 'bind'; time += dt; crowdU.uTime.value += dt; crowdU.uWave.value += ((mode === 'end' ? 1 : mode === 'menu' ? 0.35 : 0) - crowdU.uWave.value) * min(1, dt * 2);
       calm += ((tense ? 1 : 0) - calm) * min(1, dt * 6); crowdU.uHush.value = calm; hit = max(0, hit - dt * 0.62); const h = min(1, hit) ** 1.3; for (let i = 0; i < 2; i++) { joy[i] = max(0, joy[i] - dt * 0.55); const u = i ? crowdU.uHim : crowdU.uMe; u.value += (min(1, joy[i]) - u.value) * min(1, dt * 7); }
@@ -69,6 +71,22 @@ export function buildMonde(scene, small, id) {
       or(time, 900); for (const f of parts) f(time, 900, api); vieux(time, api); return h;
     },
   };
+}
+/** Le feu lui-même : des langues qui montent, se tordent et se détachent, avec quelques étincelles. l : [x, y, z, hauteur, largeur]. Un seul objet pour tout un monde. */
+function flammes(root, list) {
+  const n = 5, g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)), A = [], B = []; g.instanceCount = list.length * n;
+  list.forEach(([x, y, z, h = 0.6, w = 0.55], i) => { for (let j = 0; j < n; j++) { A.push(x, y, z, h); B.push(w * h, j, (i * 1.37 + j * 0.61) % 7, 0); } }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4));
+  const u = { t: crowdU.uTime, k: { value: 1 } }, o = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec4 iA,iB;uniform float t;varying vec2 p;varying float s,v;void main(){p=uv;s=iB.z;v=-1.;vec3 c=iA.xyz;vec2 d=vec2(iB.x*1.5,iA.w*1.12);if(iB.y>.5){float f=fract(t*(.34+.09*iB.y)+iB.z*1.7);v=f;c.y+=iA.w*(.35+2.1*f);c.x+=sin(t*2.1+iB.z*9.)*.22*iA.w*f+(fract(iB.z*5.3)-.5)*iB.x*.7;c.z+=cos(t*1.7+iB.z*7.)*.2*iA.w*f;d=vec2(.034)*(1.-f*.6);}
+      vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));vec3 q=c+r*position.x*d.x+vec3(0.,position.y*d.y,0.);gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`,
+    fragmentShader: `uniform float t,k;varying vec2 p;varying float s,v;float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+      void main(){vec3 c;float a;if(v>=0.){float d=length(p-.5)*2.;a=smoothstep(1.,.2,d)*(1.-v)*smoothstep(0.,.1,v);c=vec3(1.6,.75,.2)*a*k;a*=.4;}else{
+      float y=p.y,x=(p.x-.5)*3.;float n=ns(vec2(x*1.1+s*3.,y*2.4-t*2.1)),m=ns(vec2(x*2.6+s*7.,y*4.6-t*3.6));x+=(n-.5)*1.1*y+.1*sin(t*2.3+s*4.)*y*y;
+      float w=1.02*pow(max(0.,1.-y),.62)*smoothstep(-.12,.2,y)-(m-.42)*.95*y; float d=w-abs(x); a=smoothstep(0.,.16,d)*smoothstep(0.,.06,y); float q=clamp(d*1.15+.12-y*.42,0.,1.);
+      c=mix(vec3(.72,.09,.015),vec3(1.,.36,.04),smoothstep(0.,.28,q));c=mix(c,vec3(1.,.72,.2),smoothstep(.22,.55,q));c=mix(c,vec3(1.,.95,.7),smoothstep(.55,.9,q)); a*=1.-.35*smoothstep(.6,1.,y); c*=a*k; a*=.72;}
+      gl_FragColor=vec4(c,a);
+      #include <colorspace_fragment>
+      }` })); o.frustumCulled = false; o.renderOrder = 2; root.add(o); return (t, _, a) => { u.k.value = 0.35 + 0.65 * a.house; };
 }
 /** Torches, lanternes, bougies : des points de lumière qui respirent. */
 function feux(root, list, size, color, wild = 0.3) {

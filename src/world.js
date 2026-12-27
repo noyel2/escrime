@@ -53,6 +53,7 @@ export function buildWorld(scene, small, first = 'arene') {
     get hall() { return id; }, get loud() { return arena.H.loud; },
     setRound(f, round) { accent.value.set(f.light); arena.round({ round }, f.look.color); arena.score(f.name, null, null, f.light); },
     score: (...a) => arena.score(...a), cheer: (...a) => arena.cheer(...a), lighten() { light = true; for (const a of built.values()) a.lighten(); }, gold: (v) => arena.gold(v),
+    vise(...a) { arena.vise?.(...a); },
     lamp(me, him) { arena.lamps(me, him); side.forEach((q, i) => q.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : pur)); },
     strike(me, him, z, k) { glow = k; arena.strike(me && him ? '#ffffff' : me ? '#2f6bff' : '#ff2d3f', z, k); },
     /** Les filets de lumière de la piste prennent une autre couleur (ou retrouvent la leur). */
