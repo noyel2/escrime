@@ -36,7 +36,7 @@ arrive sur le corps, droite et appuyée. La lame affichée est la lame simulée.
   le maître aveugle, le tireur des rues, la baronne aux miroirs, le chef de train, le prince englouti,
   la forgeronne, l'acrobate, la patineuse, le maître de la pluie, la marionnettiste, le gardien de phare,
   puis quatre qui ne tiennent pas une épée : le bûcheron et sa hache, la cavalière et son sabre courbe, le paladin et son espadon, la gardienne et sa lance ;
-  enfin la duelliste qui frappe des deux mains, rapière puis dague, le danseur de feu et son bâton, le gentleman à la canne-épée, la moissonneuse et sa faux. Chacun a sa manière de se battre ; le vaincre
+  enfin la duelliste qui frappe en rafale de ses deux mains, rapière et dague, le danseur de feu et son bâton, le gentleman à la canne-épée, la moissonneuse et sa faux. Chacun a sa manière de se battre ; le vaincre
   donne son trophée, et permet de l'incarner chez lui en partie rapide.
 - **Cinq salles** : salle d'armes, château, opéra, verrière, grande arène.
 

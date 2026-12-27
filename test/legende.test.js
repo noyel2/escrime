@@ -84,6 +84,12 @@ test('Mei : quand la lance fauche, avancer te met à l’abri', () => {
   let n = 0, pris = 0; for (let k = 0; k < 60; k++) { const [d] = make('mei', { chain: 0 }); let fait = false; for (let t = 0; t < 10 && !d.over; t += 1 / 60) { if (!fait && d.dedans && d.him.state === 'lunge' && d.slowT > 0) { hold(d, 0); fait = d.dash(1) !== false; if (fait) { n++; for (let q = 0; q < 0.9 && !d.over; q += 1 / 60) d.tick(1 / 60); if (d.score[1]) pris++; break; } } d.tick(1 / 60); } }
   assert.ok(n > 15, 'fauches : ' + n); assert.ok(pris <= n * 0.12, `touché dedans : ${pris}/${n}`);
 });
+test('Inès : ses rafales alternent les deux mains, vite, et ne s’ouvrent qu’au dernier coup', () => {
+  let series = 0, longues = 0, fins = 0; for (let k = 0; k < 24; k++) { const [d, ev] = make('triana'); let t = 0, der = 0; const emit = d.emit; d.emit = (e, x) => { if (e === 'don' && x.tcha) { if (x.tcha > 1) { assert.ok(t - der < 1.6, 'pas de temps mort ' + (t - der)); } else series++; der = t; if (x.tcha > 2) longues++; assert.equal(x.cote, x.dague ? 1 : -1, 'chaque main vient de son côté'); } if (e === 'parade' && d.vague && d.vague === d.vagues) fins++; emit(e, x); };
+    for (; t < 14 && !d.over; t += 1 / 60) { if (['prep', 'lunge'].includes(d.him.state)) hold(d, d.him.line); if (d.vague && d.vague < d.vagues) assert.ok(!d.open || d.him.state !== 'parried', 'pas encore à toi'); d.tick(1 / 60); }
+    const m = d.mainsS; for (let i = 2; i < m.length; i++) assert.ok(!(m[i] === m[i - 1] && m[i] === m[i - 2]), 'jamais trois fois la même main'); }
+  assert.ok(series > 12 && longues > 8 && fins > 4, JSON.stringify([series, longues, fins]));
+});
 test('Inès : elle frappe aussi de la dague, d’assez près, toujours de sa main gauche, et la bonne parade l’ouvre', () => {
   const d0 = { dague: 0, rapiere: 0, paree: 0, ouverte: 0, touche: 0, suite: 0 }; for (let k = 0; k < 14; k++) { const [d, ev] = make('triana'), pare = k % 2; let etait = false, L = 0; for (let t = 0; t < 20 && !d.over; t += 1 / 60) {
     const h = d.him, arme = ['prep', 'lunge'].includes(h.state); if (!arme) { d.input.hand = -0.9; d.input.held = true; d.input.idle = 0; } else if (pare || !h.gauche) hold(d, h.line); else hold(d, -1);

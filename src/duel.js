@@ -213,7 +213,7 @@ export class Duel {
         if ((this.slowT -= d) <= 0 || acted || this.over || !this.threat) { if (side === him.line) this.lire(); else if (!acted) this.tard = 0.1; this.slowT = 0; this.slowWait = 0.05; this.emit('slow', { on: false, acted }); }
       } else if (this.tard > 0 && this.threat && !him.lu && input.held && input.hand * him.line > 0.36) { this.tard = 0; this.lire(); }      // un cheveu trop tard : on ne chipote pas
       else if ((this.tard -= d, this.slowWait -= d) <= 0 && !this.over && this.threat && !this.sure && !him.vide && me.state !== 'lunge' && him.t > him.dur * [0.24, 0.34, 0.2][him.tempo || 0] && him.t < him.dur * 0.55 && (!him.moments || him.moments < 2 && him.line !== him.vuL)) {
-        this.slowT = this.slowFull = Math.max(0.14, 1.25 * 0.3 ** this.rude) * (him.moments ? DEUX.t * (1 - 0.7 * this.feu) + (1 - DEUX.t) : 1) * (this.wild > 2.2 ? 0.6 : 1) * (him.moments ? mix1(0.9, 0.72, Math.min(1, this.rude)) : 1) * [1, 0.85, 1.12][him.tempo || 0]; him.moments++; him.vuL = him.line; this.slowAt = me.state; this.slowBad = input.held && Math.abs(input.hand) > 0.36 ? Math.sign(input.hand) : 0; this.emit('slow', { on: true, line: him.line, tempo: him.tempo || 0, kind: him.kind, encore: him.moments > 1 });
+        this.slowT = this.slowFull = Math.max(0.14, 1.25 * 0.3 ** this.rude) * (him.moments ? DEUX.t * (1 - 0.7 * this.feu) + (1 - DEUX.t) : 1) * (this.wild > 2.2 ? 0.6 : 1) * (him.moments ? mix1(0.9, 0.72, Math.min(1, this.rude)) : 1) * [1, 0.85, 1.12][him.tempo || 0] * (this.presto && this.vague > 1 ? 0.8 : 1); him.moments++; him.vuL = him.line; this.slowAt = me.state; this.slowBad = input.held && Math.abs(input.hand) > 0.36 ? Math.sign(input.hand) : 0; this.emit('slow', { on: true, line: him.line, tempo: him.tempo || 0, kind: him.kind, encore: him.moments > 1 });
       }
       if (!this.slowT && this.avalider && !me.sword.pin && !(him.plan?.on && me.bladeT < 0.12) && !this.prevue && me.t > me.dur * 0.3) {
         // C'était à toi : même si son fer traîne sur le chemin, la pointe passe
@@ -221,7 +221,7 @@ export class Duel {
       } else if (me.state !== 'lunge') this.contactZ = null;
       // Le temps ne saute jamais d'une vitesse à l'autre : il se retient, puis repart
       const tour = this.calm ? '' : this.atoi, attend = tour && (tour === 'riposte' ? this.lecon.riposte && him.t > 0.2 : this.lecon.baisse && him.hi < -0.7);
-      const vise = this.slowT > 0 ? (this.apprend ? 0.001 : MOMENT.flow) : him.lu && this.threat && !him.met ? MOMENT.suit : attend ? MOMENT.lecon : tour === 'faille' || him.t > 0.1 ? MOMENT[tour] || 1 : 1;
+      const vise = this.slowT > 0 ? (this.apprend ? 0.001 : MOMENT.flow) : him.lu && this.threat && !him.met ? this.presto ? 0.8 : MOMENT.suit : attend ? MOMENT.lecon : tour === 'faille' || him.t > 0.1 ? MOMENT[tour] || 1 : 1;
       this.cours += (vise - this.cours) * (1 - Math.exp(-d / (vise < this.cours ? 0.02 : me.perce ? 0.03 : 0.07)));
       const s = d * this.cours; this.step(s); sum += s; this.montre = !!this.atoi;
     }
