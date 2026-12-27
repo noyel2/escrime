@@ -4,7 +4,7 @@
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#07080c;color:#fff;font:500 17px/1.35 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #c{transition:filter .05s}
-#c.slow{filter:saturate(.22) contrast(1.12) brightness(.94)}
+#c.vise{filter:saturate(.6) contrast(1.12) brightness(.86)}#c.slow{filter:saturate(.22) contrast(1.12) brightness(.94)}
 #fx,#fade,#vig{pointer-events:none}
 #vig{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,#00000000 55%,#00000070 115%)}
 #fade{position:fixed;inset:0;background:#07080c;opacity:0;transition:opacity .16s}#fade.on{opacity:1}
@@ -102,7 +102,7 @@ button{user-select:none;-webkit-user-select:none}#menu button:active:not(:disabl
 .attend .big{animation:pouls .7s ease-in-out infinite alternate}@keyframes pouls{to{filter:brightness(.7)}}
 
 /* Les Légendes : l'affiche répond au doigt, le monde se monte derrière elle */
-#affiche{position:fixed;inset:-3%;opacity:0;transition:opacity .28s;pointer-events:none;background:#0b0c11 url(./affiches.webp) 0 0/1200% 100% no-repeat;filter:blur(9px)}#affiche.on{opacity:1;transition-duration:.12s}
+#affiche{position:fixed;inset:0;overflow:hidden;opacity:0;transition:opacity .35s;pointer-events:none;background:#0b0c11}#affiche.on{opacity:1;transition-duration:.12s}#affiche img{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);max-width:none}@media(orientation:landscape){#affiche img{-webkit-mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
 .affiches{gap:9px}.affiche{position:relative;flex:none;width:96px;padding:0;border-radius:16px;overflow:hidden;background:#1c1f28;text-align:center}.affiche i{display:block;height:112px;background:url(./cartes.webp) 0 0/1200% 100% no-repeat}.affiche b{display:block;font-size:13.500px;font-weight:600;line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .affiche::after{content:'';position:absolute;inset:0;border-radius:16px;box-shadow:inset 0 0 0 1px #ffffff1f;pointer-events:none}.affiche[aria-pressed=true]::after{box-shadow:inset 0 0 0 3px #f4f1ea}.affiche .cache{filter:brightness(0) opacity(.6)}
 .affiche u{position:absolute;top:7px;right:7px;width:24px;height:24px;border-radius:50%;background:var(--go);color:#1a1408;font-weight:800;font-size:14px;line-height:24px;text-decoration:none}.affiche .clos{background:#0b0c11cc;color:#fff;display:grid;place-items:center}.affiche .clos svg{width:15px;height:15px}

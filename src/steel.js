@@ -75,20 +75,22 @@ export function shell(a, b) {
   return -v > 0.8 ? { p: a.at(s), n, s, t: 0, hit: -v, fresh: true, slide: 0, la: 1, lb: 0 } : null;
 }
 /** La pointe et la lame contre un corps [zone, a, b, rayon][] : rend la touche si la pointe s'y plante vraiment. */
-export function flesh(a, parts, vb) {
+export function flesh(a, parts, vb, appuyee) {
   if (a.pin) return null;
   for (const [zone, p, q, r] of parts) {
     const ax = sub(q, p), k = clamp(dot(sub(a.t, p), ax) / (dot(ax, ax) || 1), 0, 1), c = mix(p, q, k), d = sub(a.t, c), l = len(d);
-    if (l < r) {
-      const n = l > 1e-6 ? unit(d) : [0, 0, -1], into = -dot(sub(a.vt, vb), n), face = -dot(a.dir, n);
-      add(a.t, n, r - l); if (into > 0) add(a.vt, n, into);
+    const pousse = appuyee && (zone === 'corps' || zone === 'tete'); if (appuyee && !pousse) continue;
+    if (l < r + (pousse ? 0.025 : 0)) {
+      const n = l > 1e-6 ? unit(d) : [0, 0, -1]; if (pousse && -dot(a.dir, n) < 0.35) n.splice(0, 3, ...unit([n[0] * 0.8, n[1] * 0.5, -Math.sign(a.dir[2])]));      // poussée de biais : elle se plante de face
+      const into = -dot(sub(a.vt, vb), n), face = -dot(a.dir, n);
+      a.t.splice(0, 3, ...add([...c], n, r)); if (into > 0) add(a.vt, n, into);
       a.press = face > 0.3 ? (a.press || 0) + 1 : 0;
-      if (face > 0.3 && (into > 0.4 || a.press > 8) && a.grip > 0.3) { a.press = 0; a.pin = { zone, off: sub(a.t, c), k }; a.vt = [...vb]; return { zone, p: [...a.t], n, into: Math.max(into, 0.51) }; }     // droite et appuyée : elle compte
+      if (pousse || face > 0.3 && (into > 0.4 || a.press > 8) && a.grip > 0.3) { a.press = 0; a.pin = { zone, off: sub(a.t, c), k }; a.vt = [...vb]; return { zone, p: [...a.t], n, into: Math.max(into, 0.51) }; }     // droite et appuyée : elle compte
       continue;
     }
     if (zone === 'main') continue;
     const [s, , e] = closest(a.h, a.t, p, q), m = len(e);                                                 // la lame ne traverse personne
-    if (m < r * 0.9 && s > 0.3) { const n = unit([e[0] || 1e-3, e[1] * 0.4, 0]); a.shift(n, Math.min(0.02, r * 0.9 - m), s); const v = dot(sub(a.v(s), vb), n); if (v < 0) a.push(n, -v / a.w(s), s); }
+    if (m < r * 0.9 && s > 0.3 && !appuyee) { const n = unit([e[0] || 1e-3, e[1] * 0.4, 0]); a.shift(n, Math.min(0.02, r * 0.9 - m), s); const v = dot(sub(a.v(s), vb), n); if (v < 0) a.push(n, -v / a.w(s), s); }
   }
   return null;
 }

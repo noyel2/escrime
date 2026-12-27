@@ -39,7 +39,7 @@ export const sfx = {
   whoosh(v = 0.2) { hiss(600, v, 0.04, 0.14, 2200, 1.4); },
   step(v = 1) { tone(110, 0.12 * v, 0.003, 0.07, 'sine', 55); hiss(900, 0.05 * v, 0.002, 0.03, 400); },
   stomp() { tone(120, 0.6, 0.002, 0.18, 'sine', 40); hiss(500, 0.28, 0.002, 0.07, 150); },
-  hit() { tone(170, 0.8, 0.001, 0.24, 'sine', 38); tone(1480, 0.12, 0.002, 0.5, 'triangle', 1480, 0.05); tone(2220, 0.1, 0.002, 0.6, 'triangle', 2220, 0.12); hiss(1200, 0.3, 0.001, 0.06, 300, 0.7); },
+  hit(plein) { if (plein) { tone(92, 0.9, 0.001, 0.42, 'sine', 30); hiss(420, 0.35, 0.001, 0.12, 120, 0.8); } tone(170, 0.8, 0.001, 0.24, 'sine', 38); tone(1480, 0.12, 0.002, 0.5, 'triangle', 1480, 0.05); tone(2220, 0.1, 0.002, 0.6, 'triangle', 2220, 0.12); hiss(1200, 0.3, 0.001, 0.06, 300, 0.7); },
   buzzer(me) { tone(me ? 880 : 660, 0.1, 0.004, 0.9, 'square', me ? 880 : 660); },
   /** Des applaudissements, rien d'autre : ni souffle ni sifflet, le silence revient ensuite. */
   crowd(k = 1) {

@@ -5,6 +5,7 @@ import { Fencer, BLADE } from './fencer.js';
 import { V } from './shapes.js';
 import { Duel, BOTTES, REACH, MOMENT } from './duel.js';
 import { FOES, CAST, soften, castOf } from './foes.js';
+import TAILLES from './affiches/tailles.json';
 import { BOSS, bossOf } from './boss.js';
 import { BossDuel } from './legende.js';
 import { Career, fencer } from './career.js';
@@ -47,7 +48,7 @@ await breathe();
 
 // --- Rendu ---------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true, powerPreference: 'high-performance' });
-const full = Math.min(devicePixelRatio, coarse ? 1.75 : 2); let ratio = Math.min(full, store.get().net || 9);
+const full = Math.min(devicePixelRatio, coarse ? 1.75 : 2); let ratio = Math.min(full, store.get().nettete || 9);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80);
@@ -135,6 +136,7 @@ const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 
 
 // --- Déroulement ---------------------------------------------------------
+const visee = { p: V(), k: 0 };      // l'estocade : ce que vise la pointe, et la présence du gros plan
 let ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
@@ -165,6 +167,11 @@ function events(type, x = {}) {
   else if (type === 'foeLunge') { sfx.stomp(); sfx.whoosh(0.18); buzz(14); }
   else if (type === 'faux') { buzz(40); sfx.whoosh(0.12); shake = Math.max(shake, 0.25); }
   else if (type === 'slow') { sfx.time(x.on); $('#c').classList.toggle('slow', x.on); if (x.on) buzz([10, 60, 10]); else { punch = Math.max(punch, 0.5); if (x.pour === 'passe' && x.acted && !store.get().passe) store.set({ passe: true }); } }
+  else if (type === 'vise') {
+    sfx.time(x.on); $('#c').classList.toggle('vise', x.on); if (x.on) { buzz([8, 40, 8]); visee.p.copy(spot(x.p)); }
+    else if (x.pousse) { sfx.whoosh(0.35); sfx.stomp(); buzz(24); punch = 1.1; hero.springs.lean.v += 4; if (!store.get().pousse) store.set({ pousse: true }); }
+  }
+  else if (type === 'missed') { if (!x.parried) call('Trop court', 0.5); }
   else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'degage') { buzz(x.vu ? [14, 20, 14] : 12); punch = x.vu ? 0.8 : 0.4; hero.springs.yaw.v -= x.line * 3; } }
   else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.16; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
   else if (type === 'parried') call('Paré', 0.5);
@@ -197,9 +204,9 @@ function touched(x) {
       b.jolt(1.3 * k * small, t.zone); b.springs.yaw.v += (t.p[0] * (mine ? 1 : -1)) * 26 * k; b.hurt = 0.75 * k * small; b.fly = 0.62 * k * small; b.flyT = 0;
       burst(p, 22, 0.0042, 3.4 * k, 0.42, V(0, 0.1, mine ? -1 : 1)); flare(p, 1.5 * k); flash = { t: 0, p, mine };
     }
-    sfx.hit(); shake = 1.5; punch = 1.4;
+    sfx.hit(x.me && x.plein); shake = x.me && x.plein ? 2 : 1.5; punch = 1.4;
   }
-  world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz([30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
+  world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz(x.me && x.plein ? [60, 30, 40, 30, 120] : [30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); if (x.me && !x.him && !out) slowmo([0.012, x.plein ? 0.2 : 0.14], [0.1, x.end ? 1 : 0.62]); else slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
   if (!out) call(x.me && x.him ? 'Double !' : x.me ? nb((BOTTES[x.botte] || 'Touché') + ' !') : 'Touché…', 1.1);
   let fresh = null; if (x.me && !x.him) for (const h of x.hits) if (!h.who) bout.bag[h.zone] = 1; if (x.botte) { bout.bag[x.botte] = 1; if (bout.moi) { fresh = career.botte(x.botte); if (fresh) bout.bottes.push(fresh); } }
   after(0.3, () => sfx.crowd((x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35) * world.loud)); after(0.45, board);
@@ -218,7 +225,7 @@ function next() {
 }
 function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
-  if (smooth) [hero, foe].forEach((f, i) => { f.relay(); f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } cutSteel = !smooth; overT = 0;
+  if (smooth) [hero, foe].forEach((f, i) => { f.relay(); f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } if (lastTouch?.me && !lastTouch.him) cut = true; cutSteel = !smooth; overT = 0;
   if (Math.max(...duel.score) === 4) { if (world.loud > 0.6) sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
   call(mot || (Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde'), mot ? 0.95 : 0.7); mot = ''; after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Sa lame arrive ? Va la chercher : glisse de son côté. Ou tire vers le bas pour esquiver. Puis tape.'); after(6, () => info('')); } });
 }
@@ -234,9 +241,9 @@ function start(f, o = {}) {
 function launch(f, o) {
   posted = false; $('#affiche').classList.remove('on');
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
-  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
+  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow', 'vise'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(soften(f, store.get().lost?.[f.id]));
-  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.first = !store.get().vu; duel.firstA = !store.get().passe; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
+  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.first = !store.get().vu; duel.firstA = !store.get().passe; duel.firstE = !store.get().pousse; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
 function salute() {
   const f = rival; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
@@ -260,14 +267,30 @@ function finish(won) {
 /** Le hall : ton escrimeur, ou l'adversaire que tu regardes, et les menus par-dessus. */
 let shown = 'hero', view = 'corps', spin = 0;
 function lobby(tab, page) {
-  going++; forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.eclipse(1); world.teinte(); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
+  going++; forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow', 'vise'); sfx.time(false, true); world.dark(false, true); world.eclipse(1); world.teinte(); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
   ui.go({ tab: tab || ui.S.tab, page: page || ui.S.page }); if (sync) settle();
 }
-const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? 1 : -1; spin = 0; }, frameAs = (v) => { if (view !== v) spin = v === 'epee' || v === 'masque' || v === 'coiffe' ? 0.35 : 0; view = v; };
-let sewing = '', moving = '', posted = false;
+const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? (posted ? 0 : 1) : -1; spin = 0; }, frameAs = (v) => { if (view !== v) spin = v === 'epee' || v === 'masque' || v === 'coiffe' ? 0.35 : 0; view = v; };
+let sewing = '', moving = '', posted = false, bercer = 0;
+// Les photos des Légendes, nettes, prises exactement sous l'angle du menu : quand le vrai monde arrive dessous, rien ne bouge
+const PHOTOS = import.meta.glob('./affiches/*.webp', { eager: true, query: '?inline', import: 'default' }), tirages = new Map();
+function tirage(f) {
+  let p = tirages.get(f.id); if (!p) { const im = new Image(); im.alt = ''; im.src = PHOTOS[`./affiches/${f.id}.webp`]; tirages.set(f.id, p = im.decode().catch(() => {}).then(() => im)); }
+  return p;
+}
+const CLICHE = { w: 3.2, h: 3.76, bas: -0.86 };      // ce que couvre une photo, en mètres
+function placer(f) {
+  const tall = innerHeight > innerWidth, { cy, V0, ly } = cadrer(TAILLES[f.id]?.[0] || 1.6, 'foe', tall), m = innerHeight / V0, s = $('#affiche').style, x = innerWidth / 2 + (tall ? 0 : V0 * 0.32 * m), haut = innerHeight / 2 - (CLICHE.bas + CLICHE.h - ly) * m, cle = [m, x, haut].map(Math.round).join();
+  s.backgroundColor = TAILLES[f.id]?.[1] || ''; if (placer.cle === cle) return; placer.cle = cle; s.setProperty('--w', CLICHE.w * m + 'px'); s.setProperty('--h', CLICHE.h * m + 'px'); s.setProperty('--x', x - CLICHE.w * m / 2 + 'px'); s.setProperty('--y', haut + 'px');
+}
+/** Le cadre du menu : milieu, hauteur vue, et hauteur visée, dans la place laissée libre au-dessus du panneau. */
+function cadrer(hy, view, tall) {
+  const [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], coiffe: [hy + 0.2, 0.92, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
+  return { cy, V0, ly: cy + ((a0 + a1) / 2 - 0.5) * V0 };
+}
 /** À chaque image du menu : si ce qu'on veut voir est prêt, on le montre ; sinon on le commande, et l'écran continue de vivre. */
 function settle() {
-  { const f = want.foe, on = want.face === 'foe' && !!f?.boss && want.hall === f.monde && (world.hall !== f.monde || rival !== f || shown !== 'foe' || !!moving), a = $('#affiche'); if (on && a.dataset.id !== f.id) { a.dataset.id = f.id; a.style.backgroundPosition = `${BOSS.indexOf(f) / 11 * 100}% 0`; } if (on !== posted) a.classList.toggle('on', posted = on); }
+  { const f = want.foe, on = want.face === 'foe' && !!f?.boss && want.hall === f.monde && (world.hall !== f.monde || rival !== f || shown !== 'foe' || !!moving), a = $('#affiche'); if (on) { bercer = time; placer(f); if (a.dataset.id !== f.id) { a.dataset.id = f.id; tirage(f).then((im) => { if (a.dataset.id !== f.id) return; a.replaceChildren(im); a.classList.toggle('on', posted); }); } else if (!posted && a.firstChild) a.classList.add('on'); } else if (posted) a.classList.remove('on'); posted = on; }
   if (want.face === 'foe') {
     const o = want.foe; if (o.boss && !sync && want.hall === o.monde && world.hall !== want.hall) invite(o);      // la légende n'apparaît que chez elle
     else if (rival !== o || shown !== 'foe') { if (!sync && !models.has(o.id)) invite(o); else { shown = shown === 'foe' ? '' : shown; showFoe(o); face('foe'); } } if (shown === 'foe' && rival === o) frameAs('foe');
@@ -301,9 +324,9 @@ const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('
 const aimKeys = () => { const [x, y] = arrows(); steer(x, !!x, x ? y : null); if (duel) duel.input.walk = 0; };
 thumb($('#c'), {
   stick(walk, hand, p, high) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p, high); },
-  keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && duel.open && (duel.him.state === 'parried' || duel.me.hot > 0) && duel.me.state !== 'lunge',
+  keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && duel.estocT > 0 || fighting() && duel.open && (duel.him.state === 'parried' || duel.me.hot > 0) && duel.me.state !== 'lunge',
   haut: () => fighting() && duel.haut(),
-  moment: () => fighting() && duel.slowT > 0,
+  moment: () => fighting() && (duel.slowT > 0 || duel.estocT > 0),
   dash, tap: strike, press(on) { coiled = on && mode === 'fight'; },
 });
 $('#c').addEventListener('pointerdown', () => { if (mode === 'replay') next(); else if (mode === 'fight' && duel?.over && overT > 0.45 && !lastTouch.end) next(); else if (mode === 'salute' && saluteT > 0.4) begin(); });
@@ -311,7 +334,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || !duel || mode === 'menu' || mode === 'end' || e.target.closest?.('button')) return;
   keys.add(e.code); if (e.code === 'Space') strike(); else if (!e.code.startsWith('Arrow')) return;
   else if (arrows()[0] && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') aimKeys();
-  else if (e.code === 'ArrowUp' && duel.slowT > 0) duel.haut();
+  else if (e.code === 'ArrowUp' && (duel.slowT > 0 || duel.estocT > 0)) duel.haut();
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') aimKeys(); else { const n = performance.now(); if (press[0] === e.code && n - press[1] < 260 || e.code === 'ArrowDown' && duel.slowT > 0) dash(e.code === 'ArrowUp' ? 1 : -1); press = [e.code, n]; }
   e.preventDefault();
 });
@@ -401,11 +424,11 @@ function shoot(dt, time) {
   } else if (mode === 'salute') {
     const a = 0.04 + 0.05 * saluteT, d = tall ? 7.2 : 6; e.set(-d * Math.cos(a), 1.3, -d * Math.sin(a)); l.set(0, tall ? 0.45 : 0.8, 0); fov = tall ? THREE.MathUtils.clamp(2 * Math.atan(2.45 / (7.2 * camera.aspect)) * 57.3, 50, 74) : 36; k = 4;      // les deux tireurs en entier, quel que soit l'écran
   } else if (!duel || mode === 'menu' || mode === 'end') {
-    const a = Math.sin(time * 0.25) * (world.monde ? 0.06 : 0.12) - (world.monde ? 0.33 : 0.1), d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
+    const a = Math.sin((time - bercer) * 0.25) * (world.monde ? 0.06 : 0.12) - (world.monde ? 0.33 : 0.1), d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
     if (!star) {                                            // les menus occupent le bas : le personnage se tient au-dessus
       // cadre : milieu et taille de ce qu'on montre, dans la place laissée libre au-dessus du panneau
-      const hy = (view === 'foe' ? foe : hero).head.position.y || 1.6, [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], coiffe: [hy + 0.2, 0.92, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
-      k = 6; fov = Math.atan(V0 / 10) * 114.6; if (view === 'epee') e.x += 0.9; e.y = cy + 0.3; l.set(tall ? 0 : V0 * 0.32, cy + ((a0 + a1) / 2 - 0.5) * V0, 1); }
+      const hy = (view === 'foe' ? foe : hero).head.position.y || 1.6, { cy, V0, ly } = cadrer(hy, view, tall);
+      k = 6; fov = Math.atan(V0 / 10) * 114.6; if (view === 'epee') e.x += 0.9; e.y = cy + 0.3; l.set(tall ? 0 : V0 * 0.32, ly, 1); }
   } else {
     // De dos, par-dessus l'épaule armée : on lit la distance et sa lame
     const hz = hero.gz ?? duel.me.z, fz = foe.gz ?? duel.him.z, m = hz * 0.35 + fz * 0.65, p = hero.lunge;
@@ -419,7 +442,12 @@ function shoot(dt, time) {
       // Droit devant, sans suivre sa lame : à gauche de l'image elle vient de gauche, à droite elle vient de droite
       const c = plan.cadre, q = 1 - Math.exp(-1.6 * plan.t); e.lerp(V((c.x || 0) * duel.him.line, c.y + c.dy * q, hz + c.z + c.dz * q), near); l.lerp(V(0, c.ly, hz + c.lz), near); fov += (c.fov + (c.df || 0) * q - (tall ? 0 : 26) - fov) * near; k = 11 + 8 * near;
     }
-    if (duel.over && lastTouch && mode === 'fight') { e.x -= 0.5 * smooth(0.1, 0.9, overT); fov -= 4;
+    // L'estocade : l'œil plonge sur la pointe et reste là quand elle se plante
+    const mienne = duel.over && lastTouch?.me && !lastTouch.him && lastTouch.hits.find((h) => !h.who), gros = mode === 'fight' && (duel.estocT > 0 || (duel.me.perce && !duel.over && duel.me.state === 'lunge') || (mienne && duel.reason !== 'sortie' && overT < 0.15));
+    visee.k = ease(visee.k, gros ? 1 : 0, gros ? 17 : 6, dt);
+    if (gros) { const p = mienne ? spot(mienne.p) : duel.reste[1] ? spot(duel.reste[1]) : visee.p; visee.p.lerp(p, 1 - Math.exp(-14 * dt)); }
+    if (visee.k > 0.01) { const p = visee.p, d = tall ? 1.16 : 0.95, t = V(p.x, p.y, p.z - 0.1); e.lerp(V(p.x - 0.8 * d, p.y + 0.24, p.z - 0.72 * d), visee.k); l.lerp(t, visee.k); fov += ((tall ? 50 : 38) - fov) * visee.k; k += (20 - k) * visee.k; }
+    if (duel.over && lastTouch && mode === 'fight' && !gros) { e.x -= 0.5 * smooth(0.1, 0.9, overT); fov -= 4;
       // Ta touche : la caméra glisse sur le côté et te montre, toi
       if (lastTouch.me && !lastTouch.him && duel.reason !== 'sortie' && overT > 0.3) { e.set(tall ? -1.75 : -2, 1.2, hz + 2.75); l.set(0, tall ? 1.02 : 1.1, hz); fov = tall ? 48 : 34; k = 8; } }
   }
@@ -436,7 +464,7 @@ const ghost = { t: 0, k: 0, key: '', side: 0 };
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
-  if (duel.libre) return duel.libre;
+  if (duel.estocT > 0) return 'haut'; if (duel.libre) return duel.libre;
   const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu)) return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && h.t > h.dur * 0.25) return h.haut ? 'haut' : h.line;
   return duel.open && duel.me.hot > 0 || duel.faille && duel.gap < REACH + 0.6 && duel.me.state === 'guard' ? 'tape' : 0;
 }
@@ -489,18 +517,27 @@ function lueur(f, halo, coeur, k, u) {
   for (const [m, c, blur] of [[1.5, `rgba(${halo},.4)`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
+/** Les derniers centimètres : un fil de lumière entre la pointe et lui, et ce qu'il reste à franchir. */
+function ligne(u) {
+  const [d, p] = duel.reste; if (!p || d <= 0) return; const a = toScreen(tipOf(hero)), b = toScreen(spot(p)), k = duel.estocT / duel.estocFull, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], s = n[1] < 0 ? 1 : -1;
+  g.lineCap = 'round'; g.shadowColor = 'rgba(150,200,255,1)'; g.shadowBlur = 12 * u * fxr; g.globalAlpha = 0.95; g.setLineDash([1, 7 * u]); g.beginPath(); g.moveTo(...a); g.lineTo(...b); stroke('#fff', 2.6 * u); g.setLineDash([]);
+  g.beginPath(); g.arc(b[0], b[1], 4 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.shadowColor = 'rgba(8,10,26,.9)'; g.shadowBlur = 8 * u * fxr;
+  g.font = `800 ${24 * u}px Rubik, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${Math.max(1, Math.round(d * 100))}\u202fcm`, (a[0] + b[0]) / 2 + n[0] * s * 30 * u, (a[1] + b[1]) / 2 + n[1] * s * 30 * u); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
+  const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3);
+}
 function overlay(dt, now) {
   if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.p), flash.mine, u);
-  veil = ease(veil, !fight ? 0 : duel.slowT > 0 ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
+  veil = ease(veil, !fight ? 0 : duel.slowT > 0 || duel.estocT > 0 ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
   if (veil > 0.02) {                                        // le ralenti se voit : deux bandes noires, l'image se vide de ses couleurs
     const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);
     if (duel.slowT > 0) { const k = duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
   if (veil > 0.02 && fight && duel.libre) { passage(); lueur(foe, '255,70,40', '255,226,205', 1, u); lueur(hero, '90,160,255', '225,240,255', 1, u); }
   else if (veil > 0.02 && fight && duel.him.state === 'lunge') { if (duel.slowT > 0) danger(); lueur(hero, '90,160,255', '225,240,255', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
+  if (fight && duel.estocT > 0) ligne(u);
   helper(dt, u);
   if (!fight) return;
   if (stick) { g.beginPath(); g.arc(stick[0], stick[1], 30 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); stroke('rgba(255,255,255,.85)', 3 * u); }
@@ -517,10 +554,11 @@ function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.need
 // La fluidité avant la définition : on mesure par paquets, on baisse d'un cran, on garde le réglage pour la prochaine fois
 let gaps = [], lite = false, before = 0, tries = 0, floor = 1;
 function pace(gap) {
+  if (mode === 'menu' && (posted || moving || sewing || time < 6)) { gaps = []; return; }      // un monde se construit : ce n'est pas le rythme du jeu
   if (gap > 120 || document.hidden || hold || ratio <= floor && lite) return; gaps.push(gap); if (gaps.length < 45) return;
   const mid = gaps.sort((a, b) => a - b)[22]; gaps = []; if (mid < 18.5) { before = 0; return; }
-  if (before && mid > before * 0.93 && ++tries > 1) { floor = 9; lite = true; ratio = Math.min(full, 1.5); store.set({ net: ratio }); return fit(); }      // écran bridé à 30 images : inutile de sacrifier la netteté
-  before = mid; if (ratio > floor) { ratio = Math.max(floor, ratio * 0.84); store.set({ net: Math.max(1, ratio) }); fit(); } else { lite = true; world.lighten(); }
+  if (before && mid > before * 0.93 && ++tries > 1) { floor = 9; lite = true; ratio = Math.min(full, 1.5); store.set({ nettete: ratio }); return fit(); }      // écran bridé à 30 images : inutile de sacrifier la netteté
+  before = mid; if (ratio > floor) { ratio = Math.max(floor, ratio * 0.84); store.set({ nettete: Math.max(1, ratio) }); fit(); } else { lite = true; world.lighten(); }
 }
 const fit = () => { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); };
 let manual = false, was = false;
@@ -546,7 +584,7 @@ function advance(real, now) {
   for (const t of trails) t.update(dt);
 }
 resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a'); trails.push(foeTrail); calmBody(hero);
-if (import.meta.env.DEV || location.hash === '#test') window.__game = { plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
+if (import.meta.env.DEV || location.hash === '#test') window.__game = { CLICHE, plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   pas(dt) { manual = true; if (sync && mode === 'menu') settle(); advance(dt, last += dt * 1000); },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
 await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));

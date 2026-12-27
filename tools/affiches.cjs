@@ -1,16 +1,27 @@
-// Photographie les douze Légendes chez elles : npx vite build && node tools/affiches.cjs
-const { chromium } = require('playwright'), fs = require('fs');
+// Photographie les douze Légendes chez elles, sous l'angle exact du menu : npx vite build && node tools/affiches.cjs && npx vite build
+const { chromium } = require('playwright'), fs = require('fs'), dir = __dirname + '/../src/affiches/';
+const PX = 285;      // pixels par mètre : net sur un téléphone, même à la loupe
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), W = 390, H = 844, p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1.5 }); p.on('pageerror', (e) => console.log(e.stack));
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ids = process.argv.slice(2).map(Number), L = ids.length ? ids : [...Array(12).keys()], p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', (e) => console.log(e.stack));
   await p.goto('file://' + __dirname + '/../dist/index.html#test'); await p.waitForFunction(() => document.body.classList.contains('prete'), null, { timeout: 60000 });
-  const shots = []; for (let i = 0; i < 12; i++) {
-    await p.evaluate((i) => { const g = __game; g.sync = true; document.querySelector('#menu').style.visibility = ''; const f = g.cast[13 + i]; g.ui.go({ tab: 'jouer', page: 'legendes', leg: f.id }); g.tick(2.5); document.querySelector('#menu').style.visibility = 'hidden'; document.querySelector('#affiche').style.display = 'none'; }, i);
-    shots.push((await p.screenshot()).toString('base64'));
+  for (const i of L) {
+    const r = await p.evaluate(async ([i, PX]) => {
+      const G = __game, f = G.cast[13 + i], { w, h, bas } = G.CLICHE; G.sync = true; G.ui.go({ tab: 'jouer', page: 'legendes', leg: f.id }); G.tick(2.5);
+      const hy = G.foe.head.position.y, cy = (hy + 0.42) / 2, c = G.camera.clone(), a = -0.33, S = 2, W = Math.round(w * PX), H = Math.round(h * PX), R = G.renderer;
+      c.aspect = w / h; c.fov = Math.atan(h / 10) * 114.592; c.position.set(Math.sin(a) * 5, cy + 0.3, 1 - Math.cos(a) * 5); c.up.set(0, 1, 0); c.lookAt(0, bas + h / 2, 1); c.updateProjectionMatrix(); c.updateMatrixWorld();
+      R.setPixelRatio(1); R.setSize(W * S, H * S, false); R.shadowMap.needsUpdate = true; R.render(G.scene, c);
+      const cut = (x, y, sw, sh, dw, dh, q) => { const k = document.createElement('canvas'); k.width = dw; k.height = dh; const g = k.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, x * S, y * S, sw * S, sh * S, 0, 0, dw, dh); return k.toDataURL('image/webp', q); };
+      const cw = 1.5 * PX, ch = 1.75 * PX, top = Math.max(0, (bas + h - hy - 0.56) * PX); const m = document.createElement('canvas'); m.width = W; m.height = 6; const mg = m.getContext('2d'); mg.drawImage(R.domElement, 0, (H - 6) * S, W * S, 6 * S, 0, 0, W, 6); const px = mg.getImageData(0, 0, W, 6).data, t = [0, 0, 0]; px.forEach((v, n) => { if (n % 4 < 3) t[n % 4] += v; }); const sol = '#' + t.map((v) => Math.round(v / W / 6).toString(16).padStart(2, '0')).join('');
+      return { id: f.id, hy, sol, grand: cut(0, 0, W, H, W, H, 0.62), carte: cut(W / 2 - cw / 2, top, cw, ch, 288, 336, 0.95) };
+    }, [i, PX]);
+    fs.writeFileSync(dir + r.id + '.webp', Buffer.from(r.grand.split(',')[1], 'base64')); fs.writeFileSync((process.env.TMP || '/tmp') + `/carte-${i}.json`, JSON.stringify([r.id, r.hy, r.carte, r.sol])); console.log(r.id, r.hy.toFixed(3));
   }
-  const out = await p.evaluate(async ([l, W, H]) => {
-    const S = 1.5, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w * 12; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; return [c, x]; }, [a, x] = mk(120, 260), [c, y] = mk(192, 224);
-    for (let i = 0; i < 12; i++) { const m = new Image(); m.src = 'data:image/png;base64,' + l[i]; await m.decode(); x.drawImage(m, 0, 0, W * S, H * S, i * 120, 0, 120, 260); const h = 262, w = h * 96 / 112; y.drawImage(m, (W / 2 - w / 2) * S, 50 * S, w * S, h * S, i * 192, 0, 192, 224); }
-    return [a.toDataURL('image/webp', 0.6), c.toDataURL('image/webp', 0.8)];
-  }, [shots, W, H]);
-  ['affiches', 'cartes'].forEach((n, i) => { fs.writeFileSync(__dirname + `/../src/${n}.webp`, Buffer.from(out[i].split(',')[1], 'base64')); }); await b.close();
+  // La dernière main assemble la planche des cartes et le carnet des tailles
+  const all = [...Array(12).keys()].map((i) => { try { return JSON.parse(fs.readFileSync((process.env.TMP || '/tmp') + `/carte-${i}.json`)); } catch { return null; } });
+  if (all.every(Boolean)) {
+    fs.writeFileSync(dir + 'tailles.json', JSON.stringify(Object.fromEntries(all.map(([id, hy, , sol]) => [id, [+hy.toFixed(3), sol]]))) + '\n');
+    const u = await p.evaluate(async (l) => { const c = document.createElement('canvas'); c.width = 288 * 12; c.height = 336; const x = c.getContext('2d'); for (let i = 0; i < 12; i++) { const m = new Image(); m.src = l[i]; await m.decode(); x.drawImage(m, i * 288, 0); } return c.toDataURL('image/webp', 0.8); }, all.map((a) => a[2]));
+    fs.writeFileSync(__dirname + '/../src/cartes.webp', Buffer.from(u.split(',')[1], 'base64'));
+  }
+  await b.close();
 })();

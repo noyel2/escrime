@@ -85,7 +85,7 @@ test('le coup de haut : lever la lame pare, aller vers sa lame aussi ; lever con
 
 const passe = (f, geste, attente = 0.25) => { const [d, ev] = make(f); d.guard = 1; at(d, f.gap || 2.5); d.him.hi = d.him.hiW = 0; assert.ok(d.lunge()); until(d, () => d.libre); run(d, attente); assert.ok(d.libre); geste(d); return [d, ev]; };
 test('ton attaque : quand il ferme sa garde, le temps se fige ; glisser du côté libre fait passer la pointe', () => {
-  let ok = 0, n = 0; for (const f of CAST) for (const gap of [2.3, 2.5, 2.7]) for (const attente of [0.1, 0.25, 0.4]) { const [d, ev] = passe({ ...f, chain: 0, trick: 0, slip: 0, gap }, (q) => { q.guard = 0; hold(q, q.libre); }, attente); n++; run(d, 1); assert.ok(ev.some(([t, x]) => t === 'degage' && x.vu)); ok += last(ev)?.me && !last(ev).him; } assert.ok(ok > n * 0.85, `${ok}/${n}`);
+  let ok = 0, n = 0; for (const f of CAST) for (const gap of [2.3, 2.5, 2.7]) for (const attente of [0.1, 0.25, 0.4]) { const [d, ev] = passe({ ...f, chain: 0, trick: 0, slip: 0, gap }, (q) => { q.guard = 0; hold(q, q.libre); }, attente); n++; run(d, 2.5); assert.ok(ev.some(([t, x]) => t === 'degage' && x.vu)); ok += +!!(last(ev)?.me && !last(ev).him); } assert.ok(ok > n * 0.85, `${ok}/${n}`);
 });
 test('ton attaque : foncer dans sa lame est une erreur, tirer vers soi fait renoncer sans risque, et à qui agite sa lame le temps ne s’arrête pas', () => {
   const [d, ev] = passe(FOES[0], (q) => hold(q, -q.libre)); d.tick(1 / 60); assert.ok(has(ev, 'faux') && !has(ev, 'degage'));
@@ -94,4 +94,7 @@ test('ton attaque : foncer dans sa lame est une erreur, tirer vers soi fait reno
 });
 test('ton attaque : le côté libre est toujours à l’opposé de la garde qu’il ferme, et il n’en change pas en route', () => {
   for (const f of CAST) for (const want of [1, -1, 0.55, -0.55]) for (const gx of [1, -1]) { const [d] = make(f); d.guard = 1; d.me.gx = gx; at(d, 2.5); run(d, 0.3, (q) => { q.next = 9; }); d.him.want = d.him.b = want; d.him.hi = d.him.hiW = 0; d.lunge(); for (let i = 0; i < 90; i++) { d.tick(1 / 60); if (d.libre) assert.ok(d.him.want * d.libre < 0, `${f.name} ${d.him.want} ${d.libre}`); } }
+});
+test('l’estocade : à quelques centimètres le temps se fige, et pousser enfonce toujours la pointe', () => {
+  let vues = 0; for (const f of CAST) for (const gap of [2.2, 2.5, 2.8, 3.1]) for (const geste of ['haut', 'lunge']) { const [d, ev] = make(f); d.guard = 0; d.him.z = 1.5; at(d, gap); d.next = 9; d.lunge(); for (let i = 0; i < 90 && !d.estocT && !d.over; i++) d.tick(1 / 60); if (!d.estocT) continue; vues++; assert.ok(d.reste[0] < 0.2); assert.ok(!d.pousse(), 'la tape qui a lancé l’attaque ne compte pas'); run(d, 0.15); if (!d.estocT) continue; assert.ok(geste === 'haut' ? d.haut() : d.lunge()); run(d, 0.5); assert.ok(last(ev)?.me && last(ev).plein, `${f.name} ${gap}`); } assert.ok(vues > 35, `${vues}`);
 });
