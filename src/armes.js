@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cloth, vinyl } from './shapes.js';
+import { DAGUE } from './steel.js';
 
 // Ce qui n'est pas une épée : une hache, un sabre courbe, un espadon, une lance. De vraies armes, à leur vraie taille.
 // Repère de la main : z le long de l'arme, la poignée en 0, la pointe en L ; y vers le pouce ; le tranchant regarde vers -y.
@@ -12,6 +13,8 @@ export const TALONS = { hache: 0.55, espadon: 0.29, lance: 0.6, baton: 0.6, faux
 export const LONGUEURS = { hache: 0.86, cimeterre: 0.98, espadon: 1.2, lance: 1.52, baton: 1.04, faux: 1.24 };
 /** Le milieu du bâton de feu : il tourne autour, et ses deux bouts s'échangent sans que rien ne se voie. */
 export const CENTRE = (LONGUEURS.baton - TALONS.baton) / 2;
+/** Le tranchant de chaque grande arme, point par point : c'est lui qui s'allume, jamais le manche. */
+export const FILS = {};
 const metal = (c, r = 0.26, m = 0.72) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, side: THREE.DoubleSide, envMapIntensity: 2 });
 function grille(f, n, m) { const g = new THREE.PlaneGeometry(1, 1, n, m), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...f(max(0, min(1, p.getX(i) + 0.5)), max(0, min(1, 0.5 - p.getY(i))))); g.computeVertexNormals(); return g; }
 /** Un manche, une poignée : le long de z, de a à b, épais de r0 puis r1. */
@@ -39,7 +42,7 @@ const FORGE = {
     const bois = vinyl(o.grip || '#4a2c1a', { roughness: 0.5 }), fer = damas(metal(o.cup || '#59626e', 0.34, 0.8)), sombre = metal('#343a42', 0.38, 0.85), vif = metal(o.blade || '#eef4f8', 0.13, 0.6), cuir = cloth('#2c1c14', { roughness: 0.8 }), or = metal(o.rim || '#c8963e', 0.24, 0.88);
     const zc = L - 0.2, eye = 0.062, corps = [], bord = [], ors = [], fins = (l) => mergeGeometries(l.map((g) => (g.index ? g.toNonIndexed() : g)));
     for (const [cote, k] of [[-1, 1], [1, 0.8]]) {      // le grand fer devant, son jumeau plus court derrière
-      const H = 0.228 * k, P = 0.262 * k, prof = (u, v) => { const q = 2 * u - 1, h = eye + (H - eye) * v ** 2.1, y = 0.016 + (P - 0.016 + 0.05 * k * (1 - q * q)) * v; return [zc + q * h, cote * y]; }, ep = (v) => 0.021 * (1 - v) ** 1.5 + 0.0042;
+      const H = 0.228 * k, P = 0.262 * k, prof = (u, v) => { const q = 2 * u - 1, h = eye + (H - eye) * v ** 2.1, y = 0.016 + (P - 0.016 + 0.05 * k * (1 - q * q)) * v; return [zc + q * h, cote * y]; }, ep = (v) => 0.021 * (1 - v) ** 1.5 + 0.0042; if (cote < 0) FILS.hache = Array.from({ length: 15 }, (_, i) => { const [z, y] = prof(i / 14, 0.98); return [0, y, z]; });
       for (const s of [-1, 1]) {
         corps.push(grille((u, v) => { const q = v * 0.83, [z, y] = prof(u, q); return [s * ep(q), y, z]; }, 26, 16)); bord.push(grille((u, v) => { const [z, y] = prof(u, 0.83 + 0.17 * v); return [s * ep(0.83) * (1 - v), y, z]; }, 26, 3));
         const trait = (f, n, t) => ors.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n }, (_, i) => { const [u, v] = f(i / (n - 1)), [z, y] = prof(u, v); return new THREE.Vector3(s * (ep(v) + 0.0006), y, z); })), n * 2, t, 5));
@@ -114,6 +117,7 @@ const FORGE = {
       const at = (t, v) => { const [y, z, a] = P[Math.round(max(0, min(1, t)) * N)], l = w(t) * v; return [y - s * sin(a) * l, z - Math.cos(a) * l]; }, ep = (t, v) => (v < 0.13 ? 0.0088 : v < 0.8 ? 0.0052 : 0.0052 * (1 - v) / 0.2) * (1 - 0.75 * t) + 0.0002;
       const face = (t, v, k, d = 0) => { const [y, z] = at(t, v); return [k * (ep(t, v) + d), y, z]; }; return { face, ep, bandes: (v0, v1, n, m) => [-1, 1].map((k) => grille((u, v) => face(v, v0 + (v1 - v0) * u, k), m, n)), dos: () => grille((u, v) => { const [, y, z] = face(v, 0, 1); return [(2 * u - 1) * ep(v, 0), y, z]; }, 1, 100) }; };
     const G = croissant(-0.012, Z + 0.07, 1, 0.98, 0.42, -1.12, (t) => (0.1 + 0.062 * s1(0, 0.3, t)) * (1 - t ** 2.4) ** 0.9 + 0.0004), Q = croissant(0.012, Z + 0.052, -1, 0.27, 0.35, -0.75, (t) => (0.05 + 0.018 * s1(0, 0.3, t)) * (1 - t ** 1.9) + 0.0004), { face } = G;
+    FILS.faux = Array.from({ length: 15 }, (_, i) => { const [, y, z] = face(0.02 + 0.95 * i / 14, 0.96, 0); return [0, y, z]; });
     const ors = [], tresse2 = (q) => 0.46 + 0.07 * sin(q * 7); for (const k of [-1, 1]) { ors.push(curve((q) => face(0.02 + 0.95 * q, 0.14, k, 0.0005), 60, 0.0021, 6), curve((q) => face(0.03 + 0.72 * q, tresse2(q), k, 0.0004), 44, 0.0019, 6)); for (let i = 0; i < 17; i++) { const q = 0.1 + 0.88 * i / 16, r = 1 - 0.5 * i / 16; for (const d of [-1, 1]) { const A = face(0.03 + 0.72 * q, tresse2(q) + d * 0.045, k, 0.0004), B = face(0.075 + 0.72 * q, tresse2(q) + d * 0.23, k, 0.0004), m = A.map((x, j) => (x + B[j]) / 2), l = Math.hypot(B[1] - A[1], B[2] - A[2]) / 2 * r; ors.push(new THREE.SphereGeometry(1, 10, 7).scale(0.0016, 0.0062 * r, l).rotateX(-Math.atan2(B[1] - A[1], B[2] - A[2])).translate(...m)); } } }
     const trous = [], bijoux = []; for (const s of [-1, 1]) { bijoux.push(bille(0.0215, s * 0.0265, -0.004, Z + 0.015, [0.55, 1, 1])); trous.push(new THREE.TorusGeometry(0.0235, 0.0046, 10, 30).rotateY(PI / 2).translate(s * 0.0285, -0.004, Z + 0.015)); }
     const col = [bille(0.034, 0, 0, Z + 0.012, [0.86, 1, 1.25]), manche(Z - 0.16, Z + 0.0, 0.0205, 0.0255, 20), bille(0.0165, 0, 0.006, Z + 0.07), new THREE.ConeGeometry(0.0125, 0.075, 14).rotateX(PI / 2).translate(0, 0.008, Z + 0.115)];
@@ -126,7 +130,7 @@ const FORGE = {
 };
 /** La main gauche de la duelliste : une dague à voile, coquille ciselée qui couvre les doigts, deux longs quillons pour prendre le fer. */
 export function dague(o = {}) {
-  const g = new THREE.Group(), or = metal(o.cup || '#e0b45a', 0.24, 0.85), acier = metal(o.blade || '#f1f5f9', 0.16, 0.75), fil = metal('#ffffff', 0.08, 0.5), cuir = vinyl(o.grip || '#5a1420', { roughness: 0.5 }), j = vinyl(o.rim || '#d8242c', { roughness: 0.05, emissive: o.rim || '#d8242c', emissiveIntensity: 0.4 }), add = (geo, m) => { const q = new THREE.Mesh(geo, m); q.castShadow = true; g.add(q); }, L = 0.44;
+  const g = new THREE.Group(), or = metal(o.cup || '#e0b45a', 0.24, 0.85), acier = metal(o.blade || '#f1f5f9', 0.16, 0.75), fil = metal('#ffffff', 0.08, 0.5), cuir = vinyl(o.grip || '#5a1420', { roughness: 0.5 }), j = vinyl(o.rim || '#d8242c', { roughness: 0.05, emissive: o.rim || '#d8242c', emissiveIntensity: 0.4 }), add = (geo, m) => { const q = new THREE.Mesh(geo, m); q.castShadow = true; g.add(q); }, L = DAGUE;
   add(manche(-0.055, 0.055, 0.0135, 0.0155, 18), cuir); add(tresse(-0.05, 0.05, 0.0155, 6, 0.0012), or); add(bille(0.0175, 0, 0, -0.074), or); add(bille(0.0082, 0, 0, -0.093), j); add(anneau(0.0155, 0.003, -0.056), or); add(anneau(0.0168, 0.0034, 0.056), or);
   for (const s of [-1, 1]) { add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.062], [0.045, 0.064], [0.088, 0.078], [0.108, 0.106]].map(([y, z]) => new THREE.Vector3(0, s * y, z))), 24, 0.0052, 9), or); add(bille(0.0105, 0, s * 0.11, 0.113), or); add(bille(0.0042, 0, s * 0.11, 0.1255), j); }
   // La voile : un pan d'acier bombé, des quillons au pommeau

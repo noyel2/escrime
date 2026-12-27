@@ -145,7 +145,7 @@ class Trail {
     this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); this.m.frustumCulled = false; duo.add(this.m);
   }
   update(dt) {
-    const w = this.f.handR.matrixWorld, tip = V(0, 0, this.f.weapon.L).applyMatrix4(w), mid = V(0, 0, this.f.weapon.L * 0.8).applyMatrix4(w), last = this.pts[0];
+    const G = !!this.f.dagS, arme = G ? this.f.outil : this.f.weapon, w = G ? arme.matrixWorld : this.f.handR.matrixWorld; if (G !== this.G) { this.G = G; this.pts.length = 0; } const tip = V(0, 0, arme.L).applyMatrix4(w), mid = V(0, 0, arme.L * (G ? 0.6 : 0.8)).applyMatrix4(w), last = this.pts[0];
     const v = last && dt > 0 ? tip.distanceTo(last[0]) / dt : 0; if (v > 40) this.pts.length = 0;
     this.pts.unshift([tip, mid, clamp((v - 2.5) / 7, 0, 1)]); if (this.pts.length > TR) this.pts.pop();
     const p = this.geo.attributes.position, c = this.geo.attributes.color; let any = 0;
@@ -171,7 +171,7 @@ bruit.sur = (n, k) => { if (document.hidden || mode === 'menu') return; if (n ==
 let braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
-const tipOf = (f) => V(0, 0, f.weapon.L - 0.005 - (f.bow?.[1] || 0)).applyMatrix4(f.handR.matrixWorld);
+const tipOf = (f) => f.dagS ? V(0, 0, f.outil.L).applyMatrix4(f.outil.matrixWorld) : V(0, 0, f.weapon.L - 0.005 - (f.bow?.[1] || 0)).applyMatrix4(f.handR.matrixWorld);
 const spot = (p) => V(-p[0], p[1] + FLOOR, p[2]);         // un point de la simulation, dans la scène
 /** Le choc des lames, à l'endroit et à la force où il a vraiment lieu. */
 function clang({ p, k, line, la, lb }) {
@@ -278,6 +278,8 @@ function don(x) {
   else if (x.prie) { sfx.choeur(); buzz(8); foe.springs.sink.v -= 1.4; }
   else if (x.egide) { sfx.choeur(0.7, 1); rosace.nait(); buzz([10, 30, 10]); glint.userData.t = -0.05; }
   // La dague : elle prend ta lame ; ou elle s'écarte, et c'est le moment
+  else if (x.dague) { sfx.glint(); sfx.whoosh(0.2); glint.userData.t = x.dague > 1 ? 0 : -0.06; foe.springs.yaw.v -= 2; foe.springs.sink.v -= 0.7; buzz(9); }
+  else if (x.chasse) { const p = spot(x.p); sfx.dague(); burst(p, 12, 0.0032, 2.6, 0.35); flare(p, 0.7); shake = Math.max(shake, 0.4); buzz(16); }
   else if (x.piege) { const p = spot(x.p); sfx.dague(); burst(p, 16, 0.0036, 3, 0.4); flare(p, 0.9); shake = Math.max(shake, 0.9); buzz([25, 20, 12]); hero.springs.yaw.v += 3; foe.springs.lean.v += 2.4; call('Prise !', 0.6); info('Sa dague était devant. Attends qu’elle l’écarte.'); after(1.8, () => info('')); }
   else if (x.ecarte) { sfx.glint(); foe.springs.yaw.v -= 1.4; }
   // Le bâton de feu : un bout, puis l'autre
@@ -494,14 +496,15 @@ function animate(dt, time) {
   { const h = duel.him; foe.tranche = duel.don === 'seraphine' && duel.bind?.croc ? (duel.bind.s > 0 ? 1.9 : 4.28) : duel.don === 'seraphine' && h.coupe && ['prep', 'lunge'].includes(h.state) ? (h.line > 0 ? -0.6 : h.state === 'prep' ? 3.88 : 4.6) : h.coupe && h.coupe !== 'haut' && ['prep', 'lunge'].includes(h.state) ? -h.line * Math.PI / 2 : duel.foe.deux === 'faux' ? 1.35 : duel.foe.deux === 'hache' ? (h.state === 'guard' ? 1.35 * (h.leve ?? 1) : h.state === 'prep' ? 0.85 : h.plante ? 0.75 : 0.45) : 0; const lv = LEVE[duel.don] && mode === 'fight' && !duel.over && h.state === 'guard' && duel.me.state !== 'lunge' && !duel.bind && !(h.hi < -0.3) && !h.baisse ? LEVE[duel.don] : 0; foe.leve = ease(foe.leve || 0, lv, lv > (foe.leve || 0) ? 5 : 16, dt); foe.lat = (duel.thetaV || 0) * Math.max(1.2, h.z - duel.me.z); }
   const { me, him } = duel, hail = mode === 'salute'; if (hail) saluteT += dt; else if (duel.over) overT += dt;
   const T = duel.over && mode === 'fight' ? lastTouch : null, joy = overT > 0.36 ? 1 : 0, wins = [T?.me && !T.him, T?.him && !T.me];
-  { const d = duel, h = d.him; foe.dagO = ease(foe.dagO || 0, d.ecarte ? 1 : 0, 13, dt); foe.nue = d.nue ? 1 : 0; foe.saisit = d.travers > 0.4; foe.range = d.range > 0 && h.baisse > 0 ? 1 - clamp(h.baisse / d.range, 0, 1) : undefined; { const c = d.bind?.croc, { h: a, t: b } = me.sword; foe.recul = c ? clamp(Math.hypot(...a.map((v, i) => v + (b[i] - v) * 0.66 - h.sword.h[i])) - 1.16, -0.6, 0.15) : 0; } if (d.prisT > 0) { const { h: a, t: b } = me.sword; foe.dagP = foe.root.worldToLocal(spot(a.map((v, i) => v + (b[i] - v) * 0.62))); } else foe.dagP = null; }
+  { const d = duel, h = d.him; foe.dagO = ease(foe.dagO || 0, d.ecarte ? 1 : 0, 13, dt); foe.nue = d.nue ? 1 : 0; foe.gauche = !h.gauche || d.over && overT > 0.4 ? 0 : h.state === 'prep' ? 0.35 : h.state === 'lunge' ? 1 : 0.6; foe.saisit = d.travers > 0.4; foe.range = d.range > 0 && h.baisse > 0 ? 1 - clamp(h.baisse / d.range, 0, 1) : undefined; { const c = d.bind?.croc, { h: a, t: b } = me.sword; foe.recul = c ? clamp(Math.hypot(...a.map((v, i) => v + (b[i] - v) * 0.66 - h.sword.h[i])) - 1.16, -0.6, 0.15) : 0; } if (d.prisT > 0) { const { h: a, t: b } = me.sword; foe.dagP = foe.root.worldToLocal(spot(a.map((v, i) => v + (b[i] - v) * 0.62))); } else foe.dagP = null; }
   // Le corps d'abord, puis l'acier entre ces deux corps, puis les bras qui tiennent l'acier
   [[hero, me], [foe, him]].forEach(([f, p], i) => pose(f, p.z, hail ? { lunge: 0, arm: 0, side: 0, stand: 1, free: true, acte: 'salut', salute: saluteT > 0.3 && saluteT < 1.4 && !f.o.jeu ? 1 : 0 } : {
     arm: p.A, lunge: p.L, full: p.state === 'lunge' ? p.full : 0, prep: p.W, side: (i ? 1 : -1) * p.b * 0.6, guard: p.A < 0.2 ? Math.min(1, Math.abs(p.sword.vh[0]) * 0.45) : 0, coil: !i && coiled && p.state === 'guard' ? 1 : 0, brace: !duel.over && p.state === 'guard' && (i ? me.state === 'lunge' : duel.threat) ? 1 : 0, open: !duel.over && p.state === 'parried' && p.t < p.dur * 0.6 ? 1 : 0, stun: (1 - p.sword.grip) * 0.7, fleche: p.kind === 'fleche' && (p.state === 'lunge' || p.state === 'recover') ? 1 : 0,
     cheer: wins[i] ? joy * 0.85 : 0, sag: wins[1 - i] ? joy * 0.7 : i && duel.prie === 2 ? 0.75 : 0, tired: 1 - p.stam, free: joy && T && (wins[0] || wins[1]), ...(i && f.o.jeu && { calme: mode === 'fight' && !duel.over && !duel.threat && !duel.bind && him.state === 'guard' && me.state === 'guard' && !(duel.noirT > 0), acte: joy && wins[1] ? 'gagne' : joy && wins[0] ? 'perd' : '', stand: joy && (wins[0] || wins[1]) ? 1 : duel.don === 'edmund' && !duel.over ? 0.85 * duel.pied : 0 }) }, dt, time));
-  const bodies = [hero.body(), foe.body()];
+  const bodies = [hero.body(), foe.body(him.gauche)];
   if (cutSteel || hail) { duel.bodies = bodies; for (const [i, p] of [me, him].entries()) p.sword.set(...duel.intent(p, i)); duel.mem = {}; cutSteel = false; } else duel.steel(dt, bodies);
-  for (const [f, p] of [[hero, me], [foe, him]]) { f.wield(p.sword); f.arms(time, dt); f.root.updateMatrixWorld(true); }
+  for (const [f, p] of [[hero, me], [foe, him]]) { f.wield(p.sword, p.gauche); f.arms(time, dt); f.root.updateMatrixWorld(true); }
+  if (duel.don === 'triana') duel.mains = { G: foe.tient(true), R: foe.tient(false) };
   if (mode === 'fight' && overT < 0.6) { tape.push({ t: time, h: hero.capture(), f: foe.capture() }); while (tape.length > 260 || (tape.length && time - tape[0].t > 1.7)) tape.shift(); }
 }
 function playback() {
@@ -606,7 +609,7 @@ function danger(k) {
 }
 /** Une lame qui luit, plus large là où elle est plus proche de l'œil. */
 function lueur(f, halo, coeur, k, u, gros = 1) {
-  const w = f.weapon.matrixWorld, pts = []; for (let i = 1; i <= 14; i++) { const q = i / 14, c = Math.sin(Math.PI * q ** 1.15), [up = 0, squash = 0, side = 0] = f.bow || [], z = 0.1 + q * (f.weapon.L - 0.1), v = V(side * c, up * c + (f.weapon.cambre?.(z) || 0), z - q * squash).applyMatrix4(w), d = -v.clone().applyMatrix4(camera.matrixWorldInverse).z; if (d < 0.14) break; pts.push([...toScreen(v), clamp(5.2 / d, 2.6, 13) * u * (1 - 0.35 * i / 14)]); }
+  const arme = f.dagS ? f.outil : f.weapon, w = arme.matrixWorld, { L, fil } = arme, bas = { lance: L - 0.36, baton: L - 0.2 }[f.o.sword?.kind] || 0.1, pts = []; for (let i = 1; i <= 14; i++) { const [, y0, z] = fil ? fil[i] : [0, 0, bas + i / 14 * (L - bas)], q = clamp((z - 0.1) / (L - 0.1), 0, 1), c = Math.sin(Math.PI * q ** 1.15), [up = 0, squash = 0, side = 0] = f.dagS ? [] : f.bow || [], v = V(side * c, up * c + (fil ? y0 : arme.cambre?.(z) || 0), z - q * squash).applyMatrix4(w), d = -v.clone().applyMatrix4(camera.matrixWorldInverse).z; if (d < 0.14) break; pts.push([...toScreen(v), clamp(5.2 / d, 2.6, 13) * u * (1 - 0.35 * i / 14)]); }
   if (pts.length < 2) return; g.globalAlpha = veil * k; g.lineCap = 'round';
   for (const [m, c, blur] of [[1.5, `rgba(${halo},${gros > 1 ? 0.6 : 0.4})`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m * gros / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m * gros / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;

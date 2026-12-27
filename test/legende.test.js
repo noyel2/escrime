@@ -84,6 +84,14 @@ test('Mei : quand la lance fauche, avancer te met à l’abri', () => {
   let n = 0, pris = 0; for (let k = 0; k < 60; k++) { const [d] = make('mei', { chain: 0 }); let fait = false; for (let t = 0; t < 10 && !d.over; t += 1 / 60) { if (!fait && d.dedans && d.him.state === 'lunge' && d.slowT > 0) { hold(d, 0); fait = d.dash(1) !== false; if (fait) { n++; for (let q = 0; q < 0.9 && !d.over; q += 1 / 60) d.tick(1 / 60); if (d.score[1]) pris++; break; } } d.tick(1 / 60); } }
   assert.ok(n > 15, 'fauches : ' + n); assert.ok(pris <= n * 0.12, `touché dedans : ${pris}/${n}`);
 });
+test('Inès : elle frappe aussi de la dague, d’assez près, toujours de sa main gauche, et la bonne parade l’ouvre', () => {
+  const d0 = { dague: 0, rapiere: 0, paree: 0, ouverte: 0, touche: 0, suite: 0 }; for (let k = 0; k < 14; k++) { const [d, ev] = make('triana'), pare = k % 2; let etait = false, L = 0; for (let t = 0; t < 20 && !d.over; t += 1 / 60) {
+    const h = d.him, arme = ['prep', 'lunge'].includes(h.state); if (!arme) { d.input.hand = -0.9; d.input.held = true; d.input.idle = 0; } else if (pare || !h.gauche) hold(d, h.line); else hold(d, -1);
+    if (h.gauche) { L = Math.max(L, h.sword.L); if (arme) assert.equal(h.line, 1, 'la dague vient de sa main gauche'); assert.ok(h.sword.L < 0.6, 'une dague est courte'); } else assert.ok(h.sword.L > 0.9, 'la rapière est longue');
+    if (h.gauche && h.state === 'parried' && !etait) { d0.paree++; if (d.atoi || d.open) d0.ouverte++; } etait = h.gauche && h.state === 'parried'; const g = h.gauche; d.tick(1 / 60); if (d.over && d.score[1] && g) { d0.touche++; assert.ok(d.gap < 2.1, 'elle est entrée'); } }
+    d0.dague += list(ev, 'don').filter((x) => x.dague).length; d0.suite += list(ev, 'don').filter((x) => x.dague === 2).length; d0.rapiere += list(ev, 'foeLunge').length; }
+  assert.ok(d0.dague > 10 && d0.suite > 0, `elle se sert des deux mains : ${JSON.stringify(d0)}`); assert.ok(d0.touche > 2, `la dague touche : ${JSON.stringify(d0)}`); assert.ok(d0.paree > 4, `elle se pare : ${JSON.stringify(d0)}`);
+});
 test('Inès : garde fermée, la dague prend ta lame ; après une vraie parade, elle s’écarte et te laisse passer', () => {
   let pris = 0, offre = 0, bon = 0; for (let k = 0; k < 40; k++) { const [d, ev] = make('triana'); let parti = false; d.me.z = d.him.z - 2.2; for (let t = 0; t < 2 && !d.over; t += 1 / 60) { d.next = 9; if (!parti && t > 0.2 && d.him.state === 'guard' && !d.him.baisse) parti = d.lunge() !== false; d.tick(1 / 60); if (list(ev, 'piege').length) { assert.equal(d.score[0], 0, 'prise, tu ne marques pas'); pris++; break; } }
     const [e, e2] = make('triana', { chain: 0 }); for (let t = 0; t < 12 && !e.over; t += 1 / 60) { if (e.dagueT > 0) assert.ok(!e.open, 'la dague garde encore'); if (e.threat || e.him.state === 'prep') hold(e, e.him.line); else if (e.atoi) { hold(e, 0); e.lunge(); } e.tick(1 / 60); } if (list(e2, 'ecarte').length) { offre++; if (e.score[0]) bon++; } }

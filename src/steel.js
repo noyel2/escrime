@@ -2,6 +2,8 @@
 // les muscles les tirent vers une intention, les chocs et les corps les en écartent. Rien n'est décidé à l'avance.
 // Repère : x vers la droite de l'écran, y vers le haut, z du joueur vers l'adversaire. Mètres, secondes.
 export const BLADE = 1.06;                    // de la main à la pointe
+/** La dague d'Inès, plus courte de moitié. */
+export const DAGUE = 0.52;
 const THICK = 0.012, SHELL = 0.088, WH = 1, WT = 5;   // épaisseur utile, coquille, inverses de masse main / pointe
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

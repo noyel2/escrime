@@ -1,5 +1,6 @@
 // Les Légendes ne changent rien à tes gestes. Elles ont chacune une idée à elles, qui se voit venir et se comprend.
 import { Duel, NEAR, PISTE, REACH } from './duel.js';
+import { DAGUE, add, closest, unit } from './steel.js';
 import { BOSS } from './boss.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), vers = (v, a, d) => v + clamp(a - v, -d, d), entre = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), cap = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
@@ -23,7 +24,7 @@ export class BossDuel extends Duel {
     this.don = don; const f = this.don === this.base.id ? this.base : this.foe, [a, b] = this.score, e = { ...f };
     if (don === 'gladiatrice' && a) Object.assign(e, { fer: f.fer.map((v) => v * (1 + 0.13 * a)), solid: f.solid * (1 + 0.12 * a), lien: Math.min(0.95, f.lien + 0.05 * a) });
     this.rage = don === 'viking' && a > b; if (this.rage) Object.assign(e, { tempo: f.tempo.map((v) => v * 0.6), tell: f.tell * 0.9, guard: f.guard * 0.84, nerve: 1 });
-    this.foe = e; super.enGarde(); Object.assign(this, { tire0: false, vif: false, lueur: false, noirT: 0, nuit: false, calmes: 0, double: 0, ruses: this.tirage(), danse: undefined, fixe: 0, mem2: this.mem2 || [], mesure: 0, pas: 0, passe: false, bruit: 0, calmeT: 0, retenue: 0, faux: 0, flou: false, elan: 0, vague: 0, chaud: 0, blanc: false, rail: this.voie(), crisse: false, tourne: 0, saut: 0, longue: 1, glace: { p: 'recule', t: 0, dur: 0.8 + 0.4 * this.rng(), a: 0 }, glisse: 0, goutte: 1 + 1.2 * this.rng(), suspens: 0, fil: 0, filL: 1, filK: 'fente', filF: false, tours: this.tours ?? 0.3, passeF: false, vagues: 3, ligne: 0, cote: this.cote || (this.rng() < 0.5 ? 1 : -1), coteT: 1.2, theta: this.theta || 0, thetaV: 0, volteS: 1, egide: don === 'aldric' ? 1 : 0, egideT: 0, prie: 0, dagueT: 0, piege: false, prisT: 0, nue: false, aRanger: false, range: 0, pied: 1, travers: 0, bout: null, croc: 0 }); this.him.plante = null;
+    this.foe = e; super.enGarde(); this.derniere = undefined; this.long0 = undefined; Object.assign(this, { tire0: false, vif: false, lueur: false, noirT: 0, nuit: false, calmes: 0, double: 0, ruses: this.tirage(), danse: undefined, fixe: 0, mem2: this.mem2 || [], mesure: 0, pas: 0, passe: false, bruit: 0, calmeT: 0, retenue: 0, faux: 0, flou: false, elan: 0, vague: 0, chaud: 0, blanc: false, rail: this.voie(), crisse: false, tourne: 0, saut: 0, longue: 1, glace: { p: 'recule', t: 0, dur: 0.8 + 0.4 * this.rng(), a: 0 }, glisse: 0, goutte: 1 + 1.2 * this.rng(), suspens: 0, fil: 0, filL: 1, filK: 'fente', filF: false, tours: this.tours ?? 0.3, passeF: false, vagues: 3, ligne: 0, cote: this.cote || (this.rng() < 0.5 ? 1 : -1), coteT: 1.2, theta: this.theta || 0, thetaV: 0, volteS: 1, egide: don === 'aldric' ? 1 : 0, egideT: 0, prie: 0, dagueT: 0, piege: false, prisT: 0, nue: false, aRanger: false, range: 0, pied: 1, travers: 0, bout: null, croc: 0 }); this.him.plante = null;
     this.emit('don', { id: this.base.id, don, debut: true, maitre: this.maitre, rage: this.rage, cran: don === 'gladiatrice' ? a : 0 });
   }
   tirage() { return [0, 1, 1, 2][Math.floor(this.rng() * 4)]; }
@@ -41,7 +42,7 @@ export class BossDuel extends Duel {
   /** Sa coupe change de côté : le fer a tout un tour à faire. */
   repart() { const { him } = this; return him.dur * (him.coupe ? 0.24 : 0.3); }
   /** Sa dague s'écarte : c'est là, et là seulement, qu'elle laisse passer. */
-  get ecarte() { return this.don === 'triana' && !this.over && (this.him.baisse > 0 || this.him.state === 'parried' && !this.him.tenu && !(this.dagueT > 0) || this.him.state === 'recover' && !this.him.tenu); }
+  get ecarte() { return this.don === 'triana' && !this.over && (this.him.baisse > 0 || this.him.state === 'parried' && !this.him.tenu && !(this.dagueT > 0) && this.double !== 1 || this.him.state === 'recover' && !this.him.tenu); }
   /** La faux tire ta lame : les fers ne se heurtent plus, ils se tiennent. */
   get balaie() { return !!this.bind?.croc || super.balaie; }
   get avalider() { return super.avalider && !this.piege; }
@@ -147,6 +148,19 @@ export class BossDuel extends Duel {
   }
   /** Il n'offre rien d'autre que le temps de rengainer. */
   ouvre() { if (this.don !== 'edmund' || this.calm) super.ouvre(); }
+  /** Ses deux mains se battent : la simulation passe de la rapière à la dague, et retour. Une dague est courte : il faut qu'elle entre. */
+  main(g) {
+    const { him } = this; if (!!him.gauche === g) return; const s = him.sword, vu = this.mains?.[g ? 'G' : 'R']; this.long0 ??= s.L; this.porte0 = g ? this.foe.reach : this.porte0; him.gauche = g; s.L = g ? DAGUE : this.long0; this.foe = { ...this.foe, reach: g ? this.porte0 - 0.42 : this.porte0 }; this.mem = {}; if (!g) him.coupe = '';
+    const b = this.bodies[1]; if (vu) { this.bodies[1] = { ...b, sh: vu.sh }; s.set(vu.h, add([...vu.h], unit(vu.d), s.L)); } else { this.bodies[1] = { ...b, sh: [-b.sh[0], b.sh[1], b.sh[2]] }; s.set(...this.intent(him, 1)); }
+  }
+  /** Une main, puis l'autre : la rapière de loin, la dague de près, et souvent l'une derrière l'autre. */
+  deuxLames(kind, k, line, chain) {
+    const { him, me } = this, suite = kind === 'suite', sage = !!this.lecon.pare, libre = me.gx < 0, g = libre && (suite ? !this.derniere : kind === 'fente' && !sage && this.gap < this.foe.reach + 0.7 && this.chance(0.6)); this.derniere = g;      // la dague vient de sa main gauche : elle part quand ta lame est de l'autre côté
+    if (!g) {
+      this.main(false); him.coupe = ''; const deux = !suite && kind === 'fente' && !sage && !this.lecon.riposte && !libre && this.chance(0.45 + 0.1 * this.rude); super.attack(kind, k, suite || deux ? (libre ? 1 : -1) : line, deux ? 1 : chain); this.double = deux ? 1 : 0; if (deux) Object.assign(him, { fake: false, trick: false, chain: 1 }); return;
+    }
+    super.attack(suite ? 'suite' : 'fente', k * (suite ? 0.92 : 1.3), 1, suite ? 0 : this.chance(0.15 * this.rude) ? 1 : 0); this.main(true); Object.assign(him, { fake: false, trick: false, tempo: 0, hiW: 0, coupe: 'dague' }); this.ligne = 1; this.elan = 1.12; this.double = suite ? 2 : 0; this.emit('don', { id: this.base.id, don: this.don, dague: suite ? 2 : 1 });
+  }
   /** La dague a pris ta lame : elle la garde un instant, et sa rapière est déjà partie. */
   prend() {
     const { me, him } = this, h = Math.max(0, this.hate - 1); this.piege = false; this.hits = []; this.contactZ = null; this.reason = 'dague'; this.prisT = 0.46; this.clash(); Object.assign(me, { perce: null, elan: 0, hot: 0, bonus: '' }); me.sword.pin = null; me.lourd = 0.66 + 0.14 * h; this.go(me, 'parried', 0.78 + 0.14 * h); me.sword.grip = 0.22; him.plan = null;
@@ -211,6 +225,7 @@ export class BossDuel extends Duel {
   }
   attack(kind = 'fente', k = 1, line = 0, chain = null) {
     const { don, him } = this; if (ARMES.includes(don) && !this.calm) return this.taille(kind, k, line, chain);
+    if (don === 'triana' && !this.calm) return this.deuxLames(kind, k, line, chain);
     if (don === 'lucrece' && !this.calm && !this.tendu && kind !== 'suite' && kind !== 'riposte' && !this.lecon.pare) {
       if (this.chance(0.36)) { super.attack(kind === 'fleche' ? 'fente' : kind, 0.95, line, 0); Object.assign(him, { fake: true, trick: false }); this.emit('don', { id: this.base.id, don, pantin: true }); return; }
       this.fil = Math.max(0.26, 0.5 - 0.07 * this.rude); this.filL = this.chance(0.5) ? 1 : -1; this.filK = kind; this.emit('don', { id: this.base.id, don, fils: this.filL }); return;
@@ -248,8 +263,13 @@ export class BossDuel extends Duel {
     if (this.patin && him.state === 'prep' && this.me.state !== 'lunge' && this.gap > this.foe.reach + 0.3) { him.z -= this.lance * dt; this.lance *= Math.exp(-1.6 * dt); }      // elle arme sans cesser de glisser
     // Une arme longue ne sert à rien de trop près : elle arme en rompant. Adossée au bout de la piste, elle ne peut plus
     if (ARMES.includes(this.don) && !this.calm && (him.state === 'prep' || him.state === 'lunge' && him.t < him.dur * 0.4) && !this.dedans) { const d = REACH - 0.14 + this.foe.reach - 2.4 + 0.12 - this.gap; if (d > 0) him.z = Math.min(PISTE - 0.3, him.z + Math.min(d, 2.6 * dt)); }
+    if (him.gauche && him.state === 'prep' && me.state !== 'lunge' && this.gap > this.foe.reach) him.z -= Math.min(this.gap - this.foe.reach, 1.1 * dt);      // elle entre, un pas de plus : la dague est courte
+    if (him.gauche && him.state === 'lunge' && !him.vide && !this.hits.length) {      // courte, elle se laisse chasser d'un coup sec : la bonne garde suffit
+      if (me.gx === him.line && me.gT > 0.05 && me.state !== 'lunge' && !this.agite) him.lu = true;
+      if (him.lu && him.t > him.dur * 0.3) { const [, , d] = closest(me.sword.h, me.sword.t, him.sword.h, him.sword.t); if (Math.hypot(...d) < 0.09 || him.t > him.dur * 0.72) { him.met = true; add(him.sword.vt, [him.line * 6, 1.8, 0.5]); him.sword.grip = 0.3; add(me.sword.vt, [him.line * 1.5, 0, 0]); this.emit('don', { id: this.base.id, don: this.don, chasse: true, p: [...him.sword.t] }); this.clash(); this.parried(); return; } }
+    }
     const etait = him.state, vide = him.vide;
-    super.stepHim(dt); if (him.coupe && etait === 'prep' && him.state === 'lunge') { Object.assign(him, { line: this.ligne, lx: this.ligne, trick: him.coupe === 'cote' && him.vite > 0 && !this.vague, vite: him.coupe === 'cote' && !this.vague ? him.vite : 0, voit: him.coupe === 'cote' && him.voit && this.chance({ leila: 0.45, aldric: 0.3, torvald: 0.72, seraphine: 0.6 }[this.don] ?? 1) && !(this.vague && this.vague < this.vagues) }); if (him.coupe === 'fauche') him.budget = 1.9; }
+    super.stepHim(dt); if (him.coupe && etait === 'prep' && him.state === 'lunge') { Object.assign(him, { line: this.ligne, lx: this.ligne, trick: him.coupe === 'cote' && him.vite > 0 && !this.vague, vite: him.coupe === 'cote' && !this.vague ? him.vite : 0, voit: him.coupe === 'cote' && him.voit && this.chance({ leila: 0.45, aldric: 0.3, torvald: 0.72, seraphine: 0.6 }[this.don] ?? 1) && !(this.vague && this.vague < this.vagues) }); if (him.coupe === 'fauche') him.budget = 1.9; if (him.gauche) him.budget = 1.25; }
     // Le moulinet : ta lame l'attend déjà, alors la sienne fait le tour et revient de l'autre côté
     if (him.coupe === 'cote' && him.state === 'lunge' && etait === 'lunge' && him.voit && him.met && me.gx === him.line && me.state !== 'lunge' && this.slowT <= 0 && him.t < him.dur * 0.85) {
       Object.assign(him, { voit: false, met: false, lu: false, line: -him.line, dip: 1, fast: true, t: this.repart(), moments: 1, vuL: -him.line, deux: true }); him.want = him.line * 0.75; this.ligne = him.line; this.slowWait = 0; this.tard = 0; this.emit('change', { line: him.line });
@@ -262,7 +282,7 @@ export class BossDuel extends Duel {
       else if (him.coupe === 'fauche' && !him.vide) { him.tenu = true; me.hot = 0; }
     }
     if (this.don === 'edmund' && !this.calm) { if (etait === 'lunge' && him.state === 'recover' && !(him.chain > 0 && !vide)) { him.tenu = true; him.dur = 0.3; me.hot = 0; this.aRanger = true; } }
-    if (this.don === 'triana' && etait === 'lunge' && him.state === 'recover' && !him.tenu) { this.dagueT = 0.18; him.dur += 0.18; }
+    if (this.don === 'triana' && !him.gauche && etait === 'lunge' && him.state === 'recover' && !him.tenu) { this.dagueT = 0.18; him.dur += 0.18; }
     if (him.plante && !this.prie && him.state !== 'recover') { him.plante = null; this.emit('don', { id: this.base.id, don: this.don, arrache: true }); }
     if (this.patin && him.state !== 'prep') { if (him.state === 'lunge') { him.dur *= 1.12; him.budget = Math.max(him.budget, 2); this.derape = true; } this.patin = false; }
     if (this.derape && him.state !== 'lunge') { if (him.state === 'recover') { him.dur *= vide || him.vide ? 1.6 : 1.1; this.emit('don', { id: this.base.id, don: this.don, freine: true }); } this.derape = false; }
@@ -289,7 +309,7 @@ export class BossDuel extends Duel {
       him.tenu = true; Object.assign(me, { hot: 0, bonus: '' }); me.z = Math.max(-PISTE + 0.3, me.z - loin); this.emit('don', { id: this.base.id, don: this.don, lourd: true }); return; }
     const n = this.stats.parades; super.parried(); const pare = this.stats.parades > n;
     if (pare && this.don === 'edmund' && !this.calm && !him.tenu && !(him.chain > 0 && this.chance(0.3 * this.rude))) { him.tenu = true; him.chain = 0; him.dur = 0.26; me.hot = 0; this.aRanger = true; }      // parée, la lame rentre : c'est maintenant qu'il faut le prendre
-    if (pare && this.don === 'triana' && !this.calm && !him.tenu) { this.dagueT = 0.26 + 0.06 * this.rude; him.dur += this.dagueT; me.hot += this.dagueT; }      // la rapière est écartée, la dague garde encore
+    if (pare && this.don === 'triana' && !un && !him.gauche && !this.calm && !him.tenu) { this.dagueT = 0.26 + 0.06 * this.rude; him.dur += this.dagueT; me.hot += this.dagueT; }      // la rapière est écartée, la dague garde encore
     if (pare && this.vague && this.vague < this.vagues) { this.go(him, 'parried', 0.32, { ouvert: false, chain: 1 }); Object.assign(me, { hot: 0, bonus: '' }); }
     else if (pare && !him.tenu && this.longue > 1) { him.dur *= this.longue; this.longue = 1; }
     if (pare && this.don === 'brunhalde' && this.chaud < 3 && !this.calm) { this.chaud++; this.emit('don', { id: this.base.id, don: this.don, chaud: this.chaud }); }
@@ -313,11 +333,11 @@ export class BossDuel extends Duel {
       const { me } = this; this.prisT = Math.max(0, this.prisT - dt); if (this.dagueT > 0 && (this.dagueT -= dt) <= 0 && !this.over) this.emit('don', { id: this.base.id, don: this.don, ecarte: true });
       if (me.state !== 'lunge') this.piege = false; else if (this.piege && !this.over && me.t > me.dur * 0.5 && (this.reste[0] < 0.42 || me.t > me.dur)) { if (this.reste[0] < 0.6) this.prend(); else this.piege = false; }
     }
-    super.step(dt); if (this.over && this.suspens > 0) this.pleut(); if (this.over && this.nuit) this.jour(); if (this.over && this.fixe > 0) this.pose(); if (this.over) { this.range = 0; this.croc = 0; }
+    super.step(dt); if (this.him.gauche && !this.over && (this.bind || ['guard', 'dash'].includes(this.him.state))) this.main(false); if (this.over && this.suspens > 0) this.pleut(); if (this.over && this.nuit) this.jour(); if (this.over && this.fixe > 0) this.pose(); if (this.over) { this.range = 0; this.croc = 0; }
   }
   /** Une légende ne se laisse pas noyer : plus tu martèles, mieux elle t'attend. L'androïde, elle, compte tes bottes : la même, encore, et sa garde est déjà faite ; une neuve la surprend. */
   plan(again = false, early = false) {
-    if (this.don === 'triana' && !this.calm) this.piege = again ? !early && this.chance(this.foe.follow * 0.55) : !this.tour;      // garde fermée, la dague attend ; une feinte peut la tromper
+    if (this.don === 'triana' && !this.calm) this.piege = !this.him.gauche && (again ? !early && this.chance(this.foe.follow * 0.55) : !this.tour);      // garde fermée, la dague attend ; une feinte peut la tromper, et lancée, elle ne garde plus rien
     if (again || this.calm) return super.plan(again, early);
     const { me, foe } = this, w = this.coups = (this.coups || []).filter((t) => this.age - t < 2.6), k = Math.max(0, w.length - 1), e = { ...foe, guard: Math.min(1.5, foe.guard * (1 + 0.22 * k)), stop: foe.stop * 0.5 ** k, counter: Math.min(1.6, foe.counter * (1 + 0.3 * k)) }; w.push(this.age);
     if (this.don === 'astronaute') { const sig = `${me.kind}|${me.line}`, n = this.mem2.filter((s) => s === sig).length; this.mem2.push(sig); if (this.mem2.length > 6) this.mem2.shift(); e.guard = n ? Math.min(1.5, e.guard * (1 + 0.3 * n)) : e.guard * 0.8; if (n > 1) { e.slip = 0.35; this.emit('don', { id: this.base.id, don: this.don, connu: n }); } }

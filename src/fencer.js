@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
-import { forger, grande, PRISES, LONGUEURS, TALONS, cambre, CENTRE, dague, flammes, fourreau, heron } from './armes.js';
+import { FILS, forger, grande, PRISES, LONGUEURS, TALONS, cambre, CENTRE, dague, flammes, fourreau, heron } from './armes.js';
 import { coiffe, PARURES } from './coiffes.js';
 import { Etoffe } from './etoffe.js';
 import { limb, ball, melt, smin, smax, skin, weigh, tailor, shade } from './sculpt.js';
@@ -65,7 +65,7 @@ const bare = typeof document === 'undefined';                // dans l'atelier, 
 const holes = (() => { let t; return () => t ||= bare ? new THREE.Texture() : (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#0a0a0e'; for (let r = 0; r < 4; r++) for (let i = 0; i < 20; i++) { x.beginPath(); x.ellipse((i + (r % 2) / 2 + 0.25) * 25.6, 26 + r * 25, 7.5, 8.5, 0, 0, 7); x.fill(); } const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return q; })(); })();
 /** Hache, sabre courbe, espadon, lance : tout ce qui dépasse de la main plie et fouette d'une pièce. */
 function arme(g, K, o) {
-  const L = g.L = o.L || LONGUEURS[K], l = forger(K, L, o).map(([geo, m]) => { const q = mesh(geo, m, g); q.frustumCulled = false; return [geo.attributes.position, geo.attributes.position.clone()]; }); g.prise = PRISES[K]; g.talon = TALONS[K]; g.cambre = (z) => cambre(K, z, L); if (K === 'baton' && !bare) for (const f of g.feux = flammes(L)) g.add(f);
+  const L = g.L = o.L || LONGUEURS[K], l = forger(K, L, o).map(([geo, m]) => { const q = mesh(geo, m, g); q.frustumCulled = false; return [geo.attributes.position, geo.attributes.position.clone()]; }); g.prise = PRISES[K]; g.talon = TALONS[K]; g.fil = FILS[K]; g.cambre = (z) => cambre(K, z, L); if (K === 'baton' && !bare) for (const f of g.feux = flammes(L)) g.add(f);
   let bent = '0'; g.setBend = (h, squash = 0, side = 0) => { const now = `${h.toFixed(4)},${squash.toFixed(4)},${side.toFixed(4)}`; if (now === bent || Math.abs(h) + squash + Math.abs(side) < 1e-4 && bent === '0') return; bent = Math.abs(h) + squash + Math.abs(side) < 1e-4 ? '0' : now; for (const [p, r] of l) { for (let i = 0; i < p.count; i++) { const z = r.getZ(i), t = clamp((z - 0.1) / (L - 0.1), 0, 1), k = Math.sin(Math.PI * t ** 1.15); p.setXYZ(i, r.getX(i) + side * k, r.getY(i) + h * k, z - squash * t); } p.needsUpdate = true; } };
   return g;
 }
@@ -546,7 +546,7 @@ export class Fencer {
     // À deux mains, on ne se tient pas de profil : la poitrine fait face, les deux épaules viennent devant, et le buste suit les mains
     const prise = this.weapon.prise, car = prise ? (1 - T) * (1 - G) * (1 - C) : 0; if (prise) { const h1 = this.steel > 0 && this.sword ? this.sword.h : hip, a0 = Math.atan2(h1.x - hip.x, Math.max(0.3, h1.z - hip.z)), a = clamp(a0 * (a0 < 0 ? 0.75 : 0.6) - 0.06, -0.5, 0.42) + 0.12 * AR + (w.face || 0) * (1 - 0.5 * AR); this.face = lerp(this.face ?? a, a, 1 - Math.exp(-13 * dt)); }
     const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
-    const yaw0 = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop, yaw = lerp(yaw0, 0.3 + this.face * 0.55, car);
+    const yaw0 = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop, gk = this.gk = lerp(this.gk || 0, this.gauche || 0, 1 - Math.exp(-11 * dt)), yaw = lerp(lerp(yaw0, 0.3 + this.face * 0.55, car), -0.5, gk);
     const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw + gl.A * (0.15 * Math.max(0, gl.D) - 0.1 * Math.min(0, gl.D)) - 0.16 * gl.stop;
     const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw - 0.05 * gl.c * gl.A;
     // Colonne : bassin, ventre, cage. Chaque étage prend sa part de l'inclinaison et de la torsion, le haut arrive en dernier
@@ -580,16 +580,18 @@ export class Fencer {
     this.now = { tip, K, hip, waist, neck, free, bounce, sway, breathe, pep, sh: SH.R, SH, midp, hipL: P(V(b.hw * 0.62 + b.ww * 0.42 + 0.09 + 0.12 * Math.max(0, b.ww - 0.17), R.H + b.tor * 0.16, -0.035)) };
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
-  body() {
+  /** Où est vraiment la main qui tient l'arme, dans le repère du duel : celle de la rapière, ou celle de la dague. */
+  tient(g) { const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, m = g ? this.handL : this.handR, d = V(0, 0, 1).applyQuaternion(m.quaternion), p = m.position, sh = g ? this.now.SH.L : this.now.sh; return { h: [s * p.x, p.y, z0 - s * p.z], d: [s * d.x, d.y, -s * d.z], sh: [s * sh.x, sh.y, z0 - s * sh.z] }; }
+  body(gauche) {
     const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, at = (v) => [s * v.x, v.y, z0 - s * v.z];
     const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92, el = V().setFromMatrixPosition(this.bones[3].matrix), po = this.handR.position;
-    return { sh: at(sh), arm: (R.up + R.fore) * 0.985 + 0.045, bras: this.shownR && [at(po.clone().lerp(el, 0.22)), at(el)], parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.172 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
+    return { sh: at(gauche ? this.now.SH.L : sh), arm: (R.up + R.fore) * 0.985 + 0.045, bras: this.shownR && [at(po.clone().lerp(el, 0.22)), at(el)], parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.172 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
   }
   /** Reçoit l'épée simulée et la traduit dans le repère du tireur. */
-  wield(w) {
+  wield(w, gauche) {
     const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, h = V(s * w.h[0], w.h[1], s * (z0 - w.h[2])), t = V(s * w.t[0], w.t[1], s * (z0 - w.t[2])), d = t.sub(h), l = d.length(); d.normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(Z, d).invert(), f = V(s * w.flex[0], w.flex[1], -s * w.flex[2]).applyQuaternion(q), squash = Math.max(0, w.L - l);
-    const k = this.weapon.prise ? 0.3 : 1; this.sword = { h, d, squash: squash * k, up: (0.637 * Math.sqrt(squash * w.L) + f.y) * k, side: f.x * k };
+    const k = this.weapon.prise ? 0.3 : 1; this.sword = { h, d, squash: squash * k, up: (0.637 * Math.sqrt(squash * w.L) + f.y) * k, side: f.x * k }; this.dagS = null; if (gauche) { this.dagS = this.sword; this.sword = null; }
   }
   /** La simulation va reposer l'épée ailleurs : la main part d'où on la voit, et la rejoint. */
   relay() { if (this.shownR) this.pass = { t: 0, off: this.shownR.clone(), point: this.aimed.clone() }; }
@@ -605,6 +607,7 @@ export class Fencer {
     const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
     dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
     if (this.weapon.prise) { hr.lerp(V(-0.1, R.H + 0.17, 0.4), T * (1 - C)); hr.lerp(V(-0.08, R.H + 0.14, 0.4), D); hr.lerp(V(-0.1, sh + 0.16, 0.34), C); }
+    if (this.gk > 0.01) { const q = smooth(clamp(this.gk * 1.4, 0, 1)); hr.lerp(V(-b.sw - 0.24, sh - 0.12 + 0.1 * AR, 0.02 - 0.2 * AR), q); dir.normalize().lerp(V(-0.62, 0.42 + 0.2 * AR, 0.62 - 0.5 * AR).normalize(), q); }      // la dague part : la rapière s'ouvre en arrière et fait contrepoids
     dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(Wi === 1 ? V(-0.75, -0.25, 0.6) : Wi === 2 ? V(-0.05, 1, 0.22) : V(-0.12, 1, 0.12), C).normalize();
     if (this.weapon.prise) dir.lerp(V(-0.42, 0.72, 0.5).normalize(), T * (1 - C)).lerp(V(-0.3, 0.45, 0.8).normalize(), D).lerp(V(-0.18, 1, 0.12).normalize(), C).normalize();      // entre les assauts, l'arme repose en travers, toujours à deux mains
     if (J.wR) hr.lerp(V(...J.R).multiplyScalar(R.up + R.fore).add(this.now.SH.R), J.wR * jw); if (J.wD) dir.lerp(V(...J.D).normalize(), J.wD * jw).normalize();
@@ -687,6 +690,7 @@ export class Fencer {
     const va = (x, y, z, a, b, c, k) => { if (k > 0) { at.lerp(V(x, y, z).multiplyScalar(U), k); q.normalize().lerp(V(a, b, c).normalize(), k); } };
     va(0.6, -0.16, 0.42, 0.72, 0.6, 0.34, o); va(0.5, -0.02, -0.1, 0.75, 0.62, -0.1, Math.max(L, AR * 0.6) * (1 - o)); va(0.34, -0.82, 0.12, 0.2, -0.75, 0.62, Math.max(T, D)); va(0.1, 0.06, 0.55, -0.3, 0.95, 0.1, G); va(0.42, 0.78, 0.16, 0.25, 0.95, 0.05, C); va(0.46, -0.5, 0.3, 0.5, 0.4, 0.6, clamp(Math.max(this.hurt, this.stun) * 1.5, 0, 1));
     const p = sm('dague', at, 210), d = sm('dagueD', q.normalize(), 190); let pw = sL.clone().add(p); if (this.dagP) this.dagK = Math.min(1, (this.dagK || 0) + dt / 0.09); else this.dagK = Math.max(0, (this.dagK || 0) - dt / 0.2); if (this.dagP) (this.dagP0 ??= V()).copy(this.dagP); if (this.dagK > 0) { const k = smooth(this.dagK), v = this.dagP0.clone().sub(sL); if (v.length() > 0.96 * U) v.setLength(0.96 * U); pw.lerp(sL.clone().add(v), k); d.lerp(V(-0.5, 0.86, 0.1), k); }
+    if (this.dagS && this.steel > 0) { pw.copy(this.dagS.h); d.copy(this.dagS.d); this.soft.dague?.x.copy(pw).sub(sL); this.soft.dagueD?.x.copy(d); }      // c'est elle qui frappe : elle est là où le duel la met
     return { p: pw, q: d.normalize(), k: 1 - go };
   }
   /** Le fourreau suit la lame, la main, ou le trajet de l'une à l'autre. */
