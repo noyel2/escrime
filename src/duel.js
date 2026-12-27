@@ -10,6 +10,8 @@ export const DEUX = { p: 0.85, t: 1 };
 const mix1 = (a, b, k) => a + (b - a) * k;
 /** Où la main et la lame s'arment avant une coupe : [de côté, haut, devant, part d'épaule], [direction]. */
 const ARME = { haut: [[0, 0.3, 0.12, 0.35], [0.1, 0.95, -0.4]], cote: [[0.24, 0.04, 0.24, 0], [0.85, 0.5, -0.22]], fauche: [[0.26, -0.1, 0.24, 0], [1, 0.16, 0.05]] };
+/** La même chose quand on tient l'arme à deux mains : les poings restent devant le corps, jamais dans le masque. */
+const ARME2 = { haut: [[0, 0.3, 0.32, 0.25], [0.08, 0.9, -0.5]], cote: [[0.2, 0.06, 0.38, 0.25], [0.82, 0.56, 0.05]], fauche: [[0.2, -0.1, 0.4, 0.2], [0.94, 0.16, 0.25]] };
 const TRAVEL = 0.42, HOLD = 0.1, DOUBLE = 0.05, H = 1 / 540;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), toward = (v, to, d) => v + clamp(to - v, -d, d);
 const ease = (q) => 1 - (1 - clamp(q, 0, 1)) ** 2, smooth = (a, b, x) => { const q = clamp((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
@@ -380,8 +382,8 @@ export class Duel {
   intent(p, i) {
     const { sh, arm } = this.bodies[i], other = this.bodies[1 - i].parts, { L } = p.sword, { dir, b, dip, lx: line, A } = p, coupe = i ? p.coupe : '', W = coupe && p.state === 'lunge' ? 1 : p.W; if (i && p.plante) return this.fiche(p, sh);
     const hi = p.hi - 0.35 * (1 - p.stam) * (1 - A), trunk = other[0];
-    const x0 = dir * 0.1 * (1 - Math.abs(b)) + K.hand * b, h0 = [x0, sh[1] - 0.16 + K.low * hi, sh[2] + dir * (0.36 - 0.1 * W)], d0 = unit([K.tip * L / BLADE * b - x0, 0.3 - (p === this.me && this.threat ? K.flat : 0) + 0.1 * W + K.tilt * hi * (hi < 0 ? 1.25 : 0.8), dir * 0.94]);
-    if (coupe && W > 0) { const [ah, ad] = ARME[coupe], q = Math.min(1, W); h0.splice(0, 3, ...mix(h0, [sh[0] * ah[3] + line * ah[0], sh[1] + ah[1], sh[2] + dir * ah[2]], q)); d0.splice(0, 3, ...unit(mix(d0, unit([line * ad[0], ad[1], dir * ad[2]]), q))); }      // une lame qui coupe s'arme loin : au-dessus de la tête, ou de côté
+    const deux = i && this.foe.deux, x0 = dir * (deux ? 0.04 : 0.1) * (1 - Math.abs(b)) + (deux ? 0.21 : K.hand) * b, h0 = [x0, sh[1] - (deux ? 0.2 : 0.16) + K.low * hi, sh[2] + dir * ((deux ? 0.47 : 0.36) - 0.1 * W)], d0 = unit([K.tip * L / BLADE * b - x0, 0.3 - (p === this.me && this.threat ? K.flat : 0) + 0.1 * W + K.tilt * hi * (hi < 0 ? 1.25 : 0.8), dir * 0.94]);
+    if (coupe && W > 0) { const [ah, ad] = (deux ? ARME2 : ARME)[coupe], q = Math.min(1, W); h0.splice(0, 3, ...mix(h0, [sh[0] * ah[3] + line * ah[0], sh[1] + ah[1], sh[2] + dir * ah[2]], q)); d0.splice(0, 3, ...unit(mix(d0, unit([line * ad[0], ad[1], dir * ad[2]]), q))); }      // une lame qui coupe s'arme loin : au-dessus de la tête, ou de côté
     const aim = mix(trunk[1], trunk[2], 0.7 - 0.35 * Math.max(0, -hi)); if (hi > 0.25) aim.splice(0, 3, ...mix(aim, other[1][1], smooth(0.25, 0.8, hi))); else if (hi < -0.6) aim.splice(0, 3, ...mix(aim, mix(other[2][1], other[2][2], 0.3), smooth(0.6, 0.95, -hi))); const near = clamp((len(sub(aim, sh)) - 1.15) / 0.4, 0, 1) * (A > 0 && p.tight || 1); aim[0] += line * (K.aim * near * (1 - smooth(0.25, 0.7, Math.abs(hi))) + 0.15 * near * (1 - smooth(0.1, 0.65, A)));
     if (i && A > 0) { const large = near * (1 - smooth(0.6, 1, A)) * (p.wide ?? 1); aim[0] += line * (coupe === 'haut' ? 0 : coupe === 'fauche' ? 0.95 : K.large) * large; if (coupe === 'haut' && p.vide) { const q = smooth(0.35, 1, A); aim[1] += (0.02 - aim[1]) * q; aim[2] += (sh[2] + dir * (0.5 + L * 0.42) - aim[2]) * q; } }
     const u = sub(aim, sh), l = len(u), k = clamp(l - L, 0.16, arm - 0.02) / l, h1 = [sh[0] + u[0] * k + K.opp * line * (0.4 + 0.6 * near), sh[1] + u[1] * k + 0.03, sh[2] + u[2] * k];

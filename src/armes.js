@@ -5,8 +5,10 @@ import { cloth, vinyl } from './shapes.js';
 // Ce qui n'est pas une épée : une hache, un sabre courbe, un espadon, une lance. De vraies armes, à leur vraie taille.
 // Repère de la main : z le long de l'arme, la poignée en 0, la pointe en L ; y vers le pouce ; le tranchant regarde vers -y.
 const { sin, cos, PI, max, min, abs, sqrt } = Math;
-/** Où la main libre vient se poser : [d'habitude, au plus loin, au plus près]. */
-export const PRISES = { hache: [-0.3, -0.42, -0.14], espadon: [-0.128, -0.15, -0.11], lance: [-0.36, -0.46, -0.16] };
+/** Où la main libre vient se poser sur le manche : [d'habitude, au plus près de l'autre]. */
+export const PRISES = { hache: [-0.2, -0.105], espadon: [-0.122, -0.105], lance: [-0.25, -0.115] };
+/** Ce qui dépasse derrière la main : assez pour deux mains, trop peu pour rentrer dans le ventre. */
+export const TALONS = { hache: 0.34, espadon: 0.25, lance: 0.38 };
 export const LONGUEURS = { hache: 0.86, cimeterre: 0.98, espadon: 1.2, lance: 1.52 };
 const metal = (c, r = 0.26, m = 0.72) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, side: THREE.DoubleSide, envMapIntensity: 2 });
 function grille(f, n, m) { const g = new THREE.PlaneGeometry(1, 1, n, m), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...f(max(0, min(1, p.getX(i) + 0.5)), max(0, min(1, 0.5 - p.getY(i))))); g.computeVertexNormals(); return g; }
@@ -17,21 +19,51 @@ const anneau = (r, t, z, sx = 1) => new THREE.TorusGeometry(r, t, 8, 30).scale(s
 function lame(p, n, coupe) { const l = []; for (const s of [-1, 1]) for (let i = 1; i < coupe.length; i++) { const [v0, e0] = coupe[i - 1], [v1, e1] = coupe[i]; l.push(grille((u, v) => { const [z, a, b, e] = p(v), q = v0 + (v1 - v0) * u, k = e0 + (e1 - e0) * u; return [s * e * k, a + (b - a) * q, z]; }, 1, n)); } return mergeGeometries(l); }
 const tresse = (a, b, r, n, t = 0.0022, plat = 1) => { const l = []; for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3(Array.from({ length: n * 8 + 1 }, (_, i) => { const q = i / (n * 8), w = s * q * n * PI * 2; return new THREE.Vector3(sin(w) * r * plat, cos(w) * r, a + (b - a) * q); })); l.push(new THREE.TubeGeometry(c, n * 14, t, 5)); } return mergeGeometries(l); };
 
+/** La cambrure du sabre à la distance z de la main : droit au départ, la pointe revient dans l'axe. */
+const courbe = (z, L) => { const t = max(0, min(1, (z - 0.088) / (L - 0.088))); return -0.115 * sin(PI * t ** 1.42) ** 1.12; };
+/** De combien la lame s'écarte de l'axe de la main, à la distance z : ce que la lumière doit suivre. */
+export const cambre = (K, z, L) => (K === 'cimeterre' ? courbe(z, L) : 0);
+/** L'acier de Damas : des veines d'eau prises dans le métal, dessinées au calcul, nettes de tout près. */
+function damas(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDa;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDa = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDa;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 q = vec2(vDa.z*26., vDa.y*95.); q += .55*vec2(sin(q.y*1.3+q.x*.7), sin(q.x*1.9)); q += .35*vec2(sin(q.y*2.7-q.x), sin(q.x*3.1+q.y)); float w = q.y*2.1+1.4*sin(q.x*1.15), a = abs(fract(w)-.5)*2., f = fwidth(w)*2.; float v = smoothstep(.42-f,.62+f,a); diffuseColor.rgb *= mix(vec3(.36,.43,.52), vec3(1.05), mix(v,.5,clamp(f-.5,0.,1.))); }');
+  }; m.customProgramCacheKey = () => 'damas'; return m;
+}
+
 const FORGE = {
   hache(L, o) {
     const bois = vinyl(o.grip || '#6a4426', { roughness: 0.55 }), fer = metal(o.cup || '#5c6470', 0.42, 0.75), vif = metal(o.blade || '#eef4f8', 0.16, 0.6), cuir = cloth('#2c1c14', { roughness: 0.8 }), or = metal(o.rim || '#c8963e', 0.28, 0.85), z0 = L - 0.165, eye = 0.078, bas = -0.205, prof = (u, v) => { const zt = z0 - 0.005 + eye * u, ze = z0 - 0.125 + 0.29 * u, w = v ** 1.7, ye = bas + 0.036 * (2 * u - 1) ** 2 + 0.01 * u; return [zt + (ze - zt) * w * (u < 0.5 ? 1 : 0.82 + 0.18 * w), -0.012 + (ye + 0.012) * v]; };
     const corps = [], bord = []; for (const s of [-1, 1]) { corps.push(grille((u, v) => { const q = v * 0.84, [z, y] = prof(u, q); return [s * (0.0165 * (1 - q) ** 1.6 + 0.0034), y, z]; }, 18, 12)); bord.push(grille((u, v) => { const q = 0.84 + 0.16 * v, [z, y] = prof(u, q); return [s * (0.0034 + 0.0165 * 0.16 ** 1.6) * (1 - v), y, z]; }, 18, 3)); }
     // Le motif gravé : un nœud d'entrelacs doré sur la joue
     const grav = []; for (const s of [-1, 1]) for (const k of [0, 1]) grav.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 21 }, (_, i) => { const q = i / 20, a = q * PI * 3 + k * PI, [z, y] = prof(0.5 + 0.2 * sin(a) * (0.35 + 0.65 * q), 0.16 + 0.56 * q); return new THREE.Vector3(s * (0.0165 * (1 - (0.16 + 0.56 * q)) ** 1.6 + 0.0042), y, z); })), 50, 0.0017, 5));
-    return [[mergeGeometries([manche(-0.47, L + 0.012, 0.0158, 0.0146, 16, 0.82)]), bois], [mergeGeometries([manche(-0.05, 0.06, 0.0185, 0.0185, 16, 0.86), manche(-0.4, -0.2, 0.0182, 0.0182, 16, 0.86)]), cuir], [mergeGeometries([tresse(-0.05, 0.06, 0.019, 3, 0.0022, 0.86), tresse(-0.4, -0.2, 0.0187, 5, 0.0022, 0.86), anneau(0.0185, 0.004, -0.468), anneau(0.0205, 0.0036, z0 - 0.018), anneau(0.0205, 0.0036, z0 + eye + 0.008), ...grav]), or],
+    return [[mergeGeometries([manche(-0.335, L + 0.012, 0.0158, 0.0146, 16, 0.82)]), bois], [mergeGeometries([manche(-0.05, 0.06, 0.0185, 0.0185, 16, 0.86), manche(-0.3, -0.12, 0.0182, 0.0182, 16, 0.86)]), cuir], [mergeGeometries([tresse(-0.05, 0.06, 0.019, 3, 0.0022, 0.86), tresse(-0.3, -0.12, 0.0187, 5, 0.0022, 0.86), anneau(0.0185, 0.004, -0.333), anneau(0.0205, 0.0036, z0 - 0.018), anneau(0.0205, 0.0036, z0 + eye + 0.008), ...grav]), or],
       [mergeGeometries([...corps, new THREE.BoxGeometry(0.036, 0.05, eye + 0.004, 3, 3, 3).translate(0, 0.012, z0 + eye / 2 - 0.003), new THREE.BoxGeometry(0.03, 0.02, eye * 0.72).translate(0, 0.044, z0 + eye / 2 - 0.003), new THREE.BoxGeometry(0.031, 0.008, 0.16).translate(0, -0.011, z0 - 0.08)].map((g) => g.index ? g.toNonIndexed() : g)), fer], [mergeGeometries(bord), vif]];
   },
   cimeterre(L, o) {
-    const or = metal(o.cup || '#e0b04a', 0.24, 0.85), acier = metal(o.blade || '#eaf2f6', 0.15, 0.6), cuir = cloth(o.grip || '#1c2c5a', { roughness: 0.7 }), j = vinyl(o.rim || '#c8323c', { roughness: 0.15 }), arc = (t) => -0.085 * sin(PI * t ** 1.05) * (1 - 0.15 * t), A = 0.085;
-    const p = (t) => { const w = t < 0.62 ? 0.0155 + 0.006 * (t / 0.62) ** 2 : 0.0215 * (1 - ((t - 0.62) / 0.38) ** 2.1) + 0.0008, y = arc(t), haut = y + w * (t < 0.62 ? 0.72 : 0.72 - 0.5 * ((t - 0.62) / 0.38)); return [A + (L - A) * t, haut, y - w * 1.05 * (1 - 0.06 * t), 0.0036 * (1 - 0.72 * t)]; };
-    const gorge = []; for (const s of [-1, 1]) gorge.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => { const t = 0.03 + 0.52 * i / 15, [z, a, , e] = p(t); return new THREE.Vector3(s * (e + 0.0004), a - 0.008, z); })), 40, 0.0013, 5));
-    const quillon = (s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0.062], [0, s * 0.045, 0.064], [0, s * 0.082, 0.072 + 0.008 * s], [0, s * 0.1, 0.09]].map((q) => new THREE.Vector3(...q))), 22, 0.0062, 8);
-    return [[lame(p, 60, [[0, 1], [0.34, 1], [1, 0]]), acier], [mergeGeometries([...gorge, quillon(1), quillon(-1), bille(0.011, 0, 0.101, 0.094), bille(0.011, 0, -0.101, 0.094), bille(0.02, 0, 0, 0.064, [0.9, 1.25, 0.9]), anneau(0.0195, 0.0035, 0.045), anneau(0.0185, 0.0035, -0.09), new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.012, -0.1], [0, -0.035, -0.118], [0, -0.045, -0.142], [0, -0.028, -0.158]].map((q) => new THREE.Vector3(...q))), 20, 0.0135, 10), bille(0.0165, 0, -0.026, -0.158)].map((g) => g.index ? g.toNonIndexed() : g)), or], [mergeGeometries([manche(-0.1, 0.05, 0.0165, 0.0165, 16, 0.86)]), cuir], [mergeGeometries([bille(0.0085, 0.0165, 0, 0.064), bille(0.0085, -0.0165, 0, 0.064)]), j]];
+    // Un kilij d'apparat : lame droite au départ, qui s'ouvre et se cambre au dernier tiers, acier de Damas, rinceaux d'or, garde en croissants, tête d'aigle
+    const or = metal(o.cup || '#e8b84c', 0.2, 0.88), acier = damas(metal(o.blade || '#eaf2f6', 0.17, 0.66)), fil = metal('#ffffff', 0.08, 0.5), poignee = vinyl('#f1e6cf', { roughness: 0.32 }), j = vinyl(o.rim || '#c8202c', { roughness: 0.06, emissive: o.rim || '#c8202c', emissiveIntensity: 0.45 }), nuit = vinyl('#1f7f8c', { roughness: 0.1, emissive: '#1f7f8c', emissiveIntensity: 0.25 }), A = 0.088;
+    const s = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, z = (t) => A + (L - A) * t;
+    const dos = (t) => (0.0165 + 0.0085 * s(0.63, 0.68, t)) * (1 - max(0, (t - 0.68) / 0.32) ** 1.25) + 0.0004, tranchant = (t) => (0.02 + 0.006 * t + 0.014 * s(0.5, 0.8, t)) * (1 - max(0, (t - 0.8) / 0.2) ** 2.2) + 0.0004;
+    const p = (t) => { const y = courbe(z(t), L); return [z(t), y + dos(t), y - tranchant(t), 0.0046 * (1 - 0.7 * t)]; };
+    const face = (t, v, k, d = 0.0005) => { const [zz, a, b, e] = p(t); return new THREE.Vector3(k * (e * (v < 0.72 ? 1 : (1 - v) / 0.28) + d), a + (b - a) * v, zz); };
+    const trait = (f, n, r, k) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n }, (_, i) => face(...f(i / (n - 1)), k))), n * 2, r, 5), ors = [];
+    for (const k of [-1, 1]) {
+      ors.push(trait((q) => [0.02 + 0.58 * q, 0.13], 24, 0.00105, k), trait((q) => [0.02 + 0.4 * q, 0.62], 18, 0.0009, k));      // deux filets d'or encadrent le rinceau
+      ors.push(trait((q) => [0.03 + 0.37 * q, 0.375 + 0.14 * sin(q * PI * 7) * (1 - 0.5 * q)], 60, 0.0012, k));
+      for (let i = 0; i < 7; i++) { const c = 0.03 + 0.37 * (i + 0.5) / 7, h = i % 2 ? 1 : -1; ors.push(trait((q) => { const a = q * PI * 3.2, R = 1 - 0.75 * q; return [c + 0.017 * R * cos(a), 0.375 - h * 0.03 + 0.12 * R * sin(a) * h]; }, 16, 0.0009, k)); }
+      const m = face(0.5, 0.4, k); ors.push(new THREE.TorusGeometry(0.0085, 0.0011, 6, 24).rotateY(PI / 2).translate(m.x, m.y, m.z));      // la lune, au bout du rinceau
+    }
+    const tube = (l, r, n = 24) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((q) => new THREE.Vector3(...q))), n, r, 9), fin = (l) => mergeGeometries(l.map((g) => { const q = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(n)) q.deleteAttribute(n); return q; }));
+    const garde = []; for (const k of [1, -1]) { garde.push(tube([[0, 0, 0.062], [0, k * 0.036, 0.061], [0, k * 0.07, 0.066], [0, k * 0.098, 0.082], [0, k * 0.104, 0.104], [0, k * 0.09, 0.117]], 0.0068, 30), bille(0.0098, 0, k * 0.086, 0.118), bille(0.0088, 0, k * 0.052, 0.0625, [0.95, 1.4, 0.95])); }
+    for (const k of [1, -1]) garde.push(new THREE.ConeGeometry(0.0115, 0.062, 14).rotateX(PI / 2).scale(0.42, 1, 1).translate(k * 0.0078, 0, 0.1), new THREE.ConeGeometry(0.0115, 0.036, 14).rotateX(-PI / 2).scale(0.42, 1, 1).translate(k * 0.0122, 0, 0.038), new THREE.TorusGeometry(0.0125, 0.0022, 8, 26).rotateY(PI / 2).translate(k * 0.0165, 0, 0.063));
+    garde.push(bille(0.0185, 0, 0, 0.063, [0.95, 1.3, 0.95]), anneau(0.0178, 0.0032, 0.042, 0.88), anneau(0.017, 0.0028, -0.082, 0.88));
+    garde.push(tube([[0, 0.001, -0.08], [0, -0.004, -0.102], [0, -0.018, -0.122], [0, -0.036, -0.131]], 0.0165, 18), bille(0.0205, 0, -0.03, -0.127, [0.86, 1.1, 0.95]), new THREE.ConeGeometry(0.0105, 0.034, 14).rotateX(PI + 0.55).scale(0.8, 1, 1).translate(0, -0.055, -0.119));
+    for (const k of [1, -1]) for (let i = 0; i < 3; i++) garde.push(tube([[k * 0.0135, 0.006 - i * 0.004, -0.084 - i * 0.008], [k * 0.0162, -0.004 - i * 0.005, -0.1 - i * 0.007], [k * 0.0155, -0.016 - i * 0.005, -0.11 - i * 0.006]], 0.0017, 10));      // les plumes du cou
+    const bijoux = [], bleus = []; for (const k of [1, -1]) { bijoux.push(bille(0.0098, k * 0.0155, 0, 0.063, [0.7, 1, 1]), bille(0.0036, k * 0.0165, -0.034, -0.131)); const m = face(0.5, 0.4, k); bijoux.push(bille(0.0056, m.x, m.y, m.z, [0.4, 1, 1])); bleus.push(bille(0.0052, k * 0.0078, 0.052, 0.0625), bille(0.0052, k * 0.0078, -0.052, 0.0625)); }
+    const lisere = []; for (const k of [-1, 1]) lisere.push(grille((u, v) => { const t = 0.02 + 0.98 * v, a = face(t, 0.8 + 0.2 * u, k, 0.0003); return [a.x, a.y, a.z]; }, 1, 60));
+    const pied = (t) => { const l = p(max(0, t * 1.03 - 0.03)); if (t < 0.03 / 1.03) l[0] = 0.06 + (A - 0.06) * t * 1.03 / 0.03; return l; };
+    return [[lame(pied, 90, [[0, 0.55], [0.06, 1], [0.72, 1], [1, 0]]), acier], [mergeGeometries(lisere), fil], [fin([...ors, ...garde, tresse(-0.08, 0.04, 0.0168, 4, 0.0011, 0.86)]), or], [mergeGeometries([manche(-0.09, 0.046, 0.0158, 0.0152, 18, 0.86)]), poignee], [mergeGeometries(bijoux), j], [mergeGeometries(bleus), nuit]];
   },
   espadon(L, o) {
     const or = metal(o.rim || '#e6c060', 0.22, 0.85), fer = metal(o.cup || '#d6dde6', 0.24, 0.75), acier = metal(o.blade || '#f0f5fa', 0.14, 0.6), cuir = cloth(o.grip || '#24386a', { roughness: 0.7 }), A = 0.078;
@@ -46,7 +78,7 @@ const FORGE = {
     const p = (t) => { const w = t < 0.34 ? 0.0085 + 0.0215 * sin(t / 0.34 * PI / 2) ** 1.4 : 0.03 * (1 - ((t - 0.34) / 0.66) ** 1.35) + 0.0005; return [A + 0.02 + (L - A - 0.02) * t, w, -w, 0.0062 * (1 - 0.65 * t)]; };
     // La houppe de crin rouge, juste sous le fer
     const poils = []; let s0 = 9; const r = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const a = i * 2.39996, l = 0.1 + 0.05 * r(), e = 0.03 + 0.022 * r(), c = cos(a), q = sin(a); poils.push(grille((u, v) => { const w = (u - 0.5) * 0.007 * (1 - v * 0.7), R = 0.0145 + e * sin(v * PI * 0.62); return [c * R - q * w, q * R + c * w, A - 0.012 - l * v]; }, 1, 5)); }
-    return [[manche(-0.5, A + 0.01, 0.0142, 0.0128, 14), laque], [mergeGeometries([manche(A - 0.03, A + 0.045, 0.0172, 0.0095, 14), anneau(0.0165, 0.0036, A - 0.028), anneau(0.0145, 0.0026, A + 0.018), anneau(0.0152, 0.0028, -0.17), anneau(0.0152, 0.0028, 0.2), anneau(0.0152, 0.0028, 0.62), new THREE.ConeGeometry(0.0168, 0.07, 14).rotateX(-PI / 2).translate(0, 0, -0.53)]), or], [lame(p, 40, [[0, 0], [0.5, 1], [1, 0]]), acier], [mergeGeometries(poils), crin]];
+    return [[manche(-0.35, A + 0.01, 0.0142, 0.0128, 14), laque], [mergeGeometries([manche(A - 0.03, A + 0.045, 0.0172, 0.0095, 14), anneau(0.0165, 0.0036, A - 0.028), anneau(0.0145, 0.0026, A + 0.018), anneau(0.0152, 0.0028, -0.33), anneau(0.0152, 0.0028, 0.2), anneau(0.0152, 0.0028, 0.62), new THREE.ConeGeometry(0.0168, 0.07, 14).rotateX(-PI / 2).translate(0, 0, -0.38)]), or], [lame(p, 40, [[0, 0], [0.5, 1], [1, 0]]), acier], [mergeGeometries(poils), crin]];
   },
 };
 /** Les pièces d'une grande arme, longue de L : [forme, matière][]. */

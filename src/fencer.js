@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
-import { forger, grande, PRISES, LONGUEURS } from './armes.js';
+import { forger, grande, PRISES, LONGUEURS, TALONS, cambre } from './armes.js';
 import { coiffe, PARURES } from './coiffes.js';
 import { Etoffe } from './etoffe.js';
 import { limb, ball, melt, smin, smax, skin, weigh, tailor, shade } from './sculpt.js';
@@ -65,7 +65,7 @@ const bare = typeof document === 'undefined';                // dans l'atelier, 
 const holes = (() => { let t; return () => t ||= bare ? new THREE.Texture() : (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 128; x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#0a0a0e'; for (let r = 0; r < 4; r++) for (let i = 0; i < 20; i++) { x.beginPath(); x.ellipse((i + (r % 2) / 2 + 0.25) * 25.6, 26 + r * 25, 7.5, 8.5, 0, 0, 7); x.fill(); } const q = new THREE.CanvasTexture(c); q.colorSpace = THREE.SRGBColorSpace; q.anisotropy = 4; return q; })(); })();
 /** Hache, sabre courbe, espadon, lance : tout ce qui dépasse de la main plie et fouette d'une pièce. */
 function arme(g, K, o) {
-  const L = g.L = o.L || LONGUEURS[K], l = forger(K, L, o).map(([geo, m]) => { const q = mesh(geo, m, g); q.frustumCulled = false; return [geo.attributes.position, geo.attributes.position.clone()]; }); g.prise = PRISES[K];
+  const L = g.L = o.L || LONGUEURS[K], l = forger(K, L, o).map(([geo, m]) => { const q = mesh(geo, m, g); q.frustumCulled = false; return [geo.attributes.position, geo.attributes.position.clone()]; }); g.prise = PRISES[K]; g.talon = TALONS[K]; g.cambre = (z) => cambre(K, z, L);
   let bent = '0'; g.setBend = (h, squash = 0, side = 0) => { const now = `${h.toFixed(4)},${squash.toFixed(4)},${side.toFixed(4)}`; if (now === bent || Math.abs(h) + squash + Math.abs(side) < 1e-4 && bent === '0') return; bent = Math.abs(h) + squash + Math.abs(side) < 1e-4 ? '0' : now; for (const [p, r] of l) { for (let i = 0; i < p.count; i++) { const z = r.getZ(i), t = clamp((z - 0.1) / (L - 0.1), 0, 1), k = Math.sin(Math.PI * t ** 1.15); p.setXYZ(i, r.getX(i) + side * k, r.getY(i) + h * k, z - squash * t); } p.needsUpdate = true; } };
   return g;
 }
@@ -324,7 +324,7 @@ export class Fencer {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
     Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, coil: 0, brace: 0, open: 0, win: 0, winT: 0, steel: 0, bow: [0, 0, 0], full: 0, tired: 0, dL: 0, pvz: 0, pL: 0, way: { ...WAY, ...o.way }, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
-    this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], sink: [260, 17] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
+    this.face = 0; this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], sink: [260, 17] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
     const vest0 = o.dress?.gilet, body = JSON.stringify([b, vest0 ? [vest0.t, vest0.neck, vest0.slope, vest0.lowK] : 0]), G = 0.0145; this.chestY = (b.leg * 0.86 + b.tor * 0.62);
     const y = (k) => b.leg + b.tor * k, F = o.femme ? 1 : 0;
 
@@ -468,7 +468,7 @@ export class Fencer {
     if (!main && h.parent === this.head && this.pose1 < 1) { this.pose1 = Math.min(1, this.pose1 + dt * 5); const k = this.pose1 >= 1 ? 1 : 1 - Math.exp(-16 * dt); h.position.multiplyScalar(1 - k); h.quaternion.slerp(new THREE.Quaternion(), k); h.scale.lerp(V(1, 1, 1), k); }
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.pole = null; this.deux = undefined; this.glisse2 = undefined; this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -534,25 +534,27 @@ export class Fencer {
     const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.61 - w.wide - 0.78 * L) * 0.16;
     const hipGoal = V(0.045 * gl.c * gl.A + 0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
       low + hl - gl.A * (0.055 - 0.022 * Math.cos(2 * gl.ph || 0)) - 0.07 * gl.stop + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D - (J.bas + lg * 0.25) * jw,
-      (0.02 + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up - 0.2 * J.lean * jw);
+      (0.02 + (this.weapon.prise ? 0.07 : 0) + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up - 0.2 * J.lean * jw);
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
+    // À deux mains, on ne se tient pas de profil : la poitrine fait face, les deux épaules viennent devant, et le buste suit les mains
+    const prise = this.weapon.prise, car = prise ? (1 - T) * (1 - G) * (1 - C) : 0; if (prise) { const h1 = this.steel > 0 && this.sword ? this.sword.h : hip, a0 = Math.atan2(h1.x - hip.x, Math.max(0.3, h1.z - hip.z)), a = clamp(a0 * (a0 < 0 ? 0.75 : 0.6) - 0.06, -0.5, 0.42) + 0.12 * AR; this.face = lerp(this.face ?? a, a, 1 - Math.exp(-13 * dt)); }
     const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
-    const yaw = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop;
+    const yaw0 = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop, yaw = lerp(yaw0, 0.3 + this.face * 0.55, car);
     const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw + gl.A * (0.15 * Math.max(0, gl.D) - 0.1 * Math.min(0, gl.D)) - 0.16 * gl.stop;
     const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw - 0.05 * gl.c * gl.A;
     // Colonne : bassin, ventre, cage. Chaque étage prend sa part de l'inclinaison et de la torsion, le haut arrive en dernier
     const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free + J.lean * 0.45 * jw, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free + 0.2 * gl.c * gl.A - 0.4 * gl.stop;
     const turn = (rx, ry, rz) => new THREE.Matrix4().makeRotationX(rx).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')));
     const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.35 - curl * 0.15, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel), waist = P(R.waist);
-    const y0 = yaw * 0.92 - stepTwist * 0.4, gut = turn(lean * 0.8 - curl * 0.05, y0 + twist * 0.4, roll * 0.5).setPosition(waist), midp = R.mid.clone().sub(R.waist).applyMatrix4(gut);
-    const tip = turn(lean + curl, yaw * 0.84 - stepTwist * 0.8 + twist, roll).setPosition(midp), K = (v) => v.clone().sub(R.mid).applyMatrix4(tip);
+    const y0 = lerp(yaw * 0.92 - stepTwist * 0.4 + twist * 0.4, lerp(yaw, this.face, 0.5), car), gut = turn(lean * 0.8 - curl * 0.05, y0, roll * 0.5).setPosition(waist), midp = R.mid.clone().sub(R.waist).applyMatrix4(gut);
+    const tip = turn(lean + curl, lerp(yaw * 0.84 - stepTwist * 0.8 + twist, this.face, car), roll).setPosition(midp), K = (v) => v.clone().sub(R.mid).applyMatrix4(tip);
     const zP = V(0, 0, 1).transformDirection(pel), zG = V(0, 0, 1).transformDirection(gut), zC = V(0, 0, 1).transformDirection(tip), neck = K(R.neck);
     this.put('pelvis', hip, waist, zP); this.put('belly', waist, midp, zG); this.put('chest', midp, neck, zC);
     const air = 1 + 0.012 * breathe * (1 + this.tired); this.bones[1].matrix.scale(V(air, 1, air));
     // Épaules : l'omoplate part avec le bras, l'autre s'efface ; elles montent quand on encaisse, roulent quand on patiente
     const roll2 = Math.max(0, Math.sin(time * 0.61 + this.seed * 3)) ** 14 * free, SH = {}, slip = {
       R: V(0.012 * Q, 0.012 * AR + 0.02 * N + 0.02 * S + 0.05 * C - 0.02 * D + 0.022 * roll2 + 0.006 * breathe * this.tired, 0.055 * AR - 0.03 * W - 0.015 * h),
-      L: V(-0.012 * L, 0.03 * E + 0.025 * h + 0.02 * N + 0.05 * C * (this.win ? 0.3 : 1) - 0.02 * D - 0.02 * L + 0.02 * roll2, -0.05 * L - 0.025 * AR + 0.03 * Q) };
+      L: V(-0.012 * L, 0.03 * E + 0.025 * h + 0.02 * N + 0.05 * C * (this.win ? 0.3 : 1) - 0.02 * D - 0.02 * L + 0.02 * roll2, -0.05 * L - 0.025 * AR + 0.03 * Q) }; if (prise) { const d = this.deux ?? 1; slip.L.lerp(V(-0.03, 0.01, 0.075), d); slip.R.lerp(V(0.02, 0.01 + 0.012 * AR, 0.035 + 0.03 * AR), d * car); }
     for (const k of ['R', 'L']) { const n = slip[k].length(), d = n > 1e-5 ? slip[k].transformDirection(tip).multiplyScalar(n) : slip[k], m = this.bones[BONES.indexOf('clav' + k)].matrix.copy(this.bones[1].matrix); m.elements[12] += d.x; m.elements[13] += d.y; m.elements[14] += d.z; SH[k] = K(R['sh' + k]).add(d); }
 
     // Jambes : la pointe se lève à la fente et le talon se pose ; le talon arrière pousse
@@ -594,21 +596,24 @@ export class Fencer {
     hr.lerp(V(-0.07, sh + 0.08, 0.3), G); hr.lerp(V(-b.sw - 0.11, R.H + 0.0, 0.17), T); hr.lerp(Wi === 1 ? V(-b.sw - 0.16, R.H + 0.06, 0.2) : Wi === 2 ? V(-b.sw - 0.04, sh + 0.46, 0.2) : V(-b.sw - 0.06, sh + 0.52 + 0.05 * Math.sin(wt * 7) * Math.exp(-wt), 0.14), C);
     const dir = this.target.clone().sub(hr).normalize(), ready = 1 - Math.max(W, AR);
     dir.lerp(V(0.08 - 0.12 * sd + 0.09 * Math.sin(time * 2.3 + this.seed) * free, 0.4 + 0.07 * Math.sin(time * 3.1) * free, 0.9).normalize(), ready * 0.5);
+    if (this.weapon.prise) { hr.lerp(V(-0.1, R.H + 0.17, 0.4), T * (1 - C)); hr.lerp(V(-0.08, R.H + 0.14, 0.4), D); hr.lerp(V(-0.1, sh + 0.16, 0.34), C); }
     dir.normalize().lerp(V(-0.1, -0.7, 0.6), D).lerp(V(0, 1, 0.06), G).lerp(V(-0.32, -0.62, 0.6), T).lerp(Wi === 1 ? V(-0.75, -0.25, 0.6) : Wi === 2 ? V(-0.05, 1, 0.22) : V(-0.12, 1, 0.12), C).normalize();
+    if (this.weapon.prise) dir.lerp(V(-0.42, 0.72, 0.5).normalize(), T * (1 - C)).lerp(V(-0.3, 0.45, 0.8).normalize(), D).lerp(V(-0.18, 1, 0.12).normalize(), C).normalize();      // entre les assauts, l'arme repose en travers, toujours à deux mains
     if (J.wR) hr.lerp(V(...J.R).multiplyScalar(R.up + R.fore).add(this.now.SH.R), J.wR * jw); if (J.wD) dir.lerp(V(...J.D).normalize(), J.wD * jw).normalize();
     const exact = 0, stiff = 420;
     const hand = this.follow('hand', hr, stiff, 0.72, dt, exact), point = this.follow('dir', dir, stiff * 0.75, 0.62, dt, exact).normalize();
     // En combat, la main et la lame sont celles de la simulation, au millimètre. Quand elles reviennent en garde, le bras y va en arc de cercle, autour de l'épaule
     const sR = this.now.SH.R, sim = this.steel > 0 && this.sword;
-    if (sim) { hand.copy(this.sword.h); point.copy(this.sword.d); if (this.leve > 0.002) { point.lerp(V(-0.16, 0.9, 0.34).normalize(), this.leve).normalize(); hand.y += 0.05 * this.leve; hand.z -= 0.06 * this.leve; } this.soft.hand.x.copy(hand); this.soft.dir.x.copy(point); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); }
+    if (sim) { hand.copy(this.sword.h); point.copy(this.sword.d); if (this.leve > 0.002) { point.lerp(V(-0.16, 0.9, 0.34).normalize(), this.leve).normalize(); hand.y += (this.weapon.prise ? 0 : 0.05) * this.leve; hand.z -= (this.weapon.prise ? 0 : 0.06) * this.leve; } this.soft.hand.x.copy(hand); this.soft.dir.x.copy(point); this.soft.hand.v.set(0, 0, 0); this.soft.dir.v.set(0, 0, 0); }
     if (sim && !this.held && this.aimed) this.relay(); this.held = !!sim;
     if (this.pass) { const q = this.pass; q.t += dt / 0.42; if (q.t >= 1) this.pass = null; else { const k = q.t * q.t * (3 - 2 * q.t), to = hand.clone().sub(sR), l = lerp(q.off.length(), to.length(), k), a = q.off.clone().normalize(); to.normalize(); const far = (1 - a.dot(to)) / 2; a.lerp(to, k); a.x -= 0.7 * far * Math.sin(Math.PI * k); hand.copy(sR).addScaledVector(a.normalize(), l); point.lerp(q.point, 1 - k).normalize(); } }
     // Le poignet tourne : il ne saute jamais d'un côté à l'autre
     if ((!sim || this.pass) && this.aimed) { const an = this.aimed.angleTo(point), max = 13 * dt; if (an > max) { const ax = this.aimed.clone().cross(point); if (ax.lengthSq() < 1e-4) ax.set(1, 0, 0).cross(this.aimed); point.copy(this.aimed).applyAxisAngle(ax.normalize(), max); } }
     this.aimed = (this.aimed || V()).copy(point);
+    this.deuxMains(hand, point, J, jw, dt);
     const hold = () => { const g = hand.clone().addScaledVector(point, -0.045), d = g.clone().sub(sR).normalize(); return bend(sR, g, R.up, R.fore, SIDER.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Z, d))); };      // le coude tombe vers l'extérieur, quelle que soit la direction
     let [eR, wR, pR, nR] = hold();
-    for (let i = 0; i < 3; i++) { const fo = wR.clone().sub(eR).normalize(), an = Math.acos(clamp(fo.dot(point), -1, 1)), lim = sim ? 1.45 : 1.2; if (an <= lim) break; const ax = fo.clone().cross(point).normalize(); point.copy(fo).applyAxisAngle(ax, lim); [eR, wR, pR, nR] = hold(); }      // un poignet ne plie pas plus que ça
+    for (let i = 0; i < 3; i++) { const fo = wR.clone().sub(eR).normalize(), an = Math.acos(clamp(fo.dot(point), -1, 1)), lim = this.weapon.prise ? 1.6 : sim ? 1.45 : 1.2; if (an <= lim) break; const ax = fo.clone().cross(point).normalize(); point.copy(fo).applyAxisAngle(ax, lim); [eR, wR, pR, nR] = hold(); }      // un poignet ne plie pas plus que ça
     this.shownR = hand.clone().sub(sR);
     this.sleeve('R', sR, eR, wR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
@@ -635,21 +640,17 @@ export class Fencer {
     if (J.wL) to3(J.L[0], J.L[1], J.L[2], J.L[3], J.wL * jw);
     g.multiplyScalar(gl); g.y += (0.05 * N - 0.025 * bounce * pep) * free; g.z += 0.04 * this.vz * free;
     const off = this.follow('back', g, 130 + 120 * Math.max(sweep, hit), 0.8, dt).clone(); let ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize(); const wpn = this.weapon;
-    // Une arme à deux mains : la main libre vient se poser sur le manche, y glisse, et ne le lâche que lorsqu'il s'en va trop loin
-    let mainG = null; if (wpn.prise) {
-      const [o0, o1, o2] = wpn.prise, H = this.handR.position, q = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handR.quaternion), gl = wpn.position.z, max = 0.965 * U, d = (s) => H.clone().addScaledVector(q, s + gl - 0.045).sub(sL).length(); let s = o0, best = d(o0);
-      if (best > max) for (let i = 0; i <= 8; i++) { const e = lerp(o1, o2, i / 8), n = d(e); if (n < best) { best = n; s = e; } } this.glisse2 = this.glisse2 === undefined ? s : lerp(this.glisse2, s, 1 - Math.exp(-16 * dt));
-      const tient = (jw > 0.5 ? J.deux || 0 : (1 - Math.max(T, G, C, D))) * (d(this.glisse2) < max * (this.deux > 0.6 ? 1.12 : 1.06) ? 1 : 0); this.deux += clamp(tient - this.deux, -7 * dt, 5.5 * dt); if (this.deux > 0.001) mainG = { p: H.clone().addScaledVector(q, this.glisse2 + gl), q, k: smooth(this.deux) };
-    }
+    // Une arme à deux mains : la main libre est sur le manche, à la place que `deuxMains` lui a gardée
+    let mainG = null; if (wpn.prise && this.deux > 0.001) { const q = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handR.quaternion); mainG = { p: this.handR.position.clone().addScaledVector(q, this.glisse2), q, k: smooth(this.deux) }; }
     // Le coude fait le tour de l'épaule sans jamais se presser : il ne passe pas d'un côté à l'autre en une image
     const vers = (po, ref) => { const a0 = swivel(off, 0); po.addScaledVector(off, -po.dot(off)); const an = Math.atan2(a0.clone().cross(po).dot(off), a0.dot(po)); return an + Math.round((ref - an) / 6.2832) * 6.2832; };      // l'angle qui met le coude de ce côté
     let co = tourne(off, [2, -2.3, 2.5][Wi || 0], C); { const k = Math.max(T, G, C, D); if (k < 1) co = lerp(vers(pa, this.coude ?? co), co + Math.round(((this.coude ?? co) - co) / 6.2832) * 6.2832, k); }
     if (J.wL) { // Dans un geste, il reste dehors et un peu bas : jamais devant le visage
       const po = V(0.85, -0.5, -0.25), an = vers(po, this.coude ?? co); co = lerp(co, an, J.wL * jw * smooth(po.length() / 0.5)); }
     if (this.coude !== undefined && Math.abs(this.coude - co) > Math.PI) this.coude -= Math.round((this.coude - co) / 6.2832) * 6.2832;
-    this.coude = this.coude === undefined ? co : this.coude + clamp(co - this.coude, -10 * dt, 10 * dt);
-    if (mainG) { const w = mainG.p.clone().addScaledVector(mainG.q, -0.045).sub(sL), l = w.length(); w.normalize(); const a = off.clone().lerp(w, mainG.k).normalize(); ol = lerp(ol, Math.min(l, 0.985 * U), mainG.k); off.copy(a); const po = V(0.75, -0.66, -0.12), an = vers(po, this.coude); this.coude = lerp(this.coude, an, mainG.k * (1 - Math.exp(-14 * dt))); }
-    const [eL, wL, pL, nL] = bend(sL, sL.clone().addScaledVector(off, ol), R.up, R.fore, swivel(off, this.coude));
+    const libreK = mainG ? 1 - mainG.k : 1, c0 = this.coude; this.coude = c0 === undefined ? co : c0 + clamp(co - c0, -10 * dt, 10 * dt) * libreK;      // tant qu'il tient le manche, le bras libre n'a plus d'avis sur le coude
+    let tenu = null; if (mainG) { const w = mainG.p.clone().addScaledVector(mainG.q, -0.045).sub(sL), l = w.length(); w.normalize(); const a = off.clone().lerp(w, mainG.k).normalize(); ol = lerp(ol, Math.min(l, 0.985 * U), mainG.k); off.copy(a); tenu = swivel(off, this.coude).lerp(this.degage(sL, sL.clone().addScaledVector(off, ol), off, dt), mainG.k); if (mainG.k > 0.3) this.coude = vers(tenu.clone(), this.coude); } else this.pole = null;
+    const [eL, wL, pL, nL] = bend(sL, sL.clone().addScaledVector(off, ol), R.up, R.fore, tenu || swivel(off, this.coude));
     this.sleeve('L', sL, eL, wL);
     // Main libre : [rotation de l'avant-bras, cassure du poignet] selon ce que fait le corps
     to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
@@ -662,6 +663,33 @@ export class Fencer {
     if (!this.serre) this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5 || !!this.lampe; this.porte(dt); if (!this.serre) this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
+  }
+  /** De combien ce point entre dans le buste (rayon compris), et la direction pour en sortir, vers l'avant ou vers le flanc. */
+  dansLeCorps(p, r) {
+    const b = this.o.build, m = this.bones[1].matrix, q = p.clone().applyMatrix4(NONE.copy(m).invert()); NONE.identity(); if (q.y > b.tor * 0.46 || q.y < -b.tor * 0.62) return 0;
+    const k = clamp((q.y + b.tor * 0.4) / (b.tor * 0.4), 0, 1), rx = lerp(b.ww, b.cw, k) + r, rz = lerp(b.wd ?? b.ww * 0.8, b.cd ?? b.cw * 0.75, k) + r, e = Math.hypot(q.x / rx, q.z / rz); return e < 1 ? (1 - e) * rz : 0;
+  }
+  /** Tenir à deux mains : le manche se place là où les deux bras l'atteignent, devant le corps. La main libre glisse, l'arme se rapproche ; on ne lâche que dans un geste voulu. */
+  deuxMains(hand, point, J, jw, dt) {
+    const pr = this.weapon.prise; if (!pr) return; const { R, o: { build: b } } = this, sL = this.now.SH.L, sR = this.now.SH.R, max = 0.955 * (R.up + R.fore), tient = J.wL * jw > 0.35 && !(J.deux > 0.5) ? 0 : 1; this.deux = this.deux === undefined ? tient : this.deux + clamp(tient - this.deux, -2.8 * dt, 2.8 * dt); if (this.deux < 0.001) { this.glisse2 = pr[0]; return; }
+    const at = (s) => hand.clone().addScaledVector(point, s - 0.045), loin = (s) => at(s).distanceTo(sL); let s = pr[0];
+    if (loin(s) > max) { let a = pr[0], c = pr[1]; for (let i = 0; i < 8; i++) { const m = (a + c) / 2; if (loin(m) > max) a = m; else c = m; } s = c; } this.glisse2 = this.glisse2 === undefined ? s : lerp(this.glisse2, s, 1 - Math.exp(-14 * dt));
+    const h0 = hand.clone(), k = smooth(this.deux), z = V(0, 0, 1).transformDirection(this.now.tip); z.y = 0; z.normalize();
+    for (let i = 0; i < 4; i++) {
+      const g = at(this.glisse2), d = g.clone().sub(sL), l = d.length(); if (l > max) hand.addScaledVector(d, (max - l) / l);
+      const e = Math.max(this.dansLeCorps(at(this.glisse2), b.fore * 0.95), this.dansLeCorps(at(-this.weapon.talon + 0.06), 0.03), this.dansLeCorps(at(0), b.fore)); if (e > 0) hand.addScaledVector(z, e);
+      const r = hand.clone().addScaledVector(point, -0.045).sub(sR), m = r.length(); if (m > max) hand.addScaledVector(r, (max - m) / m);
+    }
+    const off = hand.clone().sub(h0), n = off.length(); if (n > 0.2) off.multiplyScalar(0.2 / n); hand.copy(h0).addScaledVector(off, k);
+  }
+  /** Le coude libre : dehors et un peu bas, et de plus en plus ouvert tant que le bras touche le buste. */
+  degage(sh, wr, d, dt) {
+    const { R, o: { build: b } } = this, plat = (v) => { v.addScaledVector(d, -v.dot(d)); return v.lengthSq() > 0.02 ? v.normalize() : null; }, bien = plat(V(0.77, -0.6, 0)), p0 = this.pole && plat(this.pole.clone()) || bien || plat(V(0, -1, 0)); let best = 9, tour = 0;
+    for (let i = 0; i < 21; i++) {      // tout le cercle que le coude peut décrire, à partir de là où il est : le plus naturel, puis le plus dégagé
+      const an = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.3, po = p0.clone().applyAxisAngle(d, an), [el] = bend(sh, wr, R.up, R.fore, po); let e = 0.007 * Math.abs(an) + (bien ? 0.012 * bien.angleTo(po) : 0);
+      for (const u of [0.7, 0.85, 1]) e += this.dansLeCorps(sh.clone().lerp(el, u), b.arm * 0.6); for (const u of [0.2, 0.4, 0.6, 0.8]) e += this.dansLeCorps(el.clone().lerp(wr, u), b.fore * 0.9); if (e < best) { best = e; tour = an; }
+    }
+    return (this.pole = p0.applyAxisAngle(d, this.pole ? clamp(tour * (1 - Math.exp(-14 * dt)), -11 * dt, 11 * dt) : tour)).clone();
   }
   /** Ce que montre la main libre : ouverte, fermée, ou serrée sur le manche. */
   libre() { if (!this.prise) return; this.prise.visible = this.serre; if (this.serre) this.fist.visible = this.palm.visible = false; }

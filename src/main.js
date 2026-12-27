@@ -589,7 +589,7 @@ function danger(k) {
 }
 /** Une lame qui luit, plus large là où elle est plus proche de l'œil. */
 function lueur(f, halo, coeur, k, u, gros = 1) {
-  const w = f.handR.matrixWorld, pts = []; for (let i = 1; i <= 14; i++) { const q = i / 14, c = Math.sin(Math.PI * q ** 1.15), [up = 0, squash = 0, side = 0] = f.bow || [], v = V(side * c, up * c, 0.1 + q * (f.weapon.L - 0.1 - squash)).applyMatrix4(w), d = -v.clone().applyMatrix4(camera.matrixWorldInverse).z; if (d < 0.14) break; pts.push([...toScreen(v), clamp(5.2 / d, 2.6, 13) * u * (1 - 0.35 * i / 14)]); }
+  const w = f.weapon.matrixWorld, pts = []; for (let i = 1; i <= 14; i++) { const q = i / 14, c = Math.sin(Math.PI * q ** 1.15), [up = 0, squash = 0, side = 0] = f.bow || [], z = 0.1 + q * (f.weapon.L - 0.1), v = V(side * c, up * c + (f.weapon.cambre?.(z) || 0), z - q * squash).applyMatrix4(w), d = -v.clone().applyMatrix4(camera.matrixWorldInverse).z; if (d < 0.14) break; pts.push([...toScreen(v), clamp(5.2 / d, 2.6, 13) * u * (1 - 0.35 * i / 14)]); }
   if (pts.length < 2) return; g.globalAlpha = veil * k; g.lineCap = 'round';
   for (const [m, c, blur] of [[1.5, `rgba(${halo},${gros > 1 ? 0.6 : 0.4})`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m * gros / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m * gros / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
