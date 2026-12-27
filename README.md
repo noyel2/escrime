@@ -31,8 +31,8 @@ arrive sur le corps, droite et appuyée. La lame affichée est la lame simulée.
 - **Partie rapide** : une salle, un tireur, un adversaire. Battre une tête connue en carrière permet de l'incarner.
 - **Boutique** : épées, tenues, masques, coiffes, couleurs. Les épées donnent des qualités, les tenues et les masques rapportent des écus.
 - **Escrimeur** : cinq qualités à monter, et une médaille par façon de toucher (bronze, argent, or).
-- **Légendes** : treize boss, chacun dans son monde avec son public : mousquetaire, pirate, hors-la-loi, reine du carnaval,
-  gladiatrice, viking, samouraï, pharaonne, chevalier, vampire, androïde, champion du monde et L'Ombre. Chacun a sa manière de se battre ; le vaincre
+- **Légendes** : treize boss, chacun dans son monde avec son public : champion du monde (en tête de liste), mousquetaire, pirate, hors-la-loi, reine du carnaval,
+  gladiatrice, viking, samouraï, pharaonne, chevalier, vampire, androïde et L'Ombre. Chacun a sa manière de se battre ; le vaincre
   donne son trophée, et permet de l'incarner chez lui en partie rapide.
 - **Cinq salles** : salle d'armes, château, opéra, verrière, grande arène.
 

@@ -20,7 +20,7 @@ const PIC = {
 const vignette = (r, id) => { const y = Object.keys(RAYONS).filter((q) => q !== 'couleur').indexOf(r), x = RAYONS[r].findIndex((q) => q.id === id); return `background-position:${x / 15 * 100}% ${y / 3 * 100}%`; };
 const qui = (id) => castOf(id) || bossOf(id), lieu = (id) => (HALLS[id] || UNIVERS[id]).n, etoiles = (n) => `<span class="etoiles" aria-label="Difficulté ${n} sur 6">${'★'.repeat(n)}<i>${'★'.repeat(6 - n)}</i></span>`;
 /** Les affiches des Légendes, elles aussi photographiées d'avance : elles s'affichent d'un coup, le monde arrive derrière. */
-const affiche = (id) => `background-position:${BOSS.findIndex((f) => f.id === id) / (BOSS.length - 1) * 100}% 0`;
+const affiche = (id) => `background-position:${bossOf(id).vignette / (BOSS.length - 1) * 100}% 0`;
 /** Ce qu'une légende te laisse en partant. */
 const prixDe = (id) => Object.values(RAYONS).flat().filter((y) => y.won === id).at(-1).n;
 export const ecus = (n) => `<span class="or">${num(n)}${ECU}</span>`;
