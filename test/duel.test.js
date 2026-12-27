@@ -106,7 +106,7 @@ test('une parade vive l’ouvre, une parade tardive sauve sans plus ; le premier
   const fort = CAST.find((f) => f.id === 'corbeau'), [a] = joue(fort, 0.85), [b, ev] = joue(fort, 0.3), [c] = joue(FOES[0], 0.3); assert.equal(a.atoi, 'riposte'); assert.equal(b.atoi, ''); assert.ok(has(ev, 'repris') && !b.over); assert.equal(c.atoi, 'riposte');
 });
 test('le jeu suit ta forme : écraser le durcit, perdre le détend, et il reste jouable', () => {
-  assert.equal(forme(0, 5, 0), 2); assert.equal(forme(0, 5, 3), 1); assert.equal(forme(2, 5, 4), 2); assert.equal(forme(3, 2, 5), 1); assert.equal(forme(12, 5, 0), 12); assert.equal(forme(-5, 0, 5), -5); assert.equal(forme(undefined, 0, 5), -2);
+  assert.equal(forme(0, 5, 0), 3); assert.equal(forme(0, 5, 3), 1); assert.equal(forme(2, 5, 4), 2); assert.equal(forme(3, 2, 5), 1); assert.equal(forme(20, 5, 0), 20); assert.equal(forme(-5, 0, 5), -5); assert.equal(forme(undefined, 0, 5), -2);
   for (const f of CAST) { const d = durcir(f, 5), m = durcir(f, -3); assert.ok(d.dur > 0 && d.tell < f.tell && d.tempo[0] > 0); assert.ok(m.dur < 0 && m.tell > f.tell && m.trick >= 0); assert.deepEqual(durcir(f, 0), f); }
   const f = CAST.find((x) => x.id === 'odile'), gagne = (n) => Array.from({ length: 24 }, () => bout(durcir(f, n), bots.expert)).filter((x) => x.won).length; assert.ok(gagne(12) > 7, 'au plus dur, un expert gagne encore');
   const moyen = (n) => Array.from({ length: 24 }, () => bout(durcir(f, n), bots.moyen)).filter((x) => x.won).length; assert.ok(moyen(-4) > moyen(6) + 6);

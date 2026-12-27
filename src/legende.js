@@ -22,6 +22,8 @@ export class BossDuel extends Duel {
     this.emit('don', { id: this.base.id, don, debut: true, maitre: this.maitre, rage: this.rage, cran: don === 'gladiatrice' ? a : 0 });
   }
   tirage() { return [0, 1, 1, 2][Math.floor(this.rng() * 4)]; }
+  /** Ses étoiles se sentent : chacune la rend plus dure. */
+  get palier() { return this.calm ? 0 : 0.11 * ((this.base?.etoiles || 1) - 1); }
   get houle() { return this.don === 'pirate' ? this.base.houle ? this.base.houle() : Math.sin((this.horloge = (this.horloge || 0)) * 0.55) : 0; }
   /** Après la première des deux attaques jumelles, ce n'est pas encore à toi. */
   get open() { return super.open && !(this.double === 1); }
@@ -47,7 +49,7 @@ export class BossDuel extends Duel {
     if (don === 'tadeusz') {
       this.bruit = Math.max(0, this.bruit - dt * 0.7); this.calmeT = this.bruit > 0.25 ? 0 : this.calmeT + dt;
       if (this.bruit > 1.6 && this.gap < foe.reach + 1.2 && him.sword.grip > 0.6 && !him.plan && !(him.baisse > 0)) { this.bruit = 0.6; this.emit('don', { id: this.base.id, don, entend: true }); this.attack('fente', 0.8, 0); him.fake = false; return; }
-      if (this.calmeT > 0.5) this.ouvT -= dt * 0.75; else if (this.bruit > 0.5) this.ouvT += dt * 0.6;
+      if (this.calmeT > 0.5) this.ouvT -= dt * (0.75 - 0.5 * this.feu); else if (this.bruit > 0.5) this.ouvT += dt * 0.6;
     }
     if (don === 'pirate') { const r = this.houle; this.next += dt * (r > 0.3 ? 0.55 : r < -0.3 ? -0.7 : 0); }
     super.think(dt);

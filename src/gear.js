@@ -11,7 +11,7 @@ export const QUALITES = [
 /** Ce que tes qualités changent : jamais tes gestes, seulement ce que l'adversaire arrive à faire contre toi. */
 export function tune(f, q = {}) {
   const n = (k) => Math.min(13, q[k] || 0), dim = (v, k) => v * (1 - k);
-  return { ...f, tell: f.tell * (1 + 0.022 * n('oeil')), window: f.window * (1 + 0.02 * n('oeil')), solid: f.solid / (1 + 0.04 * n('poigne')), fer: f.fer.map((v) => dim(v, 0.022 * n('poigne'))), follow: dim(f.follow, 0.03 * n('doigte')), evade: dim(f.evade, 0.02 * n('doigte')),
+  return { ...f, tell: f.tell * (1 + 0.022 * n('oeil')), window: f.window * (1 + 0.006 * n('oeil')), solid: f.solid / (1 + 0.04 * n('poigne')), fer: f.fer.map((v) => dim(v, 0.022 * n('poigne'))), follow: dim(f.follow, 0.03 * n('doigte')), evade: dim(f.evade, 0.02 * n('doigte')),
     guard: dim(f.guard, 0.016 * n('detente')), react: f.react * (1 + 0.03 * n('detente')), recover: f.recover * (1 + 0.02 * n('calme')), punish: dim(f.punish, 0.03 * n('calme')) };
 }
 

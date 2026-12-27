@@ -4,10 +4,10 @@
 // nuance = part de ses attaques et de ses gardes hautes ou basses, fer = sa force lames liées [tenue, poussée], ruse = se dérobe quand tu pousses, lien = cherche ton fer, feinte = lève le bras sans partir, solid = poigne : ce qu'il encaisse avant que sa lame parte, dance / bounce = rythme des déplacements, tempo = pause entre deux initiatives.
 /** Après deux défaites de suite, il laisse un peu plus de temps ; la victoire remet tout à zéro. */
 export const soften = (f, lost = 0) => { const k = Math.min(3, Math.max(0, lost - 1)); return k ? { ...f, tell: f.tell * (1 + 0.1 * k), window: f.window * (1 + 0.12 * k), guard: f.guard * (1 - 0.07 * k), trick: f.trick * (1 - 0.25 * k), punish: f.punish * (1 - 0.15 * k) } : f; };
-/** Ta forme du moment, de -5 à 12 : une victoire écrasante la monte de deux crans, une victoire nette d'un, une défaite la redescend de deux. */
-export const forme = (n = 0, moi, lui) => Math.min(12, Math.max(-5, n + (moi > lui ? (moi - lui >= 4 ? 2 : moi - lui >= 2 ? 1 : 0) : -2)));
+/** Ta forme du moment, de -5 à 20 : une victoire écrasante la monte de trois crans, une victoire nette d'un, une défaite la redescend de deux. */
+export const forme = (n = 0, moi, lui) => Math.min(20, Math.max(-5, n + (moi > lui ? (moi - lui >= 4 ? 3 : moi - lui >= 2 ? 1 : 0) : -2)));
 /** Plus tu domines, moins on te laisse de temps ; en dessous de 0, on t'en rend. */
-export const durcir = (f, n = 0) => n ? { ...f, dur: (f.dur || 0) + 0.1 * n, tell: f.tell * (1 - 0.015 * n), tempo: f.tempo.map((v) => v * (1 - 0.04 * n)), trick: Math.max(0, f.trick + 0.02 * n) } : f;
+export const durcir = (f, n = 0) => n ? { ...f, dur: (f.dur || 0) + 0.1 * n, tell: f.tell * (1 - 0.012 * n), tempo: f.tempo.map((v) => v * (1 - 0.03 * n)), trick: Math.max(0, f.trick + 0.02 * n) } : f;
 /** La casaque de mousquetaire : longue, bleue, une croix d'argent. */
 export const TABARD = { gilet: { color: null, t: 0.022, neck: 99, lowK: -0.24, rough: 0.72, metal: '#e0b452', paint: 'c = uA; float cy = k-.52, cr = max(line(p.x,.0125)*(1.-edge(abs(cy)*uE.y-.105)), line(cy*uE.y,.0125)*(1.-edge(ax-.075))), tp = (1.-edge(length(vec2(ax-.075,cy*uE.y))-.02))+(1.-edge(length(vec2(p.x,abs(cy)*uE.y-.105))-.02)); c = mix(c, uW, clamp(cr+tp,0.,1.)); c = mix(c, uB, line(p.y-uE.x+uE.y*.2,.006));' } };
 export const FOES = [

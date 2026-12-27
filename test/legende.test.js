@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { jeu, AS } from './as.js';
 import assert from 'node:assert/strict';
 import { PISTE, NEAR } from '../src/duel.js';
 import { BOSS, bossOf } from '../src/boss.js';
@@ -39,6 +40,9 @@ test('Kaï suspend son bras, puis repart ; il ne reste jamais figé', () => {
 });
 test('Ysolde : le côté annoncé après l’éclat est toujours le vrai', () => {
   let n = 0, menti = 0; for (let k = 0; k < 40; k++) { let dit = 0; const d = new BossDuel(bossOf('ysolde'), (t, x) => { if (t === 'don' && x.eclat) { dit = x.eclat; n++; } if (t === 'change') dit = 0; }); let avant = ''; run(d, 7, () => { if (d.him.state === 'lunge' && avant === 'prep') { assert.ok(!d.flou, 'plus de reflet quand la lame part'); if (dit && d.him.line !== dit) menti++; } if (d.him.state === 'guard') dit = 0; avant = d.him.state; }); } assert.ok(n > 15, 'éclats : ' + n); console.log('éclats', n, 'changements après', menti);
+});
+test('un as en pleine forme doit se battre contre les grandes légendes', () => {
+  for (const id of ['tadeusz', 'ysolde', 'champion']) { let moi = 0, elle = 0; for (let i = 0; i < 8; i++) { const r = jeu(bossOf(id), { oeil: 6, poigne: 6, doigte: 6, detente: 6, calme: 6 }, 14, AS.as); moi += r.a; elle += r.b; } assert.ok(elle >= 10, `${id} : ${moi} à ${elle}`); assert.ok(moi >= 8, `${id} reste prenable : ${moi} à ${elle}`); }
 });
 test('équilibrage : chaque légende se bat, aucune n’est imprenable', () => {
   const N = +process.env.N || 24, q = { oeil: 4, poigne: 4, doigte: 4, detente: 4, calme: 4 }, L = process.env.PART ? BOSS.filter((_, i) => i % 3 === +process.env.PART) : BOSS, rows = L.map((f) => { const o = { nom: f.name, etoiles: f.etoiles }; for (const [n, b] of Object.entries(bots)) { const g = Array.from({ length: N }, () => bout(Object.assign(tune(f, n === 'bon' ? q : {}), { mise: (x) => tune(x, n === 'bon' ? q : {}) }), b, BossDuel)), sum = (k) => g.reduce((a, x) => a + (x[k] || 0), 0); o[n] = Math.round(g.filter((x) => x.won).length * 100 / N); if (n === 'bon') Object.assign(o, { sec: +(sum('t') / sum('n')).toFixed(1), parades: +(sum('par') / sum('n')).toFixed(2) }); } return o; });

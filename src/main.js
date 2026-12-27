@@ -175,7 +175,7 @@ function events(type, x = {}) {
   else if (type === 'pique') { sfx.whoosh(0.35); punch = Math.max(punch, 0.6); hero.springs.lean.v += 4; }
   else if (type === 'repris') call('Un peu tard', 0.5);
   else if (type === 'missed') { if (!x.parried) call('Trop court', 0.5); }
-  else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'degage') { buzz(12); punch = 0.4; hero.springs.yaw.v -= x.line * 3; } }
+  else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'change') { glint.userData.t = -0.1; foe.springs.yaw.v += x.line * 1.5; } if (type === 'degage') { buzz(12); punch = 0.4; hero.springs.yaw.v -= x.line * 3; } }
   else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.07; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
   else if (type === 'parried') { call('Paré', 0.5); const n = store.get().fermee || 0; if (n < 3) { store.set({ fermee: n + 1 }); info('Garde fermée. Attends que sa lame baisse.'); after(1.6, () => info('')); } }
   else if (type === 'foeShort') { call('Esquivé !', 0.6); sfx.open(); slowmo([0.12, 0.12]); }
