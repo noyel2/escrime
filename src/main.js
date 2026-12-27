@@ -302,6 +302,7 @@ const aimKeys = () => { const [x, y] = arrows(); steer(x, !!x, x ? y : null); if
 thumb($('#c'), {
   stick(walk, hand, p, high) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p, high); },
   keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && duel.open && (duel.him.state === 'parried' || duel.me.hot > 0) && duel.me.state !== 'lunge',
+  haut: () => fighting() && duel.haut(),
   moment: () => fighting() && duel.slowT > 0,
   dash, tap: strike, press(on) { coiled = on && mode === 'fight'; },
 });
@@ -310,6 +311,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat || !duel || mode === 'menu' || mode === 'end' || e.target.closest?.('button')) return;
   keys.add(e.code); if (e.code === 'Space') strike(); else if (!e.code.startsWith('Arrow')) return;
   else if (arrows()[0] && e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') aimKeys();
+  else if (e.code === 'ArrowUp' && duel.slowT > 0) duel.haut();
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') aimKeys(); else { const n = performance.now(); if (press[0] === e.code && n - press[1] < 260 || e.code === 'ArrowDown' && duel.slowT > 0) dash(e.code === 'ArrowUp' ? 1 : -1); press = [e.code, n]; }
   e.preventDefault();
 });
@@ -370,7 +372,18 @@ function playback() {
   const t = Math.min(reel.to, reel.from + reel.t * (reel.to - reel.from) / 2.3); let i = tape.findIndex((x) => x.t >= t); if (i < 1) i = i < 0 ? tape.length - 1 : 1;
   const a = tape[i - 1], b = tape[i], k = clamp((t - a.t) / (b.t - a.t || 1), 0, 1); hero.replay(a.h, b.h, k); foe.replay(a.f, b.f, k); hero.root.updateMatrixWorld(true); foe.root.updateMatrixWorld(true);
 }
-let lean = 0, tight = 0, nearT = 0;
+let lean = 0, tight = 0, nearT = 0, filme = false;
+/** Six façons de filmer sa lame qui arrive, jamais deux fois de suite la même. Toutes gardent la gauche à gauche et la droite à droite. */
+const CADRES = [
+  { y: 1.88, z: 0.1, ly: 1.1, lz: 1.4, fov: 80, dy: 0, dz: 0.1, roll: 0 },               // à travers ton masque
+  { y: 2.5, z: 0.12, ly: 0.9, lz: 1.35, fov: 70, dy: -0.18, dz: 0.05, roll: 0 },         // d'en haut
+  { y: 1.78, z: 0.06, ly: 1.16, lz: 1.5, fov: 96, dy: 0.04, dz: 0.16, roll: 0, df: -26 },  // de loin, puis l'image fonce vers le fer
+  { y: 1.8, z: 0.28, ly: 1.12, lz: 1.5, fov: 68, dy: 0, dz: 0.12, roll: 0 },             // tout contre le fer
+  { y: 1.95, z: 0.05, ly: 1.08, lz: 1.4, fov: 80, dy: -0.12, dz: 0.12, roll: 0.2 },      // l'image bascule du côté du coup
+  { y: 1.6, z: 0.16, ly: 1.2, lz: 1.5, fov: 86, dy: -0.08, dz: 0.1, roll: -0.12, x: -0.08 },   // à hauteur de garde : il te domine
+];
+const plan = { n: 0, t: 0, cadre: CADRES[0], roll: 0 };
+function choisir() { const l = [0, 1, 2, 3, 4, 5].filter((n) => n !== plan.n && !(duel.him.haut && (n === 1 || n === 3))); plan.n = plan.force ?? l[Math.floor(Math.random() * l.length)]; plan.t = 0; plan.cadre = CADRES[plan.n]; plan.roll = plan.cadre.roll * duel.him.line; }
 function shoot(dt, time) {
   const tall = innerHeight > innerWidth, e = V(), l = V(); let fov = tall ? 50 : 40, k = 7;
   if (reel) {
@@ -395,9 +408,10 @@ function shoot(dt, time) {
     // Le moment de vérité : l'œil vient se placer derrière ta garde. Les deux lames, en grand, et le côté d'où vient la sienne
     near = ease(near, duel.slowT > 0 ? 1 : duel.him.lu && duel.threat || nearT > 0 ? 0.8 : 0, duel.slowT > 0 ? 13 : 7, dt); nearT = duel.slowT > 0 ? 0.22 : nearT - dt;
     tight = ease(tight, duel.bind ? 1 : mode === 'fight' && !duel.over && duel.him.state === 'parried' ? 0.6 : duel.face && mode === 'fight' ? 0.55 : 0, 7, dt); fov -= 8 * tight; if (duel.bind) e.x += duel.bind.s * duel.bind.k * 0.12;
+    if (duel.slowT > 0 && !filme) choisir(); filme = duel.slowT > 0; if (filme) plan.t += dt;
     if (near > 0.01) {
       // Droit devant, sans suivre sa lame : à gauche de l'image elle vient de gauche, à droite elle vient de droite
-      e.lerp(V(0, tall ? 1.88 : 1.7, hz + 0.1), near); l.lerp(V(0, tall ? 1.1 : 1.16, hz + 1.4), near); fov += ((tall ? 80 : 54) - fov) * near; k = 11 + 8 * near;
+      const c = plan.cadre, q = 1 - Math.exp(-1.6 * plan.t); e.lerp(V((c.x || 0) * duel.him.line, c.y + c.dy * q, hz + c.z + c.dz * q), near); l.lerp(V(0, c.ly, hz + c.lz), near); fov += (c.fov + (c.df || 0) * q - (tall ? 0 : 26) - fov) * near; k = 11 + 8 * near;
     }
     if (duel.over && lastTouch && mode === 'fight') { e.x -= 0.5 * smooth(0.1, 0.9, overT); fov -= 4;
       // Ta touche : la caméra glisse sur le côté et te montre, toi
@@ -408,7 +422,7 @@ function shoot(dt, time) {
   hero.head.visible = !(near > 0.12 && eye.z > hero.root.position.z - 0.75) || mode !== 'fight';      // on regarde par son masque : il s'efface
   camera.position.copy(eye); kickX = ease(kickX, 0, 11, dt); punch = ease(punch, 0, 6, dt); if (!still && !reel) camera.position.x -= kickX; shake = ease(shake, 0, 9, dt);
   if (!still && shake > 0.02) camera.position.add(V((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
-  camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14 + world.roulis * 0.035), !still && !reel && duel && camera.rotateX(-(duel.houle ?? 0) * 0.045); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14 + plan.roll * near + world.roulis * 0.035), !still && !reel && duel && camera.rotateX(-(duel.houle ?? 0) * 0.045); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 
 // --- Calque 2D : on lit les lames, et une aide discrète montre le geste ------
@@ -416,7 +430,7 @@ const ghost = { t: 0, k: 0, key: '', side: 0 };
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
-  const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu)) return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && h.t > h.dur * 0.25) return h.line;
+  const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu)) return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && h.t > h.dur * 0.25) return h.haut ? 'haut' : h.line;
   return duel.open && duel.me.hot > 0 || duel.faille && duel.gap < REACH + 0.6 && duel.me.state === 'guard' ? 'tape' : 0;
 }
 /** Un doigt fantôme : il glisse du bon côté, ou bat sur place quand il faut taper. */
@@ -427,7 +441,9 @@ function helper(dt, u) {
   const run = 150 * u, m = run / 2 + 16 * u, x = Math.max(m, Math.min(innerWidth - m, stick ? stick[0] : innerWidth / 2)), y = stick ? Math.max(innerHeight * 0.45, stick[1] - 74 * u) : innerHeight * 0.72, tape = ghost.side === 'tape', q = still ? 0.6 : (ghost.t / (tape ? 0.55 : 0.75)) % 1;
   const glow = (c, b) => { g.shadowColor = c; g.shadowBlur = b * u * fxr; };
   const ball = (px, r, a) => { g.globalAlpha = a * ghost.k; g.fillStyle = '#fff'; for (const [c, b] of [['rgba(8,10,26,.8)', 7], ['rgba(190,215,255,1)', 14]]) { glow(c, b); g.beginPath(); g.arc(px, y, r, 0, 7); g.fill(); } glow('transparent', 0); };
-  if (tape) { g.beginPath(); g.arc(x, y, (9 + 20 * q) * u, 0, 7); g.globalAlpha = (1 - q) * 0.9 * ghost.k; glow('rgba(190,215,255,.9)', 8); stroke('#fff', 2 * u); ball(x, (still ? 8 : 7.5 + 1.5 * Math.cos(q * 6.283)) * u, 1); }
+  if (ghost.side === 'haut') {
+    const e = 1 - (1 - Math.min(1, q * 1.4)) ** 3, y0 = y + 50 * u, y1 = y0 - 110 * u * e, gr = g.createLinearGradient(x, y0, x, y1 - 1); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, '#fff'); g.globalAlpha = Math.min(1, (1 - q) * 8) * ghost.k; g.lineCap = 'round'; glow('rgba(190,215,255,1)', 10); g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); stroke(gr, 4.5 * u); g.beginPath(); g.arc(x, y1, 7.5 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); glow('transparent', 0);
+  } else if (tape) { g.beginPath(); g.arc(x, y, (9 + 20 * q) * u, 0, 7); g.globalAlpha = (1 - q) * 0.9 * ghost.k; glow('rgba(190,215,255,.9)', 8); stroke('#fff', 2 * u); ball(x, (still ? 8 : 7.5 + 1.5 * Math.cos(q * 6.283)) * u, 1); }
   else {
     const s = ghost.side, e = 1 - (1 - Math.min(1, q * 1.4)) ** 3, x0 = x - s * run / 2, px = x0 + s * run * e, tail = px - s * Math.min(run * e, 120 * u), a = Math.min(1, (1 - q) * 8) * (duel.me.gx === s ? 0.55 : 1);   // la lame y est : il s'efface à moitié
     const gr = g.createLinearGradient(tail, y, px, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, '#fff');
@@ -449,29 +465,29 @@ function touche(q, [x, y], mine, u) {
   const l = W * (0.25 + 0.6 * Math.sqrt(q)); for (const [w, o] of [[7 * u, 0.22], [1.6 * u, 0.95]]) { const s = g.createLinearGradient(x - l, 0, x + l, 0); s.addColorStop(0, 'rgba(255,240,215,0)'); s.addColorStop(0.5, `rgba(255,248,235,${o * a})`); s.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = s; g.fillRect(x - l, y - w * (1 - q) / 2, 2 * l, w * (1 - q)); }
   g.restore();
 }
-/** Où mettre sa lame : une lame de lumière part de la tienne et vient barrer la sienne. Et le bord de l'écran s'éclaire du côté d'où ça vient. */
-function lecture(u) {
-  const W = innerWidth, H = innerHeight, s = duel.him.line, x = s > 0 ? W : 0, gr = g.createLinearGradient(x, 0, x - s * W * 0.42, 0); gr.addColorStop(0, `rgba(255,140,70,${0.34 * veil})`); gr.addColorStop(1, 'rgba(255,140,70,0)'); g.fillStyle = gr; g.fillRect(0, H * 0.075, W, H * 0.85);
-  if (!aided || duel.me.gx === s && duel.sure) return;
-  const [h1, t1] = duel.garde, { h: h0, t: t0 } = duel.me.sword, q = still ? 1 : (ghost.t / 0.75) % 1, e = 1 - (1 - Math.min(1, q * 1.4)) ** 3, at = (k) => [toScreen(spot(h0.map((v, i) => v + (h1[i] - v) * k))), toScreen(spot(t0.map((v, i) => v + (t1[i] - v) * k)))], a = Math.min(1, (1 - q) * 6 + (still ? 1 : 0)) * veil;
-  for (let i = 1; i < 7; i++) { const [m, n] = at(Math.max(0, e - 0.075 * i * (1 - 0.6 * q))); g.globalAlpha = a * 0.3 * (1 - i / 7); g.beginPath(); g.moveTo(...m); g.lineTo(...n); stroke('#a9ccff', 3 * u); }
-  const [m, n] = at(e); g.globalAlpha = a; g.shadowColor = 'rgba(90,150,255,1)'; g.shadowBlur = 14 * u * fxr; for (const w of [6, 2.5]) { g.beginPath(); g.moveTo(...m); g.lineTo(...n); stroke(w > 3 ? 'rgba(130,180,255,.6)' : '#fff', w * u); } g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
+/** Le bord de l'écran rougeoie du côté d'où vient le coup. */
+function danger() {
+  const W = innerWidth, H = innerHeight, h = duel.him, x = h.line > 0 ? W : 0, gr = h.haut ? g.createLinearGradient(0, 0, 0, H * 0.36) : g.createLinearGradient(x, 0, x - h.line * W * 0.45, 0);
+  gr.addColorStop(0, `rgba(255,80,45,${0.38 * veil})`); gr.addColorStop(1, 'rgba(255,80,45,0)'); g.fillStyle = gr; g.fillRect(0, H * 0.075, W, H * 0.85);
+}
+/** Une lame qui luit, plus large là où elle est plus proche de l'œil. */
+function lueur(f, halo, coeur, k, u) {
+  const w = f.handR.matrixWorld, pts = []; for (let i = 1; i <= 14; i++) { const v = V(0, 0, 0.08 + (BLADE - 0.08) * i / 14).applyMatrix4(w), d = -v.clone().applyMatrix4(camera.matrixWorldInverse).z; if (d < 0.14) break; pts.push([...toScreen(v), clamp(5.2 / d, 2.6, 13) * u * (1 - 0.35 * i / 14)]); }
+  if (pts.length < 2) return; g.globalAlpha = veil * k; g.lineCap = 'round';
+  for (const [m, c, blur] of [[1.5, `rgba(${halo},.4)`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
+  g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
 function overlay(dt, now) {
   if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.p), flash.mine, u);
-  veil = ease(veil, fight && duel.slowT > 0 ? 1 : 0, 26, dt);
+  veil = ease(veil, !fight ? 0 : duel.slowT > 0 ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
   if (veil > 0.02) {                                        // le ralenti se voit : deux bandes noires, l'image se vide de ses couleurs
     const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);
     if (duel.slowT > 0) { const k = duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
-  if (veil > 0.02 && duel.slowT > 0) { lecture(u);                      // sa lame s'allume : c'est elle qu'il faut lire
-    const w = foe.handR.matrixWorld, a = toScreen(V(0, 0, 0.1).applyMatrix4(w)), z = [];
-    for (let i = 10; i > 0; i--) { const v = V(0, 0, BLADE * i / 10).applyMatrix4(w); if (v.clone().applyMatrix4(camera.matrixWorldInverse).z < -0.12) { z.push(...toScreen(v)); break; } }
-    if (z.length) { const gr = g.createLinearGradient(...a, ...z); gr.addColorStop(0, 'rgba(255,170,120,.15)'); gr.addColorStop(1, 'rgba(255,214,170,.95)'); g.globalAlpha = veil; g.shadowColor = 'rgba(255,120,60,.95)'; g.shadowBlur = 16 * u * fxr; for (const q of [7, 3]) { g.beginPath(); g.moveTo(...a); g.lineTo(...z); stroke(gr, q * u); } g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1; }
-  }
+  if (veil > 0.02 && fight && duel.him.state === 'lunge') { if (duel.slowT > 0) danger(); lueur(hero, '90,160,255', '225,240,255', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
   helper(dt, u);
   if (!fight) return;
   if (stick) { g.beginPath(); g.arc(stick[0], stick[1], 30 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.28)'; g.fill(); stroke('rgba(255,255,255,.85)', 3 * u); }
@@ -517,7 +533,7 @@ function advance(real, now) {
   for (const t of trails) t.update(dt);
 }
 resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a'); trails.push(foeTrail); calmBody(hero);
-if (import.meta.env.DEV || location.hash === '#test') window.__game = { cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
+if (import.meta.env.DEV || location.hash === '#test') window.__game = { plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   pas(dt) { manual = true; if (sync && mode === 'menu') settle(); advance(dt, last += dt * 1000); },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
 await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));

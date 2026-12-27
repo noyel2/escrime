@@ -59,7 +59,7 @@ export class BossDuel extends Duel {
     this.age = (this.age || 0) + dt;
     if (this.don === 'pirate' && !this.over) {
       this.horloge = (this.horloge || 0) + dt; const { me, him } = this, r = this.houle; this.foe.guard = (this.garde0 ??= this.base.id === 'pirate' ? this.base.guard : this.foe.guard) * (1 - 0.22 * r);
-      if (!this.bind && !this.calm) { me.z = clamp(me.z + r * 0.36 * dt, Math.min(me.z, -PISTE + 0.4), Math.max(me.z, him.z - NEAR - 0.2)); if (him.state !== 'lunge') him.z = clamp(him.z + r * 0.16 * dt, me.z + NEAR, Math.max(him.z, PISTE - 0.6)); }
+      if (!this.bind && !this.calm) { if (me.state !== 'lunge') me.z = clamp(me.z + r * 0.36 * dt, Math.min(me.z, -PISTE + 0.4), Math.max(me.z, him.z - NEAR - 0.2)); if (him.state !== 'lunge' && me.state !== 'lunge') him.z = clamp(him.z + r * 0.16 * dt, me.z + NEAR, Math.max(him.z, PISTE - 0.6)); }
     } else this.garde0 = undefined;
     super.step(dt); if (this.over && this.nuit) this.jour();
   }

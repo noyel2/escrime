@@ -76,3 +76,9 @@ test('équilibrage : lire les lames paie, marteler ne paie pas', () => {
   for (const x of rows) assert.ok(x.bon > 60, x.nom + ' : un bon joueur gagne');
   for (const x of rows.slice(2)) { assert.ok(x.fonceur < 50, x.nom + ' : foncer'); assert.ok(x.balayeur < 82 && x.balayeur < x.bon - 10, x.nom + ' : marteler'); }
 });
+
+test('le coup de haut : lever la lame pare, aller vers sa lame aussi ; lever contre un coup de côté est une erreur', () => {
+  const coup = (haut, geste) => { const [d, ev] = make(); at(d, 2.5); d.me.gx = -1; run(d, 0.2); d.attack('fente', 1, 1, 0); if (haut) Object.assign(d.him, { haut: true, hiW: 0.95, want: 0.12 }); until(d, () => d.slowT > 0); run(d, 0.2); geste(d); run(d, 1.2); return ev; };
+  assert.ok(has(coup(true, (d) => d.haut()), 'parade'), 'lever pare'); assert.ok(has(coup(true, (d) => hold(d, 1)), 'parade'), 'de côté aussi');
+  const ev = coup(false, (d) => d.haut()); assert.ok(has(ev, 'faux')); const [d] = make(); assert.equal(d.haut(), false, 'hors du moment, rien');
+});
