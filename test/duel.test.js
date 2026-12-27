@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Duel, REACH, TOUCHES, PISTE } from '../src/duel.js';
 import { BLADE, Sword, cross, closest, len, sub } from '../src/steel.js';
 import { FOES, CAST, soften } from '../src/foes.js';
+import { bots, bout } from './bots.js';
 
 const make = (o = {}, rng = () => 0.5) => { const ev = [], d = new Duel({ ...FOES[2], chain: 0, trick: 0, slip: 0, follow: 0, ...o }, (t, x) => ev.push([t, x || {}]), rng); d.calm = true; d.guard = 0; return [d, ev]; };
 const at = (d, gap) => { d.me.z = -gap / 2; d.him.z = gap / 2; run(d, 0.25); };
@@ -57,25 +58,6 @@ test('un seul ralenti, net, espacé, que le premier geste interrompt', () => {
   let slow = 0, all = 0; for (const f of CAST) { const q = new Duel(f, (t, x) => { slow += t === 'slow' && x.on; }); for (let k = 0; k < 3600; k++) { q.tick(1 / 60); all += q.slowT > 0; if (q.over) q.enGarde(); } } assert.ok(all / (3600 * CAST.length) < 0.33, 'part du temps ralentie ' + all / (3600 * CAST.length));
 });
 
-// Quatre joueurs simulés : ils ne voient que ce qu'on voit à l'écran, les lames, et n'ont qu'un pouce
-const bots = { debutant: { react: [0.4, 0.8], right: 0.72, every: [0.7, 1.6], pass: 0.1, derobe: 0.15, presse: 0.5 }, bon: { react: [0.24, 0.42], right: 0.93, every: [0.4, 1], pass: 0.75, derobe: 0.8, presse: 0.25 }, fonceur: { mash: (d) => d.lunge(), every: [0.12, 0.2] }, balayeur: { mash: (d, r, k) => (r < 0.75 ? hold(d, k % 2 ? 1 : -1) : d.lunge()), every: [0.1, 0.16] } };
-function bout(foe, bot) {
-  const d = new Duel(foe), R = Math.random, rnd = ([a, b]) => a + R() * (b - a), st = { n: 0, ex: 0, par: 0, dbl: 0 }; let t = 0, next = 0.4, seen = '', act = null, k = 0, rel = 0, slip = 0;
-  d.emit = (e, x) => { if (e === 'delie') { st[x.how] = (st[x.how] || 0) + 1; if (!bot.mash && ['gagne', 'derobe'].includes(x.how)) act = [t + rnd(bot.react) * 0.6, () => { hold(d, 0); d.lunge(); }]; } if (e === 'lien') st.lien = (st.lien || 0) + 1; if (e === 'pousse' && !bot.mash && R() < bot.derobe) slip = t + rnd(bot.react); if (e === 'touch') { st.n++; st.ex += x.n; st.dbl += x.me && x.him; } if (e === 'parade') { st.par++; if (!bot.mash && R() < bot.right) if (R() > (bot.presse ?? 0)) act = [t + rnd(bot.react) * 0.6, () => { hold(d, 0); d.lunge(); }]; else rel = t + 0.6; } };
-  while (t < 300) {
-    if (d.over) { if (Math.max(...d.score) >= TOUCHES) break; d.enGarde(); next = t + 0.4; seen = ''; act = null; }
-    if (bot.mash) { if (t > next) { bot.mash(d, R(), k++); next = t + rnd(bot.every); } }
-    else if (d.bind) { act = null; rel = t + 0.05; hold(d, slip && t > slip ? -d.bind.s : d.bind.s); }
-    else {
-      slip = 0; const h = d.him, key = h.state === 'lunge' || h.state === 'prep' ? 'a' + h.line : d.me.state === 'lunge' && h.plan?.on ? 'g' + d.me.line : '';
-      if (key !== seen) { if (rel > 1e8 && key[0] !== 'a') rel = t + 0.05; seen = key; if (key[0] === 'a') { const s = h.line * (R() < bot.right ? 1 : -1); act = [t + rnd(bot.react), () => { hold(d, s); if (bot.right > 0.9 && Math.abs(h.hi) > 0.3) { d.input.high = Math.sign(h.hi) * 0.8; d.input.blade = true; } rel = 1e9; }]; } else if (key[0] === 'g' && R() < bot.pass) { const s = -d.me.line; act = [t + rnd(bot.react) * 0.6, () => { hold(d, s); rel = t + 0.25; }]; } }
-      if (act && t >= act[0]) { act[1](); act = null; next = Math.max(next, t + 0.4); } else if (!act && !key && t > next) { if (R() < 0.45) { hold(d, -d.me.gx); rel = t + (R() < 0.6 ? 0.45 : 0.12); } else if (d.gap < REACH + 0.6 || R() < 0.4) d.lunge(); next = t + rnd(bot.every); }
-      if (rel && t > rel) { d.input.held = d.input.blade = false; rel = 0; }
-    }
-    d.tick(1 / 60); t += 1 / 60;
-  }
-  return { won: d.score[0] > d.score[1], t, ...st };
-}
 test('équilibrage : lire les lames paie, marteler ne paie pas', () => {
   const N = +process.env.N || 60, LIST = process.env.SOLO ? CAST.filter((_, i) => i % 2 === +process.env.SOLO % 2) : FOES, rows = LIST.map((f) => { const o = { nom: f.name }; for (const [n, b] of Object.entries(bots)) { const g = Array.from({ length: N }, () => bout(f, b)), sum = (k) => g.reduce((a, x) => a + (x[k] || 0), 0); o[n] = Math.round(g.filter((x) => x.won).length * 100 / N); if (n === 'bon') Object.assign(o, { secParTouche: +(sum('t') / sum('n')).toFixed(1), chocs: +(sum('ex') / sum('n')).toFixed(1), parades: +(sum('par') / sum('n')).toFixed(2), doubles: +(sum('dbl') / sum('n')).toFixed(2), liens: +(sum('lien') / sum('n')).toFixed(2), gagnes: +((sum('gagne') + sum('derobe')) / sum('lien')).toFixed(2), perdus: +((sum('perdu') + sum('ruse')) / sum('lien')).toFixed(2) }); } return o; });
   console.table(rows); if (process.env.SOLO) return;

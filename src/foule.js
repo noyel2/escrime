@@ -40,7 +40,10 @@ function silhouette(o) {
 const SKIN = ['#f3c4a2', '#e8ac86', '#d18f64', '#a96a42', '#7c4a2d', '#f7d3b8'], HAIR = ['#2a1c17', '#4b2f20', '#7a4a28', '#c98b43', '#e3c07a', '#1c1a22', '#a33d20', '#c9c4bd'];
 const once = new Map(), forme = (o) => { const k = JSON.stringify(o.f); let g = once.get(k); if (!g) once.set(k, g = silhouette(o.f)); return g; };
 /** Les silhouettes d'un monde se préparent une par une, sans coincer l'écran. */
-export const formes = (l) => l.map((t) => () => forme(t));
+export const formes = (l) => l.map((t) => forme(t));
+/** Les mêmes, à plat, pour voyager d'un cœur à l'autre. */
+export const plier = (l) => l.map((t) => { const g = forme(t); return [JSON.stringify(t.f), g.index.array, Object.fromEntries(Object.entries(g.attributes).map(([n, a]) => [n, [a.array, a.itemSize]]))]; });
+export const deplier = (l) => l.forEach(([k, i, a]) => { if (once.has(k)) return; const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(i, 1)); for (const n in a) g.setAttribute(n, new THREE.BufferAttribute(...a[n])); once.set(k, g); });
 /** types : [{ f : silhouette, haut, bas, coiffe : teintes, peau, cheveux, n : poids }] ; places : [{ x, y, z, a, s }]. */
 export function foule(root, types, places, rnd, small) {
   const pick = (a) => a[Math.floor(rnd() * a.length)], total = types.reduce((q, t) => q + (t.n || 1), 0), by = types.map(() => []); if (small) places = places.filter((p, i) => p.vip || i % 6 !== 5);

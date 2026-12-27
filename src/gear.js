@@ -1,5 +1,8 @@
 // La boutique. Une épée aide un peu à l'escrime ; une tenue ou un masque, c'est de l'allure : le public paie pour la voir (prime en %).
 import { TABARD } from './foes.js';
+import { BOSS } from './boss.js';
+
+const du = (id) => { const f = BOSS.find((x) => x.id === id); return { won: id, how: `Bats ${f.name}`, look: f.look }; };
 
 export const QUALITES = [
   ['oeil', 'Œil', 'Tu vois partir ses attaques plus tôt'], ['poigne', 'Poigne', 'Ton fer ébranle le sien'], ['doigte', 'Doigté', 'Tes changements de côté le trompent'],
@@ -22,6 +25,7 @@ export const EPEES = [
   { id: 'rapiere', n: 'Rapière de Tolède', p: 3800, q: { poigne: 2, detente: 2 }, sword: { kind: 'branches', cup: '#b9bec8', grip: '#3a1a16' } },
   { id: 'cygne', n: 'Le Cygne', p: 6000, q: { calme: 3, oeil: 2 }, sword: { kind: 'ajouree', cup: '#fbf7ee', rim: '#e0b452', grip: '#f3ede0' } },
   { id: 'excellence', n: 'Lame des rois', p: 0, won: 'M', how: 'Gagne le Championnat du monde', q: { oeil: 2, poigne: 2, detente: 2 }, sword: { kind: 'branches', cup: '#f2c14a', rim: '#fff1c4', grip: '#1c2038', blade: '#fff3d6' } },
+  ...[['sabre', 'Sabre d’abordage', 'pirate', { detente: 3, poigne: 1 }], ['croisee', 'Lame du tournoi', 'chevalier', { poigne: 4, calme: 1 }], ['katana', 'Lame du temple', 'samourai', { oeil: 3, detente: 2 }], ['plasma', 'Fleuret de lumière', 'astronaute', { doigte: 3, oeil: 3 }]].map(([id, n, b, q]) => { const { look, ...x } = du(b); return { id, n, p: 0, q, sword: look.sword, ...x }; }),
 ];
 const BAND = 'c = mix(c, uB, line(u+.035,.009));';
 export const TENUES = [
@@ -33,8 +37,9 @@ export const TENUES = [
   { id: 'eclair', n: 'L’éclair', p: 1100, b: 11, dress: { cut: 'eclair', glove: '#1f2430', shoe: '#1f2430', breeches: '#1f2430' } },
   { id: 'marine', n: 'Officier', p: 1600, b: 14, dress: { cut: 'galon', jacket: '#22305a', sock: '#22305a', shoe: '#1b2440', band: BAND, print: 'uB' }, trim: '#e0b452' },
   { id: 'arlequin', n: 'Arlequin', p: 2300, b: 17, dress: { cut: 'arlequin', band: BAND } },
-  { id: 'mousquetaire', n: 'Mousquetaire', p: 3400, b: 21, dress: { ...TABARD, breeches: '#4a3a34', sock: '#f6efe2', shoe: '#3a261c', glove: '#7a4a2c', gaunt: '#7a4a2c' }, trim: '#d8b04a' },
+  { id: 'mousquetaire', n: 'Mousquetaire', p: 3400, b: 21, dress: { ...TABARD, breeches: '#4a3a34', sock: '#f6efe2', shoe: '#3a261c', glove: '#7a4a2c', gaunt: '#7a4a2c' }, trim: '#d8b04a', cape: { kind: 'cape', len: 0.96, wide: 1.02, lining: '#f6efe2', trim: '#d8b04a' } },
   { id: 'nocturne', n: 'Nocturne', p: 5200, b: 26, dress: { cut: 'galon', jacket: '#191a21', breeches: '#191a21', sock: '#191a21', shoe: '#101116', glove: '#101116', band: BAND, print: 'uB' }, trim: '#d8b04a' },
+  { id: 'ombre', n: 'L’étoffe de l’Ombre', p: 0, b: 31, dress: { cut: 'galon', jacket: '#12131a', breeches: '#12131a', sock: '#0d0e14', shoe: '#0b0c11', glove: '#0b0c11', gaunt: '#12131a', sole: '#9fb4ff', band: BAND, print: 'uB' }, trim: '#9fb4ff', cape: { kind: 'cape', len: 1.1, wide: 1.04, color: '#0f1017', lining: '#28304e', haillon: 1, folds: 7.5, soft: 0.7 }, ...(({ won, how }) => ({ won, how }))(du('ombre')) },
   { id: 'or', n: 'Numéro un', p: 0, won: 'rang1', how: 'Deviens numéro un mondial', b: 35, dress: { cut: 'galon', jacket: '#f3ead4', breeches: '#f3ead4', sock: '#e0b452', shoe: '#f3ead4', sole: '#e0b452', glove: '#e0b452', gaunt: '#e0b452', print: 'uB', band: 'c = mix(c, uW, line(u+.035,.009));' }, trim: '#d89c2a' },
 ];
 export const MASQUES = [
@@ -51,8 +56,16 @@ export const MASQUES = [
   { id: 'maitre', n: 'Croix du maître', p: 0, won: 'anselme', how: 'Bats Anselme en tournoi', b: 24, mask: { motif: 'croix', color: '#d8a845', mesh: '#23262f', shell: '#20283f', bib: '#20283f' } },
   { id: 'corbeau', n: 'Le Corbeau', p: 0, won: 'corbeau', how: 'Bats Le Corbeau en tournoi', b: 30, mask: { motif: 'corbeau', color: '#c21a32', mesh: '#0e0f14', shell: '#14151b', bib: '#14151b' } },
 ];
+/** Les coiffes : les trophées des Légendes, et trois qu'on trouve chez le chapelier. */
+export const COIFFES = [
+  { id: 'nue', n: 'Sans coiffe', p: 0, b: 0 },
+  { id: 'capuche', n: 'Capuche', p: 600, b: 4, hat: { k: 'capuche', c: '#4a4e5c', c2: '#c9ccd6' } },
+  { id: 'feutre', n: 'Feutre noir', p: 1400, b: 8, hat: { k: 'feutre', c: '#17181f', c2: '#c9ccd6', c3: '#d3202f', c5: '#d3202f' } },
+  { id: 'gibus', n: 'Haut-de-forme', p: 2600, b: 12, hat: { k: 'haut', c: '#1c1d26', c2: '#e0b452', c3: '#e0b452' } },
+  ...[['mousquetaire', 'Chapeau à plume', 8], ['pirate', 'Tricorne', 9], ['cowboy', 'Stetson', 9], ['venitienne', 'Coiffe de bal', 11], ['gladiatrice', 'Casque d’arène', 11], ['viking', 'Casque à cornes', 13], ['samourai', 'Kabuto', 13], ['pharaonne', 'Némès', 13], ['chevalier', 'Heaume', 14], ['vampire', 'Chapeau du Comte', 17], ['astronaute', 'Bulle', 17], ['ombre', 'Capuche de l’Ombre', 22]].map(([b, n, bonus]) => { const { look, ...x } = du(b); return { id: b, n, p: 0, b: bonus, hat: look.hat, ...x }; }),
+];
 export const COULEURS = [['Bleu', '#2563eb', '#142a63'], ['Rouge', '#d3202f', '#5e0f18'], ['Vert', '#159a5b', '#0a4428'], ['Or', '#e6a417', '#4a3410'], ['Violet', '#7c43d0', '#371a66'], ['Rose', '#e84f92', '#6e1a40'], ['Orange', '#ee6a1f', '#6a2a0a'], ['Turquoise', '#12a3a8', '#084a4e'], ['Ardoise', '#4a5670', '#1c2230'], ['Noir', '#1d1f28', '#c9ccd6']];
-export const RAYONS = { epees: EPEES, tenues: TENUES, masques: MASQUES };
+export const RAYONS = { epees: EPEES, tenues: TENUES, masques: MASQUES, coiffes: COIFFES };
 export const item = (rayon, id) => RAYONS[rayon].find((x) => x.id === id) || RAYONS[rayon][0];
 
 /** Quatre silhouettes. Mêmes longueurs de bras et de jambes : l'escrime ne change pas avec elles. */
@@ -68,6 +81,6 @@ export const TEINTES = ['#17131a', '#4a2c1c', '#8a5a30', '#d3a24a', '#b5491f', '
 
 /** Le modèle de ton escrimeur, d'après ce qu'il porte. */
 export function lookOf(c) {
-  const t = item('tenues', c.eq.tenues), m = item('masques', c.eq.masques), e = item('epees', c.eq.epees), [, color, dark] = COULEURS[c.eq.couleur] || COULEURS[0], b = CORPS[c.corps] || CORPS[0];
-  return { build: b.build, femme: b.femme, skin: PEAUX[c.peau] || PEAUX[1], hair: TEINTES[c.teinte] || TEINTES[1], style: c.coiffe || 'meche', brow: 1.05, color, trim: t.trim || dark, eye: '#5a3a22', back: 'FRA', mask: m.mask, dress: { sole: color, ...t.dress }, sword: e.sword };
+  const t = item('tenues', c.eq.tenues), m = item('masques', c.eq.masques), e = item('epees', c.eq.epees), h = item('coiffes', c.eq.coiffes), [, color, dark] = COULEURS[c.eq.couleur] || COULEURS[0], b = CORPS[c.corps] || CORPS[0];
+  return { build: b.build, femme: b.femme, skin: PEAUX[c.peau] || PEAUX[1], hair: TEINTES[c.teinte] || TEINTES[1], style: c.coiffe || 'meche', brow: 1.05, color, trim: t.trim || dark, eye: '#5a3a22', back: 'FRA', mask: m.mask, dress: { sole: color, ...t.dress }, sword: e.sword, ...(h.hat && { hat: h.hat }), ...(t.cape && { etoffes: [{ color, ...t.cape }] }) };
 }

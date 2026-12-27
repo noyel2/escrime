@@ -1,5 +1,6 @@
 // La carrière : un circuit mondial de cent tireurs, des saisons de huit semaines. Aucun rendu ici : tout se teste seul.
 import { CAST, STRANGERS, castOf, stranger } from './foes.js';
+import { BOSS, bossOf } from './boss.js';
 import { RAYONS, QUALITES, item } from './gear.js';
 import { BOTTES } from './duel.js';
 
@@ -21,6 +22,7 @@ export const SEMAINES = [
   [['R', 'Coupe des Halles', 'club'], ['N', 'Trophée de la Garde', 'chateau'], ['G', 'Grand Prix de Paris', 'verriere']],
   [['R', 'Critérium de la Dernière Lame', 'club'], ['N', 'Championnat de France', 'verriere'], ['M', 'Championnat du monde', 'arene']],
 ];
+export const SECRET = 6;      // légendes à vaincre avant que L'Ombre se montre
 export const TOURS = ['Quart de finale', 'Demi-finale', 'Finale'], PART = [0.12, 0.35, 0.62, 1];
 const CURVE = [[1, 4800], [3, 4250], [6, 3500], [10, 2800], [15, 2250], [21, 1750], [26, 1430], [37, 980], [50, 640], [64, 370], [78, 190], [90, 80], [99, 30]];
 const PALIERS = [[90, 80], [75, 130], [60, 200], [50, 300], [40, 400], [26, 600], [14, 900], [10, 1200], [5, 1800], [1, 5000]];
@@ -38,7 +40,7 @@ export const placeOf = (id) => PLACE.get(id);
 export const fencer = (id) => castOf(id) || faces.get(id) || (faces.set(id, stranger(+id.slice(1), PLACE.get(id))), faces.get(id));
 const curve = (r) => { const i = Math.max(1, CURVE.findIndex(([k]) => r <= k)), [a, x] = CURVE[i - 1], [b, y] = CURVE[i]; return Math.exp(Math.log(x) + (Math.log(y) - Math.log(x)) * (r - a) / (b - a)); };
 
-export const fresh = () => ({ v: 1, nom: '', or: 120, niv: 1, xp: 0, pts: 0, q: {}, lecons: 0, own: { epees: ['club'], tenues: ['club'], masques: ['nu'] }, eq: { epees: 'club', tenues: 'club', masques: 'nu', couleur: 0 }, corps: 0, peau: 1, coiffe: 'meche', teinte: 1, sais: 1, sem: 0, res: Array(8).fill(0), best: 100, palier: 0, cup: null, battus: {}, bottes: {}, palmares: [], rival: null, bilan: null, stats: { v: 0, d: 0, t: 0 } });
+export const fresh = () => ({ v: 1, nom: '', or: 120, niv: 1, xp: 0, pts: 0, q: {}, lecons: 0, own: { epees: ['club'], tenues: ['club'], masques: ['nu'], coiffes: ['nue'] }, legendes: {}, eq: { epees: 'club', tenues: 'club', masques: 'nu', coiffes: 'nue', couleur: 0 }, corps: 0, peau: 1, coiffe: 'meche', teinte: 1, sais: 1, sem: 0, res: Array(8).fill(0), best: 100, palier: 0, cup: null, battus: {}, bottes: {}, palmares: [], rival: null, bilan: null, stats: { v: 0, d: 0, t: 0 } });
 
 export class Career {
   /** store : { get, set } ; une ancienne partie garde ses bottes et reçoit de quoi s'équiper. */
@@ -104,6 +106,15 @@ export class Career {
   encaisse(out) { if (out.paye) return out; out.paye = true; this.c.or += out.or; this.save(); return out; }
   reussi(id, m) { const b = m.bag || {}; return id === 'parades3' ? m.parades >= 3 : id === 'recu2' ? m.recu <= 2 : id === 'echange6' ? m.echange >= 6 : id === 'riposte' ? !!(b.riposte || b.parfaite || b.contreRiposte) : id === 'uneDeux' ? !!(b.uneDeux || b.uneDeuxTrois) : !!b[id]; }
   debloque(cle, out) { for (const [rayon, l] of Object.entries(RAYONS)) for (const x of l) if (x.won === cle && !this.c.own[rayon].includes(x.id)) { this.c.own[rayon].push(x.id); (out.cadeaux ||= []).push(x.n); } }
+  // --- Les Légendes -------------------------------------------------------------------
+  get vaincues() { return BOSS.filter((f) => this.c.legendes[f.id]).length; }
+  /** Toutes t'attendent dès le premier jour. L'Ombre, elle, ne sort que si tu en as battu assez. */
+  ouverte(id) { return id !== 'ombre' || this.vaincues >= SECRET; }
+  legende(won, id) {
+    const { c } = this, f = bossOf(id), n = f.etoiles, out = { won, or: 0, xp: 0, lignes: [], fin: true }, gain = (or, t) => { out.or += or; out.lignes.push([t, or]); }, avant = this.ouverte('ombre'); c.stats[won ? 'v' : 'd']++;
+    if (!won) gain(8 + 4 * n, 'Bel effort'); else { const neuf = !c.legendes[id]; c.legendes[id] = (c.legendes[id] || 0) + 1; gain(Math.round((neuf ? 160 * n : 24 + 14 * n) * (1 + this.prime / 100)), neuf ? 'Légende vaincue' : 'Victoire'); if (neuf) { out.legende = true; out.nouveau = id; this.debloque(id, out); if (!avant && this.ouverte('ombre')) out.ombre = true; } }
+    this.gagneXp(won ? 26 + 10 * n : 12, out); return this.encaisse(out);
+  }
   /** Partie rapide : on y joue pour jouer ; elle paie un peu. */
   rapide(won) { const out = { won, or: won ? 15 : 5, xp: 0, lignes: [], fin: true, rapide: true }; this.gagneXp(won ? 10 : 4, out); return this.encaisse(out); }
 
@@ -112,7 +123,7 @@ export class Career {
   get part() { return this.c.xp / xpFor(this.c.niv); }
   /** Tes qualités, plus ce que ton épée y ajoute. */
   get qualites() { const e = item('epees', this.c.eq.epees).q; return Object.fromEntries(QUALITES.map(([k]) => [k, (this.c.q[k] || 0) + (e[k] || 0)])); }
-  get prime() { return item('tenues', this.c.eq.tenues).b + item('masques', this.c.eq.masques).b; }
+  get prime() { return item('tenues', this.c.eq.tenues).b + item('masques', this.c.eq.masques).b + item('coiffes', this.c.eq.coiffes).b; }
   progresse(k) { const { c } = this; if (c.pts < 1 || (c.q[k] || 0) >= 10) return false; c.pts--; c.q[k] = (c.q[k] || 0) + 1; this.save(); return true; }
   get prixLecon() { return Math.round(180 * 1.28 ** this.c.lecons / 10) * 10; }
   lecon() { const { c } = this, p = this.prixLecon; if (c.or < p) return false; c.or -= p; c.lecons++; c.pts++; this.save(); return true; }

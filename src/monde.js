@@ -4,15 +4,15 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { stage, crowdU } from './arena.js';
 import { UNIVERS } from './univers.js';
 import { kit, pose, dome, motes, water, rng, bout, pivot } from './kit.js';
-import { foule } from './foule.js';
-import { etendards } from './batisse.js';
+import { foule, plier, deplier } from './foule.js';
+import { etendards, chantier, plusTard } from './batisse.js';
 
 // Monter un monde : le ciel, le sol, la maquette, la foule, puis ce qui bouge. Il répond aux mêmes ordres que les salles du circuit.
 const { PI, sin, cos, max, min } = Math, C = (c) => { const q = new THREE.Color(c); return `vec3(${q.r.toFixed(4)},${q.g.toFixed(4)},${q.b.toFixed(4)})`; };
 const ready = new Map();
 /** La maquette d'un monde, lumière comprise. Lourde : l'atelier s'en charge pendant que l'écran vit. */
-export const maquette = (id) => { const U = UNIVERS[id], k = kit(U.graine || 11, U.tourne ?? 20); U.batir(k); return k.bake(U.lum); };
-export const recevoir = (id, d) => ready.set(id, d);
+export const maquette = (id) => { const U = UNIVERS[id], k = kit(U.graine || 11, U.tourne ?? 20); U.batir(k); return { ...k.bake(U.lum), gens: plier(U.gens) }; };
+export const recevoir = (id, d) => { deplier(d.gens); ready.set(id, d); };
 export const prete = (id) => !UNIVERS[id] || ready.has(id);
 
 const NOISE = `float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);} float fb(vec2 p){return ns(p)*.5+ns(p*2.1+3.)*.3+ns(p*4.3+7.)*.2;}
@@ -32,15 +32,16 @@ function matiere(glsl, { amb = 0.3, pool = 5, lamps = [], bord = '#000', key, on
 function ranger(l, deg) { const out = []; for (const p of l) { const [x, z, a] = p.o ? [p.x, p.z, 0] : bout(p.x, p.z, deg), q = { ...p, x, z, a: p.a + a }; if (q.vip || !out.some((o) => Math.abs(o.y - q.y) < 0.6 && (o.x - x) ** 2 + (o.z - z) ** 2 < 0.2)) out.push(q); } return out; }
 export function buildMonde(scene, small, id) {
   const U = UNIVERS[id], H = U, root = new THREE.Group(), rnd = rng(23), T0 = U.tourne ?? 20, tour = ([x, y, z, ...q]) => { const [X, Z] = bout(x, z, T0); return [X, y, Z, ...q]; }, lamps = (U.lum.lamps || []).map(tour), still = (m) => { m.castShadow = m.receiveShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); return m; }; scene.add(root);
-  if (U.ciel) dome(root, U.ciel, small ? 1536 : 2048);
+  const todo = chantier.l = []; root.userData.todo = todo;
+  if (U.ciel) plusTard(() => dome(root, U.ciel, small ? 1536 : 2048));
   const sols = Array.isArray(U.sol) ? U.sol : [U.sol]; sols.forEach((q, i) => { const s = still(mesh(new THREE.PlaneGeometry(...(q.size || [130, 130])), matiere(q.glsl, { ...q, lamps, key: 'sol' + id + i }), root, V(q.x || 0, q.y ?? -0.1, q.z || 0), [-PI / 2, 0, 0])); s.receiveShadow = true; });
   // La piste, dans la matière du lieu : mêmes dimensions, mêmes lignes
   const T = U.piste, y0 = T.y ?? -0.1, h = 0.1 - y0, p = still(mesh(new RoundedBoxGeometry(T.w || 2.3, h, 15.1, 4, min(0.03, h * 0.3)), matiere(`${T.glsl} float az = abs(P.z), top = step(.095, P.y); c *= mix(.55, 1., top); vec3 ink = ${C(T.encre || '#e9e2d0')}; float k = ${(T.trait ?? 0.8).toFixed(2)}*top*smoothstep(.985,.97,abs(P.x)); c = mix(c, c*.6, step(5.,az)*top*step(abs(P.x),.97)); c = mix(c, ink, k*max(Ln(P.z,.018), max(Ln(az-2.,.018), Ln(az-5.,.028)))); c = mix(c, ink, ${(T.trait ?? 0.8).toFixed(2)}*top*Ln(abs(P.x)-.985,.007)*step(az,7.3));`, { amb: 0.45, pool: 7, lamps: [], key: 'piste' + id }), root, V(0, (0.1 + y0) / 2, 0))); p.receiveShadow = true;
-  if (!ready.has(id)) ready.set(id, maquette(id)); const [jour, touche] = pose(root, ready.get(id));
-  crowdU.uRimC.value.set(H.contre || '#9fb4e6'); crowdU.uSoir.value.set(H.soir || '#fff'); const crowd = foule(root, U.gens, ranger(U.places(rnd), T0), rnd, small);
+  const [jour, touche] = pose(root, ready.get(id) || maquette(id)); ready.delete(id);      // la carte graphique la garde ; la mémoire du téléphone la rend
+  crowdU.uRimC.value.set(H.contre || '#9fb4e6'); crowdU.uSoir.value.set(H.soir || '#fff'); let crowd = [], menu = false; plusTard(() => { crowd = foule(root, U.gens, ranger(U.places(rnd), T0), rnd, small); if (menu) moins(); }); const moins = () => { menu = true; for (const o of crowd) o.count = Math.ceil(o.count * 0.6); };
   const parts = [], ctx = { root, THREE, V, mesh, still, small, rnd, kit, lum: U.lum, motes: (o) => parts.push(motes(root, small ? { ...o, n: Math.round((o.n || 160) * 0.6) } : o)), fond: Object.assign(new THREE.Group(), { matrixAutoUpdate: false }), tour, water: (...a) => { const o = a.at(-1); if (o.lamps) o.lamps = o.lamps.map(tour); const f = water(root, ...a); parts.push(f); return f; }, feux: (l, size, color, wild) => parts.push(feux(root, l.map(tour), size, color, wild)), etendards: (l, k) => parts.push(etendards(root, l.map((q) => { const [X, Z, a] = q[9] ? [q[0], q[2], 0] : bout(q[0], q[2], T0); return [X, q[1], Z, q[3], q[4], q[5] + a, ...q.slice(6)]; }), k)) }; ctx.fond.matrix.copy(pivot(T0)); root.add(ctx.fond); const vieux = U.vie?.(ctx) || (() => {});
   const ray = new THREE.CylinderGeometry(0.09, 0.8, 7, 24, 1, true).translate(0, -3.5, 0), aim = still(mesh(ray, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color('#ffe9c4') }, o: { value: 0 } }, vertexShader: 'varying float t;varying vec3 n,e;void main(){t=uv.y;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-p.xyz;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float o;varying float t;varying vec3 n,e;void main(){float f=abs(dot(normalize(n),normalize(e)));gl_FragColor=vec4(c,o*pow(t,1.35)*f*f);}' }), root, V(0, 6.9, 0))); aim.matrixAutoUpdate = true; aim.visible = false;
-  const or = motes(root, { n: 150, size: 0.1, color: '#ffd98a', color2: '#ffb03a', box: [8, 6.5, 8], at: [0, 0, 1], fall: 0.6, sway: 0.25, blink: 3 }), orO = root.children.at(-1); orO.visible = false;
+  const or = motes(root, { n: 150, size: 0.1, color: '#ffd98a', color2: '#ffb03a', box: [8, 6.5, 8], at: [0, 0, 1], fall: 0.6, sway: 0.25, blink: 3 }), orO = root.children.at(-1); orO.visible = false; chantier.l = null;
   let calm = 0, house = 0.6, hit = 0, goldT = 0, time = 0; const joy = [0, 0], hue = new THREE.Color('#fff'), S = new THREE.Vector2(), api = { on: 1, house: 1, hit: 0, joie: 0, mode: '', dt: 0, nuit: 1 };
   return {
     root, H, roulis: () => U.roulis?.(time) || 0,
@@ -48,7 +49,7 @@ export function buildMonde(scene, small, id) {
     round(f, foe) { crowdU.uFoe.value.set(H.camp || foe).multiplyScalar(0.55); crowdU.uRimC.value.set(H.contre || '#9fb4e6'); crowdU.uSoir.value.set(H.soir || '#fff'); }, score() {}, lamps() {},
     cheer(who, k = 1) { joy[who] = max(joy[who], k * 1.6); }, strike(col, z, k = 1) { hue.set(col); hit = k; stage.uWave.value.set(z, 0, 1); stage.uWaveC.value.set(col); },
     focus(z, k) { aim.position.z = z; aim.material.uniforms.o.value = 0.34 * k; aim.visible = k > 0.01; stage.uSpot.value.set(z, k); }, gold(on) { goldT = on ? 14 : 0; },
-    lighten() { for (const o of crowd) o.count = Math.ceil(o.count * 0.6); },
+    lighten() { moins(); },
     /** Le boss éteint les lumières du monde : 1 plein jour, 0 noir. */
     eclipse(v) { api.nuit = v; },
     update(dt, mode, on, scene, camera) {

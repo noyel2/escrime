@@ -16,7 +16,7 @@ export function buildWorld(scene, small, first = 'arene') {
   key.castShadow = true; key.shadow.mapSize.setScalar(small ? 1536 : 2048); key.shadow.radius = 3; key.shadow.normalBias = 0.022; key.shadow.bias = -0.0004;
   Object.assign(key.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 1, far: 16 });
   scene.add(hemi, key, key.target, rim, rim.target, rim2, rim2.target);
-  let arena = build(scene, small, first), id = first, light = false; const built = new Map([[first, arena]]); const tint = { key: new THREE.Color('#fff3e0'), rim: new THREE.Color('#cfe0ff'), rim2: new THREE.Color('#ffe2bd') };
+  let arena = build(scene, small, first); for (const f of arena.root.userData.todo?.splice(0) || []) f(); let id = first, light = false; const built = new Map([[first, arena]]); const tint = { key: new THREE.Color('#fff3e0'), rim: new THREE.Color('#cfe0ff'), rim2: new THREE.Color('#ffe2bd') };
 
   // Piste : graphite mat, tracés fins, deux filets de lumière sur les bords
   const base = new THREE.MeshStandardMaterial({ color: '#0c0d12', roughness: 0.35 }), W = 2.0;
@@ -47,7 +47,7 @@ export function buildWorld(scene, small, first = 'arene') {
       return a.root;
     },
     /** Change de salle : murs, sol, public, couleur du soir. */
-    setHall(n) { if (n === id) return; this.prepare(n); arena.root.visible = false; id = n; arena = built.get(n); arena.root.visible = true; this.mood(); },
+    setHall(n) { if (n === id) return; for (const f of this.prepare(n).userData.todo?.splice(0) || []) f(); arena.root.visible = false; id = n; arena = built.get(n); arena.root.visible = true; this.mood(); },
     mood() { const { H } = arena; night.set(H.night); scene.fog.color.set(H.night); [scene.fog.near, scene.fog.far] = H.fog; for (const k in tint) tint[k].set(H[k]); key.color.copy(tint.key); hemi.color.set(H.sky); hemi.groundColor.set(H.reflet || '#4a3728'); piste.visible = !H.gens; pur.set(H.filet || PURE); side.forEach((q) => q.copy(pur)); lum.hemi = H.fHemi || 1; lum.key = H.fKey || 1; lum.rim = H.fRim || 1; },
     get monde() { return !!arena.H.gens; }, get roulis() { return arena.roulis?.() || 0; }, eclipse(v) { noir = v; arena.eclipse?.(v); },
     get hall() { return id; }, get loud() { return arena.H.loud; },
@@ -55,6 +55,8 @@ export function buildWorld(scene, small, first = 'arene') {
     score: (...a) => arena.score(...a), cheer: (...a) => arena.cheer(...a), lighten() { light = true; for (const a of built.values()) a.lighten(); }, gold: (v) => arena.gold(v),
     lamp(me, him) { arena.lamps(me, him); side.forEach((q, i) => q.copy(me && him ? (i ? MINE : HIS) : me ? MINE : him ? HIS : pur)); },
     strike(me, him, z, k) { glow = k; arena.strike(me && him ? '#ffffff' : me ? '#2f6bff' : '#ff2d3f', z, k); },
+    /** Les filets de lumière de la piste prennent une autre couleur (ou retrouvent la leur). */
+    teinte(q) { pur.set(q || arena.H.filet || PURE); side.forEach((x) => x.copy(pur)); },
     /** Noir de scène : on ne voit que des silhouettes ; puis la lumière tombe d'un coup. */
     dark(v, now) { goal = v ? 0.03 : 1; if (now) on = goal; },
     update(time, dt, z, mode, open = null) {

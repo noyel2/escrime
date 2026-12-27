@@ -6,7 +6,7 @@ const { sin, cos, PI, max, min, sqrt, abs } = Math, STEP = 1 / 100;
 const A = new THREE.Matrix4(), B = new THREE.Matrix4(), v = new THREE.Vector3(), w = new THREE.Vector3(), SIDES = [[6, 7, 11], [8, 9, 12]];
 
 /** Lissage d'une ligne de n points en m : poids de Catmull-Rom, préparés une fois pour toutes. */
-function curve(n, m) { const l = []; for (let i = 0; i < m; i++) { const t = i / (m - 1) * (n - 1), a = min(n - 2, Math.floor(t)), f = t - a, q = [-0.5 * f + f * f - 0.5 * f ** 3, 1 - 2.5 * f * f + 1.5 * f ** 3, 0.5 * f + 2 * f * f - 1.5 * f ** 3, -0.5 * f * f + 0.5 * f ** 3]; l.push(q.map((k, j) => [max(0, min(n - 1, a + j - 1)), k])); } return l; }
+function curve(n, m) { const l = []; for (let i = 0; i < m; i++) { const t = i / (m - 1) * (n - 1), a = min(n - 2, Math.floor(t)), f = t - a, q = [-0.5 * f + f * f - 0.5 * f ** 3, 1 - 2.5 * f * f + 1.5 * f ** 3, 0.5 * f + 2 * f * f - 1.5 * f ** 3, -0.5 * f * f + 0.5 * f ** 3]; l.push(q.map((k, j) => [max(0, min(n - 1, a + j - 1)), k])); } const I = new Int32Array(m * 4), K = new Float32Array(m * 4); l.forEach((q, i) => q.forEach(([a, k], j) => { I[i * 4 + j] = a; K[i * 4 + j] = k; })); return [I, K]; }
 
 export class Etoffe {
   /** f : le tireur. o : { kind: 'cape' | 'jupe', len, wide, flare, gap, color, lining, trim, paint, folds, soft } */
@@ -21,6 +21,7 @@ export class Etoffe {
       else { const s = o.epaule ? (u + 0.55) * 0.75 : u, W = (b.sw * 0.98 + 0.012) * wide; this.rest.set([s * W * (1 + 0.42 * q), y(0.965) - 0.055 * s * s - q * len * (1 - 0.03 * u * u), -(b.cd * 0.62 + 0.03) + 0.085 * s * s * (1 - q) - 0.1 * q], k); }
     }
     this.lx = []; for (let r = 0; r < m; r++) for (let i = 0; i < n; i++) { const a = r * n + i, L = (c) => this.lx.push([a, c, Math.hypot(...[0, 1, 2].map((q) => this.rest[a * 3 + q] - this.rest[c * 3 + q]))]); if (i < n - 1) L(a + 1); if (r < m - 1) { L(a + n); if (i < n - 1) L(a + n + 1); if (i) L(a + n - 1); } }
+    this.la = Int32Array.from(this.lx, (q) => q[0] * 3); this.lc = Int32Array.from(this.lx, (q) => q[1] * 3); this.ll = Float32Array.from(this.lx, (q) => q[2]); this.lx = null;
     this.cu = curve(n, N); this.cv = curve(m, M); this.mid = new Float32Array(N * m * 3);
     const G = this.geo = new THREE.BufferGeometry(), uv = new Float32Array(N * M * 2), idx = []; for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { uv.set([i / (N - 1), r / (M - 1)], (r * N + i) * 2); if (r < M - 1 && i < N - 1) { const a = r * N + i; idx.push(a, a + 1, a + N, a + 1, a + N + 1, a + N); } }
     G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * M * 3), 3)); G.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3), 3)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setIndex(idx);
@@ -47,11 +48,11 @@ export class Etoffe {
     this.acc = min(0.06, this.acc + dt); while (this.acc >= STEP) { this.acc -= STEP; this.step(); } this.show();
   }
   step() {
-    const { x, p, g, n, m, j, o, t, lx, caps } = this, b = this.f.o.build, k0 = j ? 0.055 : 0.012 * (o.soft ?? 1), G = 9 * STEP * STEP * (j ? 0.6 : 1) * (o.air ?? 1), wind = (o.wind ?? 1) * 0.00022;
+    const { x, p, g, n, m, j, o, t, caps, la, lc, ll } = this, n3 = n * 3, nl = ll.length, b = this.f.o.build, k0 = j ? 0.055 : 0.012 * (o.soft ?? 1), G = 9 * STEP * STEP * (j ? 0.6 : 1) * (o.air ?? 1), wind = (o.wind ?? 1) * 0.00022;
     for (let i = 0; i < n * m; i++) { const a = i * 3; if (i < n) { for (let c = 0; c < 3; c++) p[a + c] = x[a + c] = g[a + c]; continue; }
       const q = Math.floor(i / n) / (m - 1), s = k0 * (1 - 0.6 * q); for (let c = 0; c < 3; c++) { let d = (x[a + c] - p[a + c]) * 0.965; d = d > 0.04 ? 0.04 : d < -0.04 ? -0.04 : d; p[a + c] = x[a + c]; x[a + c] += d + (g[a + c] - x[a + c]) * s; } x[a + 1] -= G; x[a] += wind * q * sin(t * 1.7 + i * 0.9 + q * 3); x[a + 2] -= wind * q * (0.5 + sin(t * 2.3 + (i % n) * 0.7)); }
     for (let e = 0; e < 4; e++) {
-      for (const [a, c, l] of lx) { const i = a * 3, k = c * 3, X = x[k] - x[i], Y = x[k + 1] - x[i + 1], Z = x[k + 2] - x[i + 2], d = sqrt(X * X + Y * Y + Z * Z) || 1e-6; let q = (d - l) / d; if (q < 0) q *= 0.25; const wa = a < n ? 0 : c < n ? 1 : 0.5, wc = c < n ? 0 : a < n ? 1 : 0.5; x[i] += X * q * wa; x[i + 1] += Y * q * wa; x[i + 2] += Z * q * wa; x[k] -= X * q * wc; x[k + 1] -= Y * q * wc; x[k + 2] -= Z * q * wc; }
+      for (let q0 = 0; q0 < nl; q0++) { const i = la[q0], k = lc[q0], l = ll[q0], X = x[k] - x[i], Y = x[k + 1] - x[i + 1], Z = x[k + 2] - x[i + 2], d = sqrt(X * X + Y * Y + Z * Z) || 1e-6; let q = (d - l) / d; if (q < 0) q *= 0.25; const wa = i < n3 ? 0 : k < n3 ? 1 : 0.5, wc = k < n3 ? 0 : i < n3 ? 1 : 0.5; x[i] += X * q * wa; x[i + 1] += Y * q * wa; x[i + 2] += Z * q * wa; x[k] -= X * q * wc; x[k + 1] -= Y * q * wc; x[k + 2] -= Z * q * wc; }
       if (e < 2) continue;
       for (let i = n; i < n * m; i++) { const a = i * 3;
         if (!j) { v.set(x[a], x[a + 1], x[a + 2]).applyMatrix4(this.back); const y = (v.y - b.leg) / b.tor; if (y > -0.35 && y < 1) { const W = (y > 0.5 ? b.cw : b.hw) + 0.03, D = (y > 0.5 ? b.cd : b.hd * 1.1) + 0.035, e2 = (v.x / W) ** 2; if (e2 < 1) { const lim = -D * sqrt(1 - e2); if (v.z > lim) { v.z = lim; v.applyMatrix4(this.trunk); x[a] = v.x; x[a + 1] = v.y; x[a + 2] = v.z; } } } }
@@ -61,8 +62,8 @@ export class Etoffe {
   }
   show() {
     const { x, n, m, N, M, cu, cv, mid, geo, o, j } = this, P = geo.attributes.position.array, R = geo.attributes.normal.array;
-    for (let r = 0; r < m; r++) for (let i = 0; i < N; i++) { const k = (r * N + i) * 3; let X = 0, Y = 0, Z = 0; for (const [q, e] of cu[i]) { const a = (r * n + q) * 3; X += x[a] * e; Y += x[a + 1] * e; Z += x[a + 2] * e; } mid[k] = X; mid[k + 1] = Y; mid[k + 2] = Z; }
-    for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const k = (r * N + i) * 3; let X = 0, Y = 0, Z = 0; for (const [q, e] of cv[r]) { const a = (q * N + i) * 3; X += mid[a] * e; Y += mid[a + 1] * e; Z += mid[a + 2] * e; } P[k] = X; P[k + 1] = Y; P[k + 2] = Z; }
+    for (let r = 0; r < m; r++) for (let i = 0; i < N; i++) { const k = (r * N + i) * 3; let X = 0, Y = 0, Z = 0; for (let z = i * 4; z < i * 4 + 4; z++) { const a = (r * n + cu[0][z]) * 3, e = cu[1][z]; X += x[a] * e; Y += x[a + 1] * e; Z += x[a + 2] * e; } mid[k] = X; mid[k + 1] = Y; mid[k + 2] = Z; }
+    for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const k = (r * N + i) * 3; let X = 0, Y = 0, Z = 0; for (let z = r * 4; z < r * 4 + 4; z++) { const a = (cv[0][z] * N + i) * 3, e = cv[1][z]; X += mid[a] * e; Y += mid[a + 1] * e; Z += mid[a + 2] * e; } P[k] = X; P[k + 1] = Y; P[k + 2] = Z; }
     const nor = (put, amp) => { for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const k = (r * N + i) * 3, a = (r * N + max(0, i - 1)) * 3, b = (r * N + min(N - 1, i + 1)) * 3, c = (max(0, r - 1) * N + i) * 3, d = (min(M - 1, r + 1) * N + i) * 3, ax = P[b] - P[a], ay = P[b + 1] - P[a + 1], az = P[b + 2] - P[a + 2], bx = P[d] - P[c], by = P[d + 1] - P[c + 1], bz = P[d + 2] - P[c + 2]; let X = by * az - bz * ay, Y = bz * ax - bx * az, Z = bx * ay - by * ax; const l = sqrt(X * X + Y * Y + Z * Z) || 1; R[k] = -X / l; R[k + 1] = -Y / l; R[k + 2] = -Z / l; } };
     nor(); // les plis : ils naissent à l'attache et s'ouvrent vers le bas
     const F = o.folds ?? (j ? 13 : 6.5), amp = o.pli ?? (j ? 0.013 : 0.02); for (let r = 0; r < M; r++) for (let i = 0; i < N; i++) { const k = (r * N + i) * 3, q = r / (M - 1), a = amp * sin(i / (N - 1) * PI * 2 * F + 1.5 * sin(q * 2 + this.t * 0.6)) * min(1, 0.25 + q * 1.3); P[k] += R[k] * a; P[k + 1] += R[k + 1] * a; P[k + 2] += R[k + 2] * a; } nor();

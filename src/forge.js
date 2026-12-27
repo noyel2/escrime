@@ -1,18 +1,26 @@
 import { gather, pack, adopt, owns } from './fencer.js';
+import { recevoir, prete, maquette } from './monde.js';
 
 /** Commande des corps à l'atelier. Tout se sculpte sur d'autres cœurs ; à défaut, ici, un morceau à la fois, entre deux images. */
 const sig = ({ build, femme, style, dress }) => { const g = dress?.gilet; return JSON.stringify([build, femme, style, g && [g.t, g.neck, g.slope, g.lowK, g.buttons]]); };
 const known = new Map(), jobs = [], pool = []; let now = null, quiet = false, alone = false;
 const source = () => { if (import.meta.env.DEV) return new URL('/src/boot.js', location.href).href; const s = [...document.querySelectorAll('script[type=module]')].map((x) => x.textContent).sort((a, b) => b.length - a.length)[0]; return URL.createObjectURL(new Blob([`(async()=>{${s.replaceAll('import.meta', '({})')}\n})()`], { type: 'text/javascript' })); };      // atelier « classique » : le seul admis dans une page isolée
 
+const mondes = new Map(); let tour = 0;
+function pret(id, d) { recevoir(id, d); const q = mondes.get(id); mondes.delete(id); q?.ok(); }
+/** Le décor d'un monde, bâti dans l'ombre. À défaut d'atelier, ici même, entre deux images. */
+export function monde(id) {
+  if (prete(id)) return Promise.resolve(); let q = mondes.get(id); if (q) return q.p; q = {}; q.p = new Promise((ok) => { q.ok = ok; }); mondes.set(id, q);
+  if (alone || !pool.length) setTimeout(() => pret(id, maquette(id)), 30); else pool[tour++ % pool.length].postMessage({ monde: id }); return q.p;
+}
 function solo() {                                          // pas d'atelier possible : on reprend tout à la main
-  if (alone) return; alone = true; pool.splice(0).forEach((w) => w.terminate()); if (now) { jobs.unshift(now); now = null; } next();
+  if (alone) return; alone = true; pool.splice(0).forEach((w) => w.terminate()); for (const id of mondes.keys()) setTimeout(() => pret(id, maquette(id)), 30); if (now) { jobs.unshift(now); now = null; } next();
 }
 export function open() {
   try {
     const src = source(), n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)); let up = 0;
     for (let i = 0; i < n; i++) { const w = new Worker(src, import.meta.env.DEV ? { type: 'module' } : undefined); pool.push(w); w.onerror = (e) => { e.preventDefault?.(); solo(); }; w.onmessage = ({ data: d }) => {
-      if (d.hello) { up++; return; } if (d.k) return adopt(d.k, d.g);
+      if (d.hello) { up++; return; } if (d.monde) return pret(d.monde, d.d); if (d.k) return adopt(d.k, d.g);
       if (now && d.id === now.id && !--now.left) { known.set(now.sig, d.keys); finish(); }
     }; }
     setTimeout(() => { if (!up) solo(); }, 5000);

@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PISTE, NEAR } from '../src/duel.js';
+import { BOSS, bossOf } from '../src/boss.js';
+import { BossDuel } from '../src/legende.js';
+import { tune } from '../src/gear.js';
+import { bots, bout } from './bots.js';
+
+const make = (id, o = {}, rng) => { const ev = [], d = new BossDuel({ ...bossOf(id), ...o }, (t, x) => ev.push([t, x || {}]), rng); return [d, ev]; };
+const run = (d, s, f) => { for (let t = 0; t < s; t += 1 / 60) { f?.(d); d.tick(1 / 60); } };
+const until = (d, f, max = 8) => { for (let t = 0; t < max && !f(); t += 1 / 60) d.tick(1 / 60); assert.ok(f(), 'attendu : ' + f); };
+const hold = (d, x) => { d.input.hand = x; d.input.held = !!x; d.input.idle = 0; };
+const list = (ev, k) => ev.filter((e) => e[0] === 'don' && k in e[1]).map((e) => e[1]);
+
+test('douze légendes, douze mondes, douze manières', () => { assert.equal(BOSS.length, 12); for (const k of ['id', 'monde', 'don']) assert.equal(new Set(BOSS.map((f) => f[k])).size, 12, k); for (const f of BOSS) for (const k of ['name', 'titre', 'style', 'tip', 'win', 'lose', 'light']) assert.ok(f[k], f.id + ' ' + k); });
+test('un long assaut contre chacune reste sain : ni nombre fou, ni sortie de piste, ni lumière oubliée', () => { for (const f of BOSS) { const [d, ev] = make(f.id); for (let k = 0; k < 6; k++) { run(d, 7, () => { if (Math.random() < 0.03) d.lunge(); if (Math.random() < 0.05) hold(d, Math.random() < 0.5 ? 1 : -1); assert.ok(Number.isFinite(d.me.z + d.him.z + d.him.b + d.me.sword.t[0] + d.him.sword.t[2]), f.id); assert.ok(d.over || d.gap > NEAR - 0.35, f.id + ' trop près ' + d.gap); assert.ok(Math.abs(d.me.z) < PISTE + 0.5 && Math.abs(d.him.z) < PISTE + 0.5, f.id); }); if (d.over) { assert.ok(!d.nuit, 'la lumière revient'); d.enGarde(); } } const n = list(ev, 'nuit'); if (n.length) assert.ok(n.filter((x) => x.nuit).length - n.filter((x) => !x.nuit).length <= 1); } });
+test('la hors-la-loi part au signal', () => { const [d] = make('cowboy', {}, () => 0.5); until(d, () => d.him.state === 'prep', 1.5); });
+test('la pharaonne enchaîne toujours, et vite ; après la seconde, c’est à toi', () => { let two = 0; for (let k = 0; k < 12; k++) { const [d, ev] = make('pharaonne'); d.next = 0; until(d, () => d.him.state === 'lunge' || d.over); if (d.over) continue; hold(d, d.him.line); let t = 0; for (; t < 1.5 && !ev.some((e) => e[0] === 'parade') && !d.over; t += 1 / 60) { hold(d, d.him.line); d.tick(1 / 60); } if (d.over || !ev.some((e) => e[0] === 'parade')) continue; assert.ok(!d.open, 'pas encore à toi'); run(d, 0.6); if (list(ev, 'deux').length) two++; } assert.ok(two > 5, 'secondes : ' + two); });
+test('le vampire éteint, attaque, rallume', () => { const [d, ev] = make('vampire', { feinte: 0 }); d.calmes = 1; for (let k = 0; k < 40 && !list(ev, 'nuit').length; k++) { d.next = 0; d.calmes = 1; run(d, 0.4); if (d.over) d.enGarde(); } assert.ok(list(ev, 'nuit').length, 'il fait nuit'); until(d, () => list(ev, 'nuit').at(-1).nuit === false); });
+test('l’androïde reconnaît la même attaque répétée', () => { const [d, ev] = make('astronaute'); for (let k = 0; k < 4; k++) { d.me.kind = 'fente'; d.me.line = 1; d.me.gy = 0; d.plan(); } assert.ok(list(ev, 'connu').length); });
+test('la gladiatrice gagne en force, le viking s’emballe, L’Ombre change de maître', () => {
+  const [g] = make('gladiatrice'); const a = g.foe.fer[1]; g.score = [3, 0]; g.enGarde(); assert.ok(g.foe.fer[1] > a * 1.3); g.enGarde(); const b = g.foe.fer[1]; g.enGarde(); assert.equal(g.foe.fer[1], b, 'sans s’emballer');
+  const [v] = make('viking'); assert.ok(!v.rage); v.score = [2, 0]; v.enGarde(); assert.ok(v.rage && v.foe.tempo[0] < v.base.tempo[0]); v.score = [2, 2]; v.enGarde(); assert.ok(!v.rage);
+  const [o] = make('ombre'), seen = new Set(); for (let k = 0; k < 30; k++) { const w = o.maitre; o.enGarde(); assert.notEqual(o.maitre, w); assert.equal(o.foe.id, 'ombre'); seen.add(o.don); } assert.ok(seen.size > 6);
+});
+test('le pont emporte, mais ne jette personne dehors', () => { const [d] = make('pirate', { houle: () => -1 }); d.calm = true; d.calm = false; d.next = 99; d.me.z = -PISTE + 1; d.him.z = -PISTE + 4; run(d, 2, () => { d.next = 99; }); assert.ok(d.me.z > -PISTE + 0.3 && !d.over); });
+test('équilibrage : chaque légende se bat, aucune n’est imprenable', () => {
+  const N = +process.env.N || 24, q = { oeil: 4, poigne: 4, doigte: 4, detente: 4, calme: 4 }, L = process.env.PART ? BOSS.filter((_, i) => i % 3 === +process.env.PART) : BOSS, rows = L.map((f) => { const o = { nom: f.name, etoiles: f.etoiles }; for (const [n, b] of Object.entries(bots)) { const g = Array.from({ length: N }, () => bout(Object.assign(tune(f, n === 'bon' ? q : {}), { mise: (x) => tune(x, n === 'bon' ? q : {}) }), b, BossDuel)), sum = (k) => g.reduce((a, x) => a + (x[k] || 0), 0); o[n] = Math.round(g.filter((x) => x.won).length * 100 / N); if (n === 'bon') Object.assign(o, { sec: +(sum('t') / sum('n')).toFixed(1), parades: +(sum('par') / sum('n')).toFixed(2) }); } return o; });
+  console.table(rows); for (const x of rows) { assert.ok(x.bon > 35, x.nom + ' : un bon joueur équipé gagne souvent'); assert.ok(x.fonceur < 85, x.nom + ' : foncer'); }
+});

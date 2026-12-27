@@ -6,6 +6,7 @@ import { V } from './shapes.js';
 import { Duel, BOTTES } from './duel.js';
 import { FOES, CAST, soften, castOf } from './foes.js';
 import { BOSS, bossOf } from './boss.js';
+import { BossDuel } from './legende.js';
 import { Career, fencer } from './career.js';
 import { lookOf, tune, RAYONS } from './gear.js';
 import { hub, gains, nb } from './ui.js';
@@ -16,6 +17,7 @@ import { sfx, unlock, setMuted, muted } from './audio.js';
 
 const $ = (s) => document.querySelector(s), { clamp } = THREE.MathUtils;
 const coarse = matchMedia('(pointer:coarse)').matches, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const qui = (id) => castOf(id) || bossOf(id);
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('touche')) || {}; } catch { return {}; } },
   set(o) { try { localStorage.setItem('touche', JSON.stringify({ ...this.get(), ...o })); } catch { /* stockage refusé */ } },
@@ -36,7 +38,8 @@ const ui = hub({
   son(flip) { if (flip) son(); return !muted; },
   aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
   assaut() { const u = career.cup; when(() => start(fencer(u.foe), { tournoi: true, salle: u.salle, round: u.tour })); },
-  rapide(d) { when(() => start(castOf(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : castOf(d.moi), round: 'Assaut amical' })); },
+  rapide(d) { when(() => start(qui(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : qui(d.moi), round: 'Assaut amical' })); },
+  legende(id) { const f = bossOf(id); when(() => start(f, { salle: f.monde, legende: true, round: 'Légende' })); }, approche(l) { if (live) for (const f of l) { forge.ask(f.look, false); forge.monde(f.monde); } },
 });
 if (store.get().muted) { setMuted(true); $('#son2').setAttribute('aria-checked', false); }
 $('#menu').hidden = false; ui.draw(); forge.open(); const body0 = forge.ask(want.look), fonts = Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
@@ -57,6 +60,7 @@ if (import.meta.env.MODE === 'vignettes') Object.assign(window, { __studio: stud
 /** Compile les matières à l'avance, par petits bouts, et les garde : la première image d'un costume ou d'une salle ne coince plus. */
 const pinned = new WeakSet();
 async function warm(root) {
+  const { todo } = root.userData; while (todo?.length && !sync) { todo.shift()(); await breathe(); }
   if (sync) return; const seen = new Set(), l = []; root.traverse((o) => { for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); l.push(o); } });
   let t = performance.now(); for (const o of l) { if (o.children.length) continue; renderer.compile(o, camera, scene); if (performance.now() - t > 5) { await breathe(); t = performance.now(); } }
   await Promise.race([renderer.compileAsync(root, camera, scene), new Promise((r) => setTimeout(r, 2500))]);
@@ -161,9 +165,23 @@ function events(type, x = {}) {
   else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.16; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
   else if (type === 'parried') call('Paré', 0.5);
   else if (type === 'foeShort') { call('Esquivé !', 0.6); sfx.open(); }
+  else if (type === 'don') don(x);
   else if (type === 'touch') touched(x);
 }
 
+/** Ce qui rend une légende unique se voit et s'entend, un instant avant de se jouer. */
+let mot = '';
+function don(x) {
+  if (x.debut) {
+    if (x.maitre) { world.teinte(x.maitre.light); mot = x.maitre.titre; foe.springs.hop.v += 0.4; sfx.time(true); after(0.25, () => sfx.time(false)); }
+    else if (x.rage) { world.teinte('#ff5a2a'); mot = 'Rage !'; foe.springs.hop.v += 1.2; foe.springs.lean.v += 4; sfx.stomp(); shake = Math.max(shake, 0.6); world.cheer(1, 1.4); } else if (x.don === 'viking') world.teinte();
+    if (x.cran) { world.cheer(1, 0.6 + 0.35 * x.cran); sfx.crowd(0.5 + 0.2 * x.cran); if (!x.maitre) mot = x.cran > 2 ? 'L’arène gronde' : ''; }
+  } else if (x.nuit !== undefined) { world.eclipse(x.nuit ? 0 : 1); if (x.nuit) { sfx.heart(); buzz([10, 40, 10]); } else sfx.spot(); }
+  else if (x.lueur) { glint.userData.t = -0.12; sfx.glint(); buzz(8); }
+  else if (x.tire) { sfx.bell(); }
+  else if (x.deux) { sfx.whoosh(0.3); glint.userData.t = 0; }
+  else if (x.connu) { call('Déjà vu', 0.5); sfx.glint(); }
+}
 let lastWin = null;
 const ROSTER = [...FOES, ...CAST.filter((f) => !FOES.includes(f)), ...BOSS];
 let slide = 0, bout = null;
@@ -198,53 +216,57 @@ function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
   if (smooth) [hero, foe].forEach((f, i) => { f.relay(); f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); cut = true; } cutSteel = !smooth; overT = 0;
   if (Math.max(...duel.score) === 4) { if (world.loud > 0.6) sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
-  call(Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde', 0.7); after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
+  call(mot || (Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde'), mot ? 0.95 : 0.7); mot = ''; after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) { store.set({ vu: true }); info('Ton pouce place ta lame, elle y reste. Tape pour attaquer.'); after(4, () => info('')); } });
 }
 /** `o` : { tournoi, salle, moi (un autre escrimeur que le tien), round }. */
 let going = 0;
 function start(f, o = {}) {
   if (typeof f === 'number') f = ROSTER[f]; if (sync) return launch(f, o);
   const id = ++going, look = o.moi ? o.moi.look : lookOf(career.c), k = key(look), hall = o.salle || world.hall; forge.rest(false); $('#fade').classList.add('on', 'long'); mode = 'menu'; show(null);
-  Promise.all([new Promise((r) => setTimeout(r, 170)), k === worn ? 0 : raise(look), invite(f), hall === world.hall ? 0 : new Promise((r) => setTimeout(r, 170)).then(() => warm(world.prepare(hall)))]).then(([, suit]) => {
+  Promise.all([new Promise((r) => setTimeout(r, 170)), k === worn ? 0 : raise(look), invite(f), hall === world.hall ? 0 : Promise.all([forge.monde(hall), new Promise((r) => setTimeout(r, 170))]).then(() => warm(world.prepare(hall)))]).then(([, suit]) => {
     if (id !== going) return suit && suit.dispose(); if (suit) wear(suit, k); launch(f, o); $('#fade').classList.remove('on', 'long');
   });
 }
 function launch(f, o) {
+  posted = false; $('#affiche').classList.remove('on');
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
-  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; $('#foeName').textContent = f.court || f.name; $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
-  duel = new Duel(tune(soften(f, store.get().lost?.[f.id]), o.moi ? {} : career.qualites), events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
+  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 8); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
+  world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(soften(f, store.get().lost?.[f.id]));
+  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
 function salute() {
   const f = rival; mode = 'salute'; cut = true; for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
-  $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
+  $('#verdict h2').textContent = f.name; $('#verdict p').textContent = f.titre || f.style; $('#why').textContent = nb(bout.tournoi ? `Défi : ${career.cup.defiTxt}` : f.tip); $('#skipr').hidden = true; $('#verdict').classList.add('on');
   world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(2.3, begin);
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
   mode = 'end'; hush(); $('#board').hidden = true; const f = rival, st = duel.stats, s = store.get(), { o } = bout;
   store.set({ lost: { ...s.lost, [f.id]: won ? 0 : (s.lost?.[f.id] || 0) + 1 } }); if (won) sfx.crowd(1.4 * world.loud);
-  const r = bout.tournoi ? career.encaisse(career.resultat(won, { parades: st.parades, echange: st.echange, recu: duel.score[1], bag: bout.bag })) : career.rapide(won); r.bottes = bout.bottes;
-  $('#etitle').textContent = r.titre ? 'Titre !' : won ? 'Victoire' : r.repechage ? 'Repêchage' : 'Défaite';
+  const r = bout.tournoi ? career.encaisse(career.resultat(won, { parades: st.parades, echange: st.echange, recu: duel.score[1], bag: bout.bag })) : o.legende ? career.legende(won, f.id) : career.rapide(won); r.bottes = bout.bottes;
+  $('#etitle').textContent = r.titre ? 'Titre !' : r.legende ? 'Légendaire' : won ? 'Victoire' : r.repechage ? 'Repêchage' : 'Défaite';
   $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`;
   $('#quote').textContent = nb(r.repechage ? 'Une seconde chance : gagne le repêchage et tu restes en course.' : `${f.name} : « ${won ? f.win : f.lose} »`);
   $('#gains').innerHTML = gains(career, r); const go = $('#again'), home = $('#home'), suite = bout.tournoi && career.cup;
-  go.textContent = suite ? career.cup.tour : bout.tournoi ? 'Continuer' : 'Revanche'; home.textContent = bout.tournoi ? 'Menu' : 'Changer'; home.hidden = bout.tournoi && !suite;
+  go.textContent = suite ? career.cup.tour : bout.tournoi ? 'Continuer' : 'Revanche'; home.textContent = bout.tournoi ? 'Menu' : o.legende ? 'Légendes' : 'Changer'; home.hidden = bout.tournoi && !suite;
   go.onclick = () => { sfx.tap(); if (suite) lobby('jouer', 'tableau'); else if (bout.tournoi) lobby('jouer', 'accueil'); else start(f, o); };
-  home.onclick = () => { sfx.tap(); lobby('jouer', bout.tournoi ? 'accueil' : 'rapide'); };
-  calmBody(foe); calmBody(hero); star = won ? hero : foe; spin = 0; world.cheer(won ? 0 : 1, 3); world.gold(r.titre || r.niveau); if (r.titre) after(0.6, () => { sfx.bell(); sfx.crowd(1.6); }); cut = true; show('end');
+  home.onclick = () => { sfx.tap(); lobby('jouer', bout.tournoi ? 'accueil' : o.legende ? 'legendes' : 'rapide'); };
+  calmBody(foe); calmBody(hero); star = won ? hero : foe; spin = 0; world.cheer(won ? 0 : 1, 3); world.eclipse(1); world.gold(r.titre || r.legende || r.niveau); if (r.titre || r.legende) after(0.6, () => { sfx.bell(); sfx.crowd(1.6); }); cut = true; show('end');
 }
 /** Le hall : ton escrimeur, ou l'adversaire que tu regardes, et les menus par-dessus. */
 let shown = 'hero', view = 'corps', spin = 0;
 function lobby(tab, page) {
-  going++; forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
+  going++; forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.eclipse(1); world.teinte(); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
   ui.go({ tab: tab || ui.S.tab, page: page || ui.S.page }); if (sync) settle();
 }
-const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? 1 : -1; spin = 0; }, frameAs = (v) => { if (view !== v) spin = v === 'epee' || v === 'masque' ? 0.35 : 0; view = v; };
-let sewing = '', moving = '';
+const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? 1 : -1; spin = 0; }, frameAs = (v) => { if (view !== v) spin = v === 'epee' || v === 'masque' || v === 'coiffe' ? 0.35 : 0; view = v; };
+let sewing = '', moving = '', posted = false;
 /** À chaque image du menu : si ce qu'on veut voir est prêt, on le montre ; sinon on le commande, et l'écran continue de vivre. */
 function settle() {
+  { const f = want.foe, on = want.face === 'foe' && !!f?.boss && want.hall === f.monde && (world.hall !== f.monde || rival !== f || shown !== 'foe' || !!moving), a = $('#affiche'); if (on && a.dataset.id !== f.id) { a.dataset.id = f.id; a.style.backgroundPosition = `${BOSS.indexOf(f) / 11 * 100}% 0`; } if (on !== posted) a.classList.toggle('on', posted = on); }
   if (want.face === 'foe') {
-    const o = want.foe; if (rival !== o || shown !== 'foe') { if (!sync && !models.has(o.id)) invite(o); else { shown = shown === 'foe' ? '' : shown; showFoe(o); face('foe'); } } if (shown === 'foe' && rival === o) frameAs('foe');
+    const o = want.foe; if (o.boss && !sync && want.hall === o.monde && world.hall !== want.hall) invite(o);      // la légende n'apparaît que chez elle
+    else if (rival !== o || shown !== 'foe') { if (!sync && !models.has(o.id)) invite(o); else { shown = shown === 'foe' ? '' : shown; showFoe(o); face('foe'); } } if (shown === 'foe' && rival === o) frameAs('foe');
   } else {
     if (want.key !== worn && sync) dress(want.look);
     if (want.key !== worn && sewing !== want.key) { const k = sewing = want.key; raise(want.look).then((f) => { if (sewing === k) sewing = ''; if (want.key === k && mode === 'menu' && worn !== k) wear(f, k); else f.dispose(); }); }
@@ -252,7 +274,9 @@ function settle() {
   }
   if (want.hall !== world.hall && !moving && (sync || performance.now() - want.since > 220)) {
     const id = moving = want.hall, enter = () => { world.setHall(id); world.setRound(rival, 'Assaut'); moving = ''; }; if (sync) return enter();
-    const me = going; $('#fade').classList.add('on'); setTimeout(async () => { await warm(world.prepare(id)); if (me !== going) { moving = ''; return; } enter(); await breathe(); if (me === going) $('#fade').classList.remove('on'); }, 170);
+    // On ne tire le rideau que lorsque tout est prêt derrière
+    const me = going, lost = () => { if (me === going && want.hall === id) return false; moving = ''; if (me === going) $('#fade').classList.remove('on'); return true; }, f = want.foe;
+    Promise.all([forge.monde(id), want.face === 'foe' && f?.boss && f.monde === id ? invite(f) : 0]).then(async () => { if (lost()) return; await warm(world.prepare(id)); if (lost()) return; if (!posted) { $('#fade').classList.add('on'); await new Promise((r) => setTimeout(r, 170)); } if (lost()) return; enter(); await breathe(); await breathe(); if (me === going) $('#fade').classList.remove('on'); });
   }
 }
 // Le doigt fait tourner le personnage
@@ -260,7 +284,7 @@ function settle() {
 // La pause : reprendre, ou partir
 let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
 $('#stop').onclick = () => { sfx.tap(); $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
-$('#quit').onclick = () => { sfx.tap(); paused(false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', 'rapide'); };
+$('#quit').onclick = () => { sfx.tap(); paused(false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.legende ? 'legendes' : 'rapide'); };
 
 // --- Commandes : la lame suit le pouce ------------------------------------------
 let coiled = false, stick = null, press = ['', 0]; const keys = new Set();
@@ -346,7 +370,7 @@ function shoot(dt, time) {
     const a = Math.sin(time * 0.25) * (world.monde ? 0.06 : 0.12) - (world.monde ? 0.33 : 0.1), d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
     if (!star) {                                            // les menus occupent le bas : le personnage se tient au-dessus
       // cadre : milieu et taille de ce qu'on montre, dans la place laissée libre au-dessus du panneau
-      const hy = (view === 'foe' ? foe : hero).head.position.y || 1.6, [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
+      const hy = (view === 'foe' ? foe : hero).head.position.y || 1.6, [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], coiffe: [hy + 0.2, 0.92, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
       k = 6; fov = Math.atan(V0 / 10) * 114.6; if (view === 'epee') e.x += 0.9; e.y = cy + 0.3; l.set(tall ? 0 : V0 * 0.32, cy + ((a0 + a1) / 2 - 0.5) * V0, 1); }
   } else {
     // De dos, par-dessus l'épaule armée : on lit la distance et sa lame
@@ -362,7 +386,7 @@ function shoot(dt, time) {
   if (cut) { eye.copy(e); look.copy(l); camera.fov = fov; cut = false; } else { const q = 1 - Math.exp(-k * dt); eye.lerp(e, q); look.lerp(l, q); }
   camera.position.copy(eye); kickX = ease(kickX, 0, 11, dt); punch = ease(punch, 0, 6, dt); if (!still && !reel) camera.position.x -= kickX; shake = ease(shake, 0, 9, dt);
   if (!still && shake > 0.02) camera.position.add(V((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
-  camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14 + world.roulis * 0.05); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  camera.lookAt(look); if (!still && !reel) camera.rotateZ(kickX * 0.14 + world.roulis * 0.035), !still && !reel && duel && camera.rotateX(-(duel.houle ?? 0) * 0.045); baseFov = cut0 ? fov : ease(baseFov, fov, 6, dt); camera.fov = baseFov - (still || reel ? 0 : punch * 5); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
 
 // --- Calque 2D : on lit les lames, et une aide discrète montre le geste ------
@@ -445,7 +469,7 @@ function advance(real, now) {
   for (const m of bits) if (m.visible) { const u = m.userData; u.t += Math.max(dt, real * 0.35); u.v.y -= 6 * dt; m.position.addScaledVector(u.v, Math.max(dt, real * 0.35)); m.scale.setScalar(u.r * Math.max(0.01, 1 - (u.t / u.life) ** 3)); if (u.t > u.life) m.visible = false; }
   for (const m of rings) if (m.visible) { const q = m.userData; q.t += real * 3.2; m.scale.setScalar((0.05 + 0.32 * (1 - (1 - q.t) ** 3)) * q.k); m.material.opacity = (1 - q.t) * 0.95; m.quaternion.copy(camera.quaternion); if (q.t >= 1) m.visible = false; }
   animate(dt, time); for (const f of [hero, foe]) if (f.land) { if (mode !== 'menu') sfx.step(f === hero ? 0.9 : 0.55); f.land = null; }
-  { const u = glint.userData; u.t += Math.max(dt, real * 0.4); const q = u.t / 0.34; glint.visible = q < 1 && mode === 'fight'; if (glint.visible) { const l = Math.sin(Math.sqrt(q) * Math.PI); glint.position.copy(tipOf(foe)); glint.scale.setScalar(0.02 + 0.62 * l); glint.material.rotation = q * 0.9; glint.material.opacity = Math.min(1, l * 1.4); } }
+  { const u = glint.userData; u.t += Math.max(dt, real * 0.4); const q = u.t / 0.34; glint.visible = q > 0 && q < 1 && mode === 'fight'; if (glint.visible) { const l = Math.sin(Math.sqrt(q) * Math.PI); glint.position.copy(tipOf(foe)); glint.scale.setScalar(0.02 + 0.62 * l); glint.material.rotation = q * 0.9; glint.material.opacity = Math.min(1, l * 1.4); } }
   { const u = star2.userData; u.t += real; const q = u.t / 0.16; star2.visible = q < 1; if (star2.visible) { star2.scale.setScalar(1.15 * u.k * (0.35 + 0.65 * Math.sqrt(q))); star2.material.opacity = (1 - q) ** 1.5; } }
   shoot(real, time); overlay(real, now);
   world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
@@ -457,4 +481,4 @@ if (import.meta.env.DEV || location.hash === '#test') window.__game = { cast: RO
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
 await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
 // Tout le monde prend une avance pendant que tu regardes les menus
-for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false));
+for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false)); { const f = BOSS.find((x) => !career.c.legendes[x.id]) || BOSS[0]; forge.ask(f.look, false); setTimeout(() => forge.monde(f.monde), 1500); }

@@ -53,15 +53,24 @@ export function kit(seed = 11, tourne = 0) {
         const e = G[i]; out[j] = K[j] * (e || R); out[j + 1] = K[j + 1] * (e || V); out[j + 2] = K[j + 2] * (e || B);
       }
       const c8 = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) c8[i * 4 + c] = min(255, sqrt(max(0, out[i * 3 + c]) / 2) * 255); c8[i * 4 + 3] = 255; }      // racine carrée : les ombres gardent leur finesse
-      return { p: new Float32Array(P), c: c8 };
+      return souder(P, c8, n);
     },
   };
   return k;
 }
 
+/** Les points confondus n'en font plus qu'un : deux fois moins de mémoire, et bien moins de travail pour la carte graphique. */
+function souder(P, c8, n) {
+  let size = 1; while (size < n * 2) size *= 2; const table = new Int32Array(size).fill(-1), idx = new Uint32Array(n), keep = new Uint32Array(n), t32 = new Uint32Array(c8.buffer), X = new Int32Array(n * 3); let m = 0; for (let i = 0; i < n * 3; i++) X[i] = Math.round(P[i] * 2000);
+  for (let i = 0; i < n; i++) {
+    const a = X[i * 3], b = X[i * 3 + 1], c = X[i * 3 + 2], t = t32[i]; let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791) ^ Math.imul(t, 2654435761)) & (size - 1), k;
+    while ((k = table[h]) >= 0) { const j = keep[k]; if (t32[j] === t && X[j * 3] === a && X[j * 3 + 1] === b && X[j * 3 + 2] === c) break; h = (h + 1) & (size - 1); } if (k < 0) { k = table[h] = m; keep[m++] = i; } idx[i] = k;
+  }
+  const p = new Float32Array(m * 3), c = new Uint8Array(m * 4), c32 = new Uint32Array(c.buffer); for (let k = 0; k < m; k++) { const i = keep[k]; p[k * 3] = P[i * 3]; p[k * 3 + 1] = P[i * 3 + 1]; p[k * 3 + 2] = P[i * 3 + 2]; c32[k] = t32[i]; } return { p, c, i: idx };
+}
 /** Le décor peint, posé dans la scène. */
-export function pose(root, { p, c }) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('teint', new THREE.BufferAttribute(c, 4, true)); g.computeBoundingSphere(); const u = { value: 1 }, t = { value: new THREE.Color(0) }, m = new THREE.MeshBasicMaterial();
+export function pose(root, { p, c, i }) {
+  const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(i, 1)); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('teint', new THREE.BufferAttribute(c, 4, true)); g.computeBoundingSphere(); const u = { value: 1 }, t = { value: new THREE.Color(0) }, m = new THREE.MeshBasicMaterial();
   m.onBeforeCompile = (s) => { s.uniforms.uJour = u; s.uniforms.uTouche = t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 teint;varying vec3 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = teint.rgb*teint.rgb*2.;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;uniform float uJour;uniform vec3 uTouche;').replace('#include <color_fragment>', 'diffuseColor.rgb = vT*uJour + vT*uTouche;'); };
   m.customProgramCacheKey = () => 'maquette'; const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; root.add(o); return [u, t];
 }
@@ -95,7 +104,7 @@ export function motes(root, { n = 160, size = 0.08, color = '#fff', color2, box 
 export function water(root, w, d, x, y, z, { deep = '#06121f', sky = '#2a4a78', light = '#ffe9c0', from = [0.3, 0.25, 1], scale = 1, amp = 0.5, power = 90, lamps = [] }) {
   const u = { t: { value: 0 }, a: { value: new THREE.Color(deep) }, b: { value: new THREE.Color(sky) }, c: { value: new THREE.Color(light) }, s: { value: new THREE.Vector3(...from).normalize() } }, f = (v) => v.toFixed(3), L = lamps.slice(0, 5);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-PI / 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float t;uniform vec3 a,b,c,s;varying vec3 p;vec2 W(vec2 q){vec2 r=vec2(0.);float k=${f(scale)};for(int i=0;i<4;i++){float n=float(i);vec2 d=vec2(cos(n*2.1+.4),sin(n*2.1+.4));float h=dot(q,d)*k+t*(.7+.35*n);r+=d*cos(h)*k*.11;k*=1.9;}return r;}
+    fragmentShader: `uniform float t;uniform vec3 a,b,c,s;varying vec3 p;vec2 W(vec2 q){vec2 r=vec2(0.);float px=length(fwidth(q)),k=${f(scale)};for(int i=0;i<4;i++){float n=float(i);vec2 d=vec2(cos(n*2.1+.4),sin(n*2.1+.4));float h=dot(q,d)*k+t*(.7+.35*n);r+=d*cos(h)*k*.11*(1.-smoothstep(.35,1.5,px*k));k*=1.9;}return r;}
       void main(){vec3 e=normalize(cameraPosition-p);float far=length(cameraPosition-p);vec2 g=W(p.xz)*${f(amp)}*(.12+.88*exp(-far*.06));vec3 n=normalize(vec3(-g.x,1.,-g.y));float fr=pow(1.-max(0.,dot(n,e)),4.);vec3 r=reflect(-e,n);float sp=pow(max(0.,dot(normalize(r*vec3(1.,.7,1.)),s)),${f(power)});vec3 o=mix(a,b,clamp(fr*1.1+.05,0.,1.))+c*sp*1.6;
       ${L.map(([lx, ly, lz, q, k]) => { const [R, V, B] = hex(q); return `{vec3 l=vec3(${f(lx)},${f(ly)},${f(lz)})-p;o+=vec3(${f(R)},${f(V)},${f(B)})*pow(max(0.,dot(r,normalize(l*vec3(1.,.6,1.)))),26.)*${f(k)}/(1.+dot(l,l)*.02);}`; }).join('')}
       gl_FragColor=vec4(o,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); m.position.set(x, y, z); m.matrixAutoUpdate = false; m.updateMatrix(); root.add(m); return (t) => { u.t.value = t; };
