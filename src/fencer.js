@@ -300,6 +300,13 @@ function fanal() {
   for (const q of t) mesh(q, l, g); mesh(new THREE.SphereGeometry(0.03, 16, 12).scale(1, 1.6, 1), f, g, V(0, y0 - 0.066, 0)).castShadow = false;
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const r = x.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,214,140,.85)'); r.addColorStop(0.18, 'rgba(255,184,92,.4)'); r.addColorStop(0.5, 'rgba(255,160,70,.1)'); r.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = r; x.fillRect(0, 0, 128, 128); const s = g.userData.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); s.position.y = y0 - 0.066; s.scale.setScalar(0.85); g.add(s); return g;
 }
+/** Une lame de patin : deux tenons, un fil d'acier relevé devant. Origine à la cheville. */
+function lameDePatin() {
+  const f = new THREE.Shape(); f.moveTo(-0.1, -0.118); f.lineTo(0.13, -0.118); f.quadraticCurveTo(0.168, -0.116, 0.176, -0.088); f.lineTo(0.166, -0.09); f.quadraticCurveTo(0.156, -0.104, 0.13, -0.105); f.lineTo(0.112, -0.105); f.lineTo(0.104, -0.076); f.lineTo(0.05, -0.076); f.lineTo(0.044, -0.105); f.lineTo(-0.026, -0.105); f.lineTo(-0.032, -0.076); f.lineTo(-0.082, -0.076); f.lineTo(-0.09, -0.105); f.lineTo(-0.112, -0.107); f.closePath();
+  const g = new THREE.ExtrudeGeometry(f, { depth: 0.008, bevelEnabled: true, bevelSize: 0.0014, bevelThickness: 0.0014, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -0.004); g.rotateY(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: '#dfeaf2', metalness: 0.35, roughness: 0.22, clearcoat: 0.8 })); m.castShadow = true; m.matrixAutoUpdate = false; return m;
+}
+const LAME = 0.036, GL0 = { A: 0, c: 0, n: 0, D: 0, stop: 0 };
 export class Fencer {
   constructor(o) {
     this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
@@ -396,7 +403,7 @@ export class Fencer {
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
-    root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return; if (o.tient) root.add(this.lampe = fanal());
+    root.add(this.handR, this.handL, this.cuff); this.etoffes = []; if (list || bare) return; if (o.dress?.patin) { this.lames = { R: lameDePatin(), L: lameDePatin() }; root.add(this.lames.R, this.lames.L); } if (o.tient) root.add(this.lampe = fanal());
     // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
     if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
@@ -455,9 +462,23 @@ export class Fencer {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
     const { wide } = this.way, reach = (l) => 0.29 + wide * 0.5 + (0.78 - wide * 0.5) * l * (1 - 0.35 * F) - 0.03 * this.wind, pas = (this.jq?.pas || 0) * this.jw * up, goal = { R: s + fwd + lerp(reach(L), 0.04, up) + pas, L: s + lerp(-0.32 - wide * 0.5 - 0.03 * L - 0.22 * F * L, -0.04, up) - pas * 0.5 };
     for (const k of ['R', 'L']) if (!(Math.abs(feet[k].s - goal[k]) < 1.6)) Object.assign(feet[k], { s: goal[k], y: 0, t: 1, dur: 0.1, lift: 0, from: goal[k], heel: 0 });
-    // Sur la glace, les pieds ne marchent pas : ils filent avec elle, l'un pousse pendant que l'autre porte
-    const glisse = this.patins && L < 0.04 && !this.kick0 && !(this.full > 0.12 && this.dL > 0), ds = this.sp0 === undefined ? 0 : s - this.sp0; this.sp0 = s;
-    if (glisse && Math.abs(ds) < 0.5) { const v = clamp(Math.abs(vz) / 2, 0, 1) * (1 - up); this.foulee = (this.foulee || 0) + dt * (2.2 + 1.6 * v); const c = Math.sin(this.foulee); for (const [k, e] of [['R', 1], ['L', -1]]) { const f = feet[k], q = 1 - Math.exp(-8 * dt); f.s += ds; f.s += (goal[k] + 0.13 * c * e * v - f.s) * q; f.t = 1; f.y = (f.y || 0) + (0.07 * v * Math.max(0, -c * e) - (f.y || 0)) * q; } this.idle = 0; return goal; }
+    // Sur la glace, on ne marche pas : on pousse, puis on file sur l'autre lame
+    const ds = this.sp0 === undefined ? 0 : s - this.sp0; this.sp0 = s; const g = this.gl ??= { A: 0, ph: 0, c: 0, n: 0, D: 0, stop: 0, arret: 0, x: 0 };
+    if (this.patins) {
+      const q = (k) => 1 - Math.exp(-k * dt), libre = Math.max(0, 1 - 1.6 * Math.max(this.wind, L, this.arm, this.hurt, this.stun, this.parry * 0.7)) * (1 - up), v = clamp(Math.abs(vz) / 2.3, 0, 1);
+      g.arret = Math.max(0, g.arret - dt / 0.75); const stop = smooth(clamp(g.arret * 3.2, 0, 1)) * libre; g.stop += (stop - g.stop) * q(16);
+      g.A += (libre * (1 - 0.8 * g.stop) * (0.22 + 0.78 * v) - g.A) * q(libre < 0.5 ? 12 : 5); g.D += (clamp(vz / 0.9, -1, 1) - g.D) * q(6);
+      const c0 = g.c; g.ph += dt * (1.9 + 3.3 * v); g.c += (Math.sin(g.ph) * 1.08 - g.c) * q(14); g.n += (Math.cos(g.ph) - g.n) * q(14); if (g.A > 0.45 && Math.abs(g.c) > 0.55 && Math.abs(c0) <= 0.55) this.coup = Math.sign(g.c); g.x += ((this.droite ? 0 : 0.2) * g.c * g.A - g.x) * q(this.droite ? 20 : 10);
+    } else if (g.A) { g.A = Math.max(0, g.A - dt * 5); g.x *= Math.exp(-8 * dt); g.stop = 0; }
+    const glisse = this.patins && L < 0.04 && !this.kick0 && !(this.full > 0.12 && this.dL > 0) && up < 0.5;
+    if (glisse && Math.abs(ds) < 0.5) {
+      for (const [k, e] of [['R', -1], ['L', 1]]) {
+        // Une jambe porte, fléchie, sous le corps ; l'autre pousse de côté et derrière, puis revient au ras de la glace
+        const f = feet[k], p = Math.max(0, -g.c * e), rentre = p * Math.max(0, g.n * e), avant = Math.max(0, g.D), q = 1 - Math.exp(-13 * dt), S0 = s + (k === 'R' ? 0.13 : -0.13), to = lerp(goal[k], S0 - p * (g.D > 0 ? 0.44 * g.D : 0.2 * g.D), g.A) + (k === 'R' ? 0.1 : 0) * g.stop;
+        f.s += ds; f.s += (to - f.s) * q; f.t = 1; f.lift = 0; f.x = (f.x || 0) + ((e * (0.33 * p - 0.02) + 0.1 * g.stop * e) * Math.max(g.A, g.stop) - (f.x || 0)) * q; f.y = (f.y || 0) + (0.17 * rentre * avant * g.A - (f.y || 0)) * q; f.p = (f.p || 0) + (p * g.A - (f.p || 0)) * q;
+      } this.idle = 0; return goal;
+    }
+    for (const k of ['R', 'L']) { feet[k].x = (feet[k].x || 0) * Math.exp(-9 * dt); feet[k].p = (feet[k].p || 0) * Math.exp(-9 * dt); }
     const lead = vz >= 0 ? ['R', 'L'] : ['L', 'R']; this.idle = Math.abs(vz) < 0.25 ? (this.idle || 0) + dt : 0;
     // Fente : le pied avant part en coup de pied, pointe levée, rase le sol et se pose talon d'abord, quand la jambe arrière a fini de pousser
     const K = this.full > 0.12 && this.dL > 0 || this.kick0 && L > this.pL - 1e-4 && L < this.full * 0.97; if (K && !this.kick0) this.kick0 = { s: feet.R.s, y: feet.R.y, L }; if (!K && this.kick0) { if (feet.R.t < 1) { feet.R.t = 1; feet.R.y = 0; this.land = 'R'; this.springs.sink.v -= 1.5 * this.full; this.springs.nod.v += 1.6 * this.full; } this.kick0 = null; }
@@ -491,22 +512,22 @@ export class Fencer {
     const mood = w.regulier ? 0.92 : 0.62 + 0.38 * Math.sin(time * 0.83 + this.seed) * Math.sin(time * 1.37 + this.seed * 2), pep = (this.pas = (this.pas ?? this.pep) + (this.pep - (this.pas ?? this.pep)) * Math.min(1, dt * 11)) * mood;
     this.ph = (this.ph || this.seed) + dt * (w.beat + 2.2 * this.pep + Math.min(3, Math.abs(this.vz)));
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
-    const an = 0.085, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
+    const hl = this.lames ? LAME : 0, an = 0.085 + hl, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
-    const lg = J.large * jw * up, ar = V(lerp(-0.07, -b.hw * 0.72, up) - lg, an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up) + lg, an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
+    const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ar = V(lerp(-0.07, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
 
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
     const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.61 - w.wide - 0.78 * L) * 0.16;
-    const hipGoal = V(0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
-      low + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D - (J.bas + lg * 0.25) * jw,
+    const hipGoal = V(0.045 * gl.c * gl.A + 0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
+      low + hl - gl.A * (0.055 - 0.022 * Math.cos(2 * gl.ph || 0)) - 0.07 * gl.stop + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D - (J.bas + lg * 0.25) * jw,
       (0.02 + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up - 0.2 * J.lean * jw);
     const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
     const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
-    const yaw = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw;
-    const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw;
-    const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw;
+    const yaw = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop;
+    const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw + gl.A * (0.15 * Math.max(0, gl.D) - 0.1 * Math.min(0, gl.D)) - 0.16 * gl.stop;
+    const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw - 0.05 * gl.c * gl.A;
     // Colonne : bassin, ventre, cage. Chaque étage prend sa part de l'inclinaison et de la torsion, le haut arrive en dernier
-    const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free + J.lean * 0.45 * jw, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free;
+    const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free + J.lean * 0.45 * jw, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free + 0.2 * gl.c * gl.A - 0.4 * gl.stop;
     const turn = (rx, ry, rz) => new THREE.Matrix4().makeRotationX(rx).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')));
     const pel = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean * 0.35 - curl * 0.15, yaw, 0.02 * T + 0.05 * (swingL - swingR) * rest, 'YXZ')).setPosition(hip), P = (v) => v.clone().sub(V(0, R.H, 0)).applyMatrix4(pel), waist = P(R.waist);
     const y0 = yaw * 0.92 - stepTwist * 0.4, gut = turn(lean * 0.8 - curl * 0.05, y0 + twist * 0.4, roll * 0.5).setPosition(waist), midp = R.mid.clone().sub(R.waist).applyMatrix4(gut);
@@ -521,11 +542,11 @@ export class Fencer {
     for (const k of ['R', 'L']) { const n = slip[k].length(), d = n > 1e-5 ? slip[k].transformDirection(tip).multiplyScalar(n) : slip[k], m = this.bones[BONES.indexOf('clav' + k)].matrix.copy(this.bones[1].matrix); m.elements[12] += d.x; m.elements[13] += d.y; m.elements[14] += d.z; SH[k] = K(R['sh' + k]).add(d); }
 
     // Jambes : la pointe se lève à la fente et le talon se pose ; le talon arrière pousse
-    for (const [k, a, pole, turn, f] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T, fr], ['L', al, V(lerp(1, 0.18, up), 0.1, lerp(0.35, 1, up)), lerp(1.35, 0.3, up), fl]]) {
+    for (const [k, a, pole, turn, f] of [['R', ar, V(-0.12 - 0.1 * T, 0.1, 1), -0.12 * T - 0.6 * (fr.p || 0) + 0.95 * gl.stop, fr], ['L', al, V(lerp(1, 0.18, Math.max(up, gl.A)), 0.1, lerp(0.35, 1, Math.max(up, gl.A))), lerp(1.35, 0.3, Math.max(up, gl.A * 0.92)) + 0.6 * (fl.p || 0), fl]]) {
       const hp = P(R['hp' + k]), [kn, end, ref] = bend(hp, a, R.thigh, R.shin, pole);
       this.put('thigh' + k, hp, kn, ref); this.put('shin' + k, kn, end, ref);
-      const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe = k === 'R' ? (f.heel ? -0.6 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) - 0.4 * back * clamp(L * 3, 0, 1) + tip0 * 9 : 0.5 * sw + tip0 * 7 + 0.3 * poise;
-      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(toe + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0), turn, k === 'L' ? -0.22 * L * (1 - F) : 0, 'YXZ')).setPosition(end);
+      const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe = k === 'R' ? (f.heel ? -0.6 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) - 0.4 * back * clamp(L * 3, 0, 1) + tip0 * 9 : 0.5 * sw + tip0 * 7 + 0.3 * poise * (1 - gl.A), pousse = (f.p || 0) * 0.3 + (this.patins ? f.y * 2.2 : 0);
+      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(toe + pousse + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0), turn, (k === 'L' ? -0.22 * L * (1 - F) : 0) + 0.2 * gl.c * gl.A, 'YXZ')).setPosition(end); if (this.lames) this.lames[k].matrix.copy(this.bones[BONES.indexOf('foot' + k)].matrix);
     }
 
     // Tête : le regard reste sur l'autre pendant que le corps travaille
@@ -585,6 +606,8 @@ export class Fencer {
     const main = this.way.libre, sL = this.now.SH.L, U = R.up + R.fore, sweep = clamp(L * 1.25, 0, 1), hit = clamp(Math.max(h, S, E) * 1.6, 0, 1);
     const hipL = this.now.hipL.clone().sub(sL), base = LIBRE[main] || LIBRE.ouverte, pa = V(...base[0]), pf = V(...base[1]), g2 = [...base[2]], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
     if (main === 'hanche') { const k = 1 - Math.max(hit, sweep); pa.set(0.86, -0.42, -0.3); const at = hipL.clone().addScaledVector(pa.normalize(), -R.up); pf.lerp(at.normalize(), k); to(HIP, k); }
+    // Le bras libre équilibre : il s'ouvre vers l'arrière et balance à contretemps des jambes
+    const gi = this.patins ? this.gl : GL0, pg = gi.A * (1 - Math.max(hit, sweep)); if (pg > 0.01) { pa.normalize().lerp(V(0.86, -0.22 + 0.1 * gi.n, -0.32 - 0.3 * gi.c).normalize(), pg); pf.normalize().lerp(V(0.86, 0.12 + 0.16 * gi.n, -0.12 - 0.42 * gi.c).normalize(), pg); to([-0.1, -0.2], pg); }
     pf.y += 0.09 * sway * free; pf.x += 0.05 * Math.sin(time * 1.7 + this.seed) * free;
     const pose = ([a, f, w], k) => { if (k <= 0) return; pa.normalize().lerp(V(...a).normalize(), k); pf.normalize().lerp(V(...f).normalize(), k); to(w, k); };
     pose(LIBRE.fente, Math.max(sweep, AR * 0.35)); pose(LIBRE.pare, Q * 0.6); pose(LIBRE.choc, clamp(Math.max(h * 0.8, S * 0.55, E * 0.8), 0, 1));

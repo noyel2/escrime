@@ -277,7 +277,7 @@ export class Duel {
       const d = me.way > 0 ? DASH.fwd : -DASH.back; me.z = Math.min(me.z + d * (ease(me.t / me.dur) - ease((me.t - dt) / me.dur)), Math.max(me.z, him.z - NEAR)); if (me.t >= me.dur) this.go(me, 'guard'); return;
     }
     const near = him.state === 'prep' || him.state === 'lunge' ? 0 : him.state === 'parried' && me.z > -5.5 ? clamp((this.gap - 2.75) * 3, -0.9, 0) :     // il tombe sur toi : un demi-pas de retrait donne sa place à la riposte
-      this.gap > 3 ? Math.min(0.75, (this.gap - 2.75) * 1.4) : this.gap < 2.35 && me.z > -4.5 ? -0.35 : 0, walk = me.charge > 0 ? 1 : (this.atoi ? Math.max(0, input.walk) : input.walk) || (this.calm ? 0 : near);
+      this.gap > 3 ? Math.min(0.75, (this.gap - 2.75) * 1.4) * (this.suit ?? 1) : this.gap < 2.35 && me.z > -4.5 ? -0.35 : 0, walk = me.charge > 0 ? 1 : (this.atoi ? Math.max(0, input.walk) : input.walk) || (this.calm ? 0 : near);
     me.v = toward(me.v, walk * (walk > 0 ? WALK.forward : WALK.back), WALK.accel * dt);
     if (me.state !== 'guard' && me.t >= me.dur) this.go(me, 'guard');
     me.z = Math.min(me.z + me.v * dt * (me.state === 'guard' ? 1 : 0.55), Math.max(me.z, him.z - NEAR));

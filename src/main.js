@@ -108,12 +108,13 @@ function bulle(p) { const m = bulles[nextBulle++ % bulles.length]; m.position.co
 function monter(dt) { for (const m of bulles) if (m.visible) { const u = m.userData; if ((u.t += dt) > u.life) { m.visible = false; continue; } const q = u.t / u.life; m.position.y += (0.35 + 0.7 * q) * dt; m.position.x += Math.sin(u.t * 7 + u.p) * 0.12 * dt; m.scale.setScalar(u.r * Math.min(1, q * 6) * pres(m.position, 0.3, 1)); m.material.opacity = 0.42 * (1 - q); } }
 /** L'acrobate : sa pirouette et son salto s'ajoutent à l'image, d'un bloc ; la simulation, elle, n'en sait rien. */
 let saltoT = 0, tourT = 0, plieT = 0, plieS = 1, penche = 0, monte = 0, monteV = 0; const GIVRE = ['#ffffff', '#cfeeff', '#9ad8ff'], M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4();
+let gravT = 0;
 function voltige() {
-  const v = duel?.vrille || tourT, s = saltoT, pl = plieT ? Math.sin(Math.PI * plieT ** 0.7) * 0.34 * plieS : 0; if (!v && !s && !pl && Math.abs(penche) < 0.004 && Math.abs(monte) < 0.002 || reel) return false; const r = foe.root, q = v * v * (3 - 2 * v), e = s * s * (3 - 2 * s); r.updateMatrix(); M1.copy(r.matrix);
+  const v = duel?.vrille || tourT, s = saltoT, pl = plieT ? Math.sin(Math.PI * plieT ** 0.7) * 0.34 * plieS : 0; const gx = foe.patins && foe.gl ? -foe.gl.x : 0; if (!v && !s && !pl && Math.abs(gx) < 0.002 && Math.abs(penche) < 0.004 && Math.abs(monte) < 0.002 || reel) return false; const r = foe.root, q = v * v * (3 - 2 * v), e = s * s * (3 - 2 * s); r.updateMatrix(); M1.copy(r.matrix);
   if (v) M1.premultiply(M0.makeTranslation(-r.position.x, 0, -r.position.z)).premultiply(M0.makeRotationY(-q * Math.PI * 2)).premultiply(M0.makeTranslation(r.position.x, 0.07 * Math.sin(v * Math.PI), r.position.z));
   if (s) { const y = 0.98; M1.premultiply(M0.makeTranslation(0, -y, -r.position.z)).premultiply(M0.makeRotationX(e * Math.PI * 2)).premultiply(M0.makeTranslation(0, y + 0.62 * Math.sin(s * Math.PI), r.position.z)); }
   // Tout d'une pièce, autour de ses pieds : la patineuse se couche dans sa vitesse, le sage ploie comme un bambou, les fils soulèvent la marionnette
-  if (pl || penche || monte) M1.premultiply(M0.makeTranslation(0, -FLOOR, -r.position.z)).premultiply(M0.makeRotationX(-penche)).premultiply(M0.makeRotationZ(pl + monte * 0.7 * plieS)).premultiply(M0.makeTranslation(0, FLOOR + Math.max(0, monte), r.position.z));
+  if (pl || penche || monte || gx) M1.premultiply(M0.makeTranslation(0, -FLOOR, -r.position.z)).premultiply(M0.makeRotationX(-penche)).premultiply(M0.makeRotationZ(pl + monte * 0.7 * plieS + gx * 0.62)).premultiply(M0.makeTranslation(gx, FLOOR + Math.max(0, monte), r.position.z));
   r.matrixAutoUpdate = false; r.matrix.copy(M1); r.updateMatrixWorld(true); return true;
 }
 const glint = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; const gr = x.createRadialGradient(64, 64, 0, 64, 64, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(0.16, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const a of [0, Math.PI / 2]) { x.save(); x.translate(64, 64); x.rotate(a); x.scale(1, 0.07); x.translate(-64, -64); x.fillRect(0, 0, 128, 128); x.restore(); } x.globalAlpha = 0.5; x.translate(64, 64); x.scale(0.35, 0.35); x.translate(-64, -64); x.fillRect(0, 0, 128, 128);
@@ -225,9 +226,9 @@ function don(x) {
   else if (x.brule) { sfx.trempe(); sfx.stomp(); hero.springs.lean.v -= 5; hero.springs.sink.v += 1.4; shake = Math.max(shake, 0.7); buzz(40); burst(contact, 20, 0.004, 3.4, 0.4); call('Trop chaud !', 0.55); }
   else if (x.vrille) { sfx.roulement(); foe.springs.hop.v += 0.5; buzz(7); }
   else if (x.salto) { saltoT = 0.001; sfx.whoosh(0.16); after(0.36, () => sfx.tambourin()); }
-  else if (x.elan) { sfx.patin(1.3); foe.springs.lean.v += 1.6; burst(V(0, FLOOR + 0.03, foe.root.position.z + 0.3), 12, 0.003, 1.7, 0.32, V(0, 0.2, 0.8), GIVRE); buzz(7); }
+  else if (x.elan) { if (foe.gl) foe.gl.ph = Math.PI * 0.95; sfx.patin(1.1); buzz(7); }
   else if (x.pousse) { sfx.patin(0.8); burst(V(0, FLOOR + 0.03, foe.root.position.z - 0.3), 7, 0.0026, 1.3, 0.3, V(0, 0.2, -0.5), GIVRE); }
-  else if (x.freine) { sfx.freine(); foe.springs.lean.v -= 3.4; foe.springs.yaw.v += 5; for (const q of [-0.16, 0.16]) burst(V(q, FLOOR + 0.03, foe.root.position.z - 0.35), 15, 0.0036, 2.5, 0.46, V(q * 2, 0.7, -0.7), GIVRE); buzz([8, 20, 8]); }
+  else if (x.freine) { sfx.freine(); if (foe.gl) foe.gl.arret = 1; for (const q of [-0.16, 0.16]) burst(V(q, FLOOR + 0.03, foe.root.position.z - 0.35), 15, 0.0036, 2.5, 0.46, V(q * 2, 0.7, -0.7), GIVRE); buzz([8, 20, 8]); }
   else if (x.suspend) { sfx.silence(); foe.pep = 0; buzz(9); }
   else if (x.pleut) { sfx.goutte(); buzz(6); }
   else if (x.fils || x.pantin) { sfx[x.fils ? 'fils' : 'bois'](); plieS = Math.random() < 0.5 ? 1 : -1; monteV += 1.7; foe.springs.nod.v += 3; foe.springs.tilt.v += plieS * 4; if (x.fils) buzz(8); }
@@ -571,7 +572,7 @@ addEventListener('resize', () => { resize(); if (mode === 'menu') ui.draw(true);
 
 let last = performance.now(), time = 0, beat = 0;
 /** Au menu, les ombres se contentent d'une image sur deux. */
-function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; const v = voltige(); tendre(); renderer.render(scene, camera); if (v) { foe.root.matrixAutoUpdate = true; foe.root.updateMatrix(); foe.root.updateMatrixWorld(true); } }
+function draw() { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = mode !== 'menu' || beat++ % 2 === 0 || cut; const v = voltige(); tendre(); graver(Math.min(0.05, time - gravT)); gravT = time; renderer.render(scene, camera); if (v) { foe.root.matrixAutoUpdate = true; foe.root.updateMatrix(); foe.root.updateMatrixWorld(true); } }
 // La fluidité avant la définition : on mesure par paquets, on baisse d'un cran, on garde le réglage pour la prochaine fois
 let gaps = [], lite = false, before = 0, tries = 0, floor = 1;
 function pace(gap) {
@@ -595,12 +596,21 @@ let noirci = 1;
 function conte(dt, real, now) {
   const d = duel && (mode === 'fight' || mode === 'ready') ? duel : null, don = d?.don;
   jeu.pluie = don === 'hojin' && d.suspens > 0 ? 0 : 1; jeu.ombre = don === 'lucrece' && mode === 'fight' ? d.ombre : null; jeu.phare = don === 'gaspard' ? d.faisceau : null;
-  foe.patins = foe.o.jeu === 'oksana'; penche = ease(penche, d && don === 'oksana' && d.him.state === 'guard' ? 0.2 * d.patine : 0, 6, dt);
+  foe.patins = foe.o.jeu === 'oksana'; foe.droite = !d || d.me.state === 'lunge' || d.him.baisse > 0 || !!d.atoi || d.over; if (foe.coup) { if (d && !d.over) { sfx.patin(0.5 + 0.4 * foe.gl.A); at0.setFromMatrixPosition(foe.lames[foe.coup > 0 ? 'R' : 'L'].matrixWorld); burst(V(at0.x, FLOOR + 0.02, at0.z), 5, 0.0024, 1, 0.28, V(-0.4 * foe.coup, 0.15, 0.3 * Math.sign(foe.gl.D)), GIVRE); } foe.coup = 0; } penche = ease(penche, d && don === 'oksana' && d.him.state === 'guard' ? 0.05 * d.patine : 0, 4, dt);
   monteV += (-monte * 170 - monteV * 15) * Math.min(dt, 0.03); monte += monteV * Math.min(dt, 0.03);
   if (don === 'hojin' && d.suspens <= 0) foe.pep = ease(foe.pep, foe.pep0, 3, dt);
   // Entre deux passages du faisceau, la nuit se referme : il ne reste que son fanal
   if (don === 'gaspard') { const f = (d.faisceau * 2) % 1, e = Math.min(f, 1 - f), v = 0.5 + 0.5 * Math.exp(-((e / 0.13) ** 2)); noirci = ease(noirci, d.over ? 1 : v, 9, real); world.eclipse(noirci); } else if (don === 'hojin' && d.suspens > 0) { noirci = ease(noirci, 0.62, 12, real); world.eclipse(noirci); } else if (noirci < 1) { noirci = Math.min(1, noirci + real * 5); world.eclipse(noirci); }
   if (foe.lampe) foe.lampe.userData.halo.scale.setScalar((0.85 + 0.5 * (1 - noirci)) * (1 + 0.03 * Math.sin(now * 0.017) + 0.02 * Math.sin(now * 0.041)));
+}
+/** Ses lames écrivent sur la glace : deux traits clairs qui s'effacent. */
+const traces = (() => { const N = 72, g0 = new THREE.BufferGeometry(), P = new Float32Array(N * 18), A = new Float32Array(N * 6); g0.setAttribute('position', new THREE.BufferAttribute(P, 3)); g0.setAttribute('a', new THREE.BufferAttribute(A, 1));
+  const m = new THREE.Mesh(g0, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: 'attribute float a;varying float v;void main(){v=a;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float v;void main(){gl_FragColor=vec4(.93,.98,1.,v*.62);}' })); m.frustumCulled = false; m.visible = false; m.renderOrder = 2; scene.add(m); return { m, P, A, N, i: 0, age: new Float32Array(N).fill(9), last: { R: null, L: null } }; })();
+function graver(dt) {
+  const T = traces, on = T.m.visible = !!(foe.patins && foe.lames && foe.root.visible && !reel && ['fight', 'ready', 'salute'].includes(mode)); if (!on) { if (T.last.R) { T.last.R = T.last.L = null; T.age.fill(9); T.A.fill(0); } return; }
+  for (const k of ['R', 'L']) { const v = at0.set(0, 0, 0.03).applyMatrix4(foe.lames[k].matrixWorld), l = T.last[k]; if (foe.feet[k].y > 0.02) { T.last[k] = null; continue; } if (!l) { T.last[k] = [v.x, v.z]; continue; } const dx = v.x - l[0], dz = v.z - l[1], n = Math.hypot(dx, dz); if (n < 0.055) continue; if (n > 0.9) { T.last[k] = [v.x, v.z]; continue; }
+    const j = T.i++ % T.N, w = 0.0075, nx = -dz / n * w, nz = dx / n * w, y = FLOOR + 0.004, q = [l[0] + nx, l[1] + nz, l[0] - nx, l[1] - nz, v.x - nx, v.z - nz, v.x + nx, v.z + nz]; [0, 1, 2, 0, 2, 3].forEach((c, h) => T.P.set([q[c * 2], y, q[c * 2 + 1]], j * 18 + h * 3)); T.age[j] = 0; T.last[k] = [v.x, v.z]; }
+  for (let j = 0; j < T.N; j++) { T.age[j] += dt; T.A.fill(Math.max(0, 1 - T.age[j] / 2.2) ** 1.5, j * 6, j * 6 + 6); } T.m.geometry.attributes.position.needsUpdate = T.m.geometry.attributes.a.needsUpdate = true;
 }
 function tendre() { const on = fils.visible = foe.o.jeu === 'lucrece' && foe.root.visible && !reel && !(duel?.over && lastTouch?.end && lastTouch.me); if (!on) return; const p = fils.geometry.attributes.position, h = foe.root.position; [[foe.handR, -0.2], [foe.handL, 0.2], [foe.head, 0]].forEach(([o, x], i) => { const v = o.getWorldPosition(at0); if (o === foe.head) v.y += 0.36; p.setXYZ(i * 2, v.x, v.y, v.z); p.setXYZ(i * 2 + 1, h.x + x, 4.2, h.z); }); p.needsUpdate = true; }
 function advance(real, now) {
