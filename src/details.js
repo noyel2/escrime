@@ -26,6 +26,10 @@ export const MATIERES = {
   express: { '#1f4038': 'peint', '#c99a4a': 'metal', '#1b1c22': 'metal', '#5a1f2c': 'peint', '#2c3a38': 'metal' },
   volcan: { '#4a434e': 'bloc', '#38323c': 'bloc', '#2c2b34': 'metal', '#a8743a': 'metal' },
   abysse: { '#a9c8c4': 'bloc', '#7fa5a6': 'bloc', '#f2dccb': 'peint', '#8fb4ae': 'crepi', '#739a98': 'crepi', '#d8b070': 'metal' },
+  foret: { '#d6e2f2': 'sable', '#7a5234': 'bois', '#5c3c26': 'bois' },
+  dunes: { '#b8824e': 'sable', '#8a5a3c': 'sable' },
+  abbaye: { '#b4b2bc': 'bloc', '#8e8e9c': 'bloc', '#74758a': 'tuile' },
+  pont: { '#c4beb4': 'bloc', '#a09a94': 'bloc', '#b02c26': 'peint', '#7e1e1e': 'bois', '#dca63e': 'metal', '#2f6e60': 'tuile' },
   chapiteau: { '#d2a349': 'metal', '#e6d6b8': 'peint', '#28356e': 'peint', '#8e2434': 'peint' },
 };
 export const DETAILS = {
@@ -128,5 +132,7 @@ export const DETAILS = {
   volcan(k) { cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'chaine'); cordon(k, [[1.5, 9.2], [4.4, 8.7]], 'chaine'); cordon(k, [[-1.5, 9.2], [-4.6, 8.5]], 'chaine'); },
   abysse(k) { const c = { c: '#d8b070', f: '#c8b890' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); cordon(k, [[1.5, 9.2], [4.4, 8.6]], 'corde', c); cordon(k, [[-1.5, 9.2], [-4.6, 8.4]], 'corde', c); },
   bambous(k) { const c = { c: '#5a6a3a', f: '#a8946a' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); },
+  abbaye(k) { const v = { c: '#c8983c', f: '#24468e' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); cordon(k, [[1.5, 9.4], [4.8, 8.4]], 'velours', v); cordon(k, [[-1.5, 9.4], [-4, 8.6]], 'velours', v); },
+  pont(k) { const c = { c: '#b02c26', f: '#dca63e' }; cordon(k, [[2.2, -8.6], [2.2, 11.4]], 'corde', c); cordon(k, [[-2.2, -8.6], [-2.2, 10.8]], 'corde', c); },
   chapiteau(k) { const v = { f: '#8e2434' }; cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'velours', v); },
 };

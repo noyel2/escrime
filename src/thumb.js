@@ -2,7 +2,7 @@
 //   glisser sur le côté : la lame y va. C'est le MOUVEMENT qui compte, pas l'endroit où le doigt se trouve :
 //     un demi-tour répond au premier centimètre, même en marchant, même de travers
 //   doigt parti vers le haut ou le bas : marcher ; coup sec : bond avant, bond arrière
-//     pendant le ralenti, tirer vers le bas suffit : c'est l'esquive
+//     pendant le ralenti, tirer vers le bas suffit : c'est l'esquive (vers le haut quand il faut entrer dans sa garde)
 //   tape brève : attaquer (la marche et la lame ne déclenchent JAMAIS une attaque)
 // `on.keen()` : une attaque arrive, le moindre glissé est une parade. `on.open()` : il est ouvert, toucher l'écran suffit.
 export function thumb(el, on) {
@@ -41,7 +41,7 @@ export function thumb(el, on) {
     far = Math.max(far, Math.hypot(x - first[0], y - first[1]));
     if (done && far < 26 * u && t - first[2] < 420) { tr = [[x, y, t]]; a = [x, y]; return; }   // le doigt qui vient de taper ne fait que trembler
     // Le moment de vérité : tirer vers soi, même doucement, c'est rompre
-    if (on.moment?.() && t - leapt > 330) { const q = tr.find((q) => t - q[2] <= 220) || tr[0]; if (y - q[1] > 15 * u && y - q[1] > Math.abs(x - q[0]) * 1.2) { leapt = t; slid = rompu = true; on.dash(-1); } }
+    if (on.moment?.() && t - leapt > 330) { const q = tr.find((q) => t - q[2] <= 220) || tr[0]; const sens = on.sens?.() ?? -1, d = (q[1] - y) * sens; if (d > 15 * u && d > Math.abs(x - q[0]) * 1.2) { leapt = t; slid = rompu = true; on.dash(sens); } }
     if (rompu) a[1] = y;                                                    // l'esquive est faite : le doigt encore posé ne fait plus reculer
     stick(x, y, t); tr.push([x, y, t]); while (tr.length > 2 && t - tr[0][2] > 340) tr.shift(); if (mode === 'lame' || rompu) return;
     const near = tr.find((q) => t - q[2] <= 95) || tr[0], vy = y - near[1], span = Math.max(8, t - near[2]);

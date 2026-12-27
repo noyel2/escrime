@@ -20,7 +20,8 @@ export function closest(p1, p2, q1, q2) {
 }
 
 export class Sword {
-  constructor() { this.h = [0, 1, 0]; this.t = [0, 1, BLADE]; this.vh = [0, 0, 0]; this.vt = [0, 0, 0]; this.grip = 1; this.pin = null; this.flex = [0, 0, 0]; this.vf = [0, 0, 0]; }
+  /** L : de la main à la pointe. La tienne mesure toujours BLADE ; une hache est plus courte, une lance plus longue. */
+  constructor(L = BLADE) { this.L = L; this.h = [0, 1, 0]; this.t = [0, 1, L]; this.vh = [0, 0, 0]; this.vt = [0, 0, 0]; this.grip = 1; this.pin = null; this.flex = [0, 0, 0]; this.vf = [0, 0, 0]; }
   set(h, t) { this.h = [...h]; this.t = [...t]; this.vh = [0, 0, 0]; this.vt = [0, 0, 0]; this.pin = null; this.flex = [0, 0, 0]; this.vf = [0, 0, 0]; }
   get dir() { return unit(sub(this.t, this.h)); }
   at(s) { return mix(this.h, this.t, s); }
@@ -43,9 +44,9 @@ export class Sword {
   }
   /** La lame ne s'allonge pas ; elle ne raccourcit qu'en pliant, pointe plantée. */
   hold(dt) {
-    const d = sub(this.t, this.h), l = len(d), n = unit(d);
-    if (this.pin) { const c = BLADE - l; if (c > 0) add(this.vh, n, -c * 310 * dt); if (l < BLADE * 0.9) { add(this.h, n, l - BLADE * 0.9); } if (l <= BLADE) return; this.pin = null; }
-    const e = l - BLADE, W = WH + WT; add(this.h, n, e * WH / W); add(this.t, n, -e * WT / W);
+    const d = sub(this.t, this.h), l = len(d), n = unit(d), { L } = this;
+    if (this.pin) { const c = L - l; if (c > 0) add(this.vh, n, -c * 310 * dt); if (l < L * 0.9) { add(this.h, n, l - L * 0.9); } if (l <= L) return; this.pin = null; }
+    const e = l - L, W = WH + WT; add(this.h, n, e * WH / W); add(this.t, n, -e * WT / W);
     const v = dot(sub(this.vt, this.vh), n); add(this.vh, n, v * WH / W); add(this.vt, n, -v * WT / W);
   }
 }
@@ -85,11 +86,12 @@ export function flesh(a, parts, vb, appuyee) {
       const into = -dot(sub(a.vt, vb), n), face = -dot(a.dir, n);
       a.t.splice(0, 3, ...add([...c], n, r)); if (into > 0) add(a.vt, n, into);
       a.press = face > 0.3 ? (a.press || 0) + 1 : 0;
-      if (pousse || face > 0.3 && (into > 0.4 || a.press > 8) && a.grip > 0.3) { a.press = 0; a.pin = { zone, off: sub(a.t, c), k }; a.vt = [...vb]; return { zone, p: [...a.t], n, into: Math.max(into, 0.51) }; }     // droite et appuyée : elle compte
+      if (pousse || (a.taille || a.estoc) && a.grip > 0.2 || face > 0.3 && (into > 0.4 || a.press > 8) && a.grip > 0.3) { a.press = 0; a.pin = { zone, off: sub(a.t, c), k }; a.vt = [...vb]; return { zone, p: [...a.t], n, into: Math.max(into, 0.51) }; }     // droite et appuyée : elle compte
       continue;
     }
     if (zone === 'main') continue;
-    const [s, , e] = closest(a.h, a.t, p, q), m = len(e);                                                 // la lame ne traverse personne
+    const [s, u, e] = closest(a.h, a.t, p, q), m = len(e);                                                 // la lame ne traverse personne
+    if (a.taille && s > 0.62 && m < r && a.grip > 0.2) { const n = m > 1e-6 ? unit(e) : [0, 0, -1], c = mix(p, q, u); a.press = 0; a.pin = { zone, off: sub(a.t, c), k: u }; a.vt = [...vb]; return { zone, p: add([...c], n, r), n, into: 1 }; }      // une coupe touche du tranchant, pas seulement de la pointe
     if (m < r * 0.9 && s > 0.3 && !appuyee) { const n = unit([e[0] || 1e-3, e[1] * 0.4, 0]); a.shift(n, Math.min(0.02, r * 0.9 - m), s); const v = dot(sub(a.v(s), vb), n); if (v < 0) a.push(n, -v / a.w(s), s); }
   }
   return null;

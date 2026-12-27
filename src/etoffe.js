@@ -15,6 +15,7 @@ export class Etoffe {
   constructor(f, o) {
     const j = o.kind === 'jupe', b = f.o.build, n = this.n = j ? 17 : 9, m = this.m = j ? 6 : 9, N = this.N = j ? 65 : 33, M = this.M = j ? 13 : 25; Object.assign(this, { f, o, j, acc: 0, last: null, t: 0 });
     this.x = new Float32Array(n * m * 3); this.p = new Float32Array(n * m * 3); this.g = new Float32Array(n * m * 3); this.rest = new Float32Array(n * m * 3); this.fresh = true;
+    this.robe = j ? null : (f.o.etoffes || []).find((q) => q.kind === 'jupe' && (q.len ?? 0.36) > 0.55 && (o.len ?? 1) > 0.9) || null;
     const y = (k) => b.leg + b.tor * k, len = o.len ?? (j ? 0.36 : 1.0), H = (m - 1), wide = o.wide ?? 1, gap = o.gap ?? 0.35, flare = o.flare ?? 0.22; this.h = len / H;
     // La forme de repos, dans la pose de repos du corps : ce vers quoi l'étoffe revient
     for (let r = 0; r < m; r++) for (let i = 0; i < n; i++) {
@@ -50,14 +51,15 @@ export class Etoffe {
     this.acc = min(0.06, this.acc + dt); while (this.acc >= STEP) { this.acc -= STEP; this.step(); } this.show();
   }
   step() {
-    const { x, p, g, n, m, j, o, t, caps, la, lc, ll } = this, n3 = n * 3, nl = ll.length, b = this.f.o.build, k0 = j ? 0.055 : 0.012 * (o.soft ?? 1), G = 9 * STEP * STEP * (j ? 0.6 : 1) * (o.air ?? 1), wind = (o.wind ?? 1) * 0.00022, W = -vent.k * 0.00042 * (cos(this.f.root.rotation.y) < 0 ? -1 : 1);
+    const { x, p, g, n, m, j, o, t, caps, la, lc, ll } = this, n3 = n * 3, nl = ll.length, b = this.f.o.build, k0 = j ? 0.055 : 0.012 * (o.soft ?? 1), G = 9 * STEP * STEP * (j ? 0.6 : 1) * (o.air ?? 1), wind = (o.wind ?? 1) * 0.00022, ep = this.robe && this.f.o.dress?.gilet ? 0.045 : 0, W = -vent.k * 0.00042 * (cos(this.f.root.rotation.y) < 0 ? -1 : 1);
     for (let i = 0; i < n * m; i++) { const a = i * 3; if (i < n) { for (let c = 0; c < 3; c++) p[a + c] = x[a + c] = g[a + c]; continue; }
       const q = Math.floor(i / n) / (m - 1), s = k0 * (1 - 0.6 * q); for (let c = 0; c < 3; c++) { let d = (x[a + c] - p[a + c]) * 0.965; d = d > 0.04 ? 0.04 : d < -0.04 ? -0.04 : d; p[a + c] = x[a + c]; x[a + c] += d + (g[a + c] - x[a + c]) * s; } x[a + 1] -= G; x[a] += wind * q * sin(t * 1.7 + i * 0.9 + q * 3); x[a + 2] -= wind * q * (0.5 + sin(t * 2.3 + (i % n) * 0.7)); if (W) { x[a + 2] += W * q * (0.75 + 0.45 * sin(t * 11 + (i % n) * 0.8 - q * 5)); x[a] += abs(W) * 0.3 * q * sin(t * 13 + q * 6 + i); } }
     for (let e = 0; e < 4; e++) {
       for (let q0 = 0; q0 < nl; q0++) { const i = la[q0], k = lc[q0], l = ll[q0], X = x[k] - x[i], Y = x[k + 1] - x[i + 1], Z = x[k + 2] - x[i + 2], d = sqrt(X * X + Y * Y + Z * Z) || 1e-6; let q = (d - l) / d; if (q < 0) q *= 0.25; const wa = i < n3 ? 0 : k < n3 ? 1 : 0.5, wc = k < n3 ? 0 : i < n3 ? 1 : 0.5; x[i] += X * q * wa; x[i + 1] += Y * q * wa; x[i + 2] += Z * q * wa; x[k] -= X * q * wc; x[k + 1] -= Y * q * wc; x[k + 2] -= Z * q * wc; }
       if (e < 2) continue;
       for (let i = n; i < n * m; i++) { const a = i * 3;
-        if (!j) { v.set(x[a], x[a + 1], x[a + 2]).applyMatrix4(this.back); const y = (v.y - b.leg) / b.tor; if (y > -0.35 && y < 1) { const W = (y > 0.5 ? b.cw : b.hw) + 0.03, D = (y > 0.5 ? b.cd : b.hd * 1.1) + 0.035, e2 = (v.x / W) ** 2; if (e2 < 1) { const lim = -D * sqrt(1 - e2); if (v.z > lim) { v.z = lim; v.applyMatrix4(this.trunk); x[a] = v.x; x[a + 1] = v.y; x[a + 2] = v.z; } } } }
+        if (!j) { v.set(x[a], x[a + 1], x[a + 2]).applyMatrix4(this.back); const y = (v.y - b.leg) / b.tor; if (y > -0.35 && y < 1) { const W = (y > 0.5 ? b.cw : b.hw) + 0.03, D = (y > 0.5 ? b.cd : b.hd * 1.1) + 0.035 + ep, e2 = (v.x / W) ** 2; if (e2 < 1) { const lim = -D * sqrt(1 - e2); if (v.z > lim) { v.z = lim; v.applyMatrix4(this.trunk); x[a] = v.x; x[a + 1] = v.y; x[a + 2] = v.z; } } } }
+        if (!j && this.robe) { const R = this.robe; v.set(x[a], x[a + 1], x[a + 2]).applyMatrix4(this.back); const h = b.leg + b.tor * (R.top ?? 0.06) - v.y; if (h > 0 && h < R.len + 0.06) { const E = 1.06 + (R.flare ?? 0.22) * h / 0.2 * 0.95, X = (b.hw * 1.1 + 0.022) * E + 0.035, e2 = (v.x / X) ** 2; if (e2 < 1) { const lim = -((b.hd * 1.12 + 0.022) * E + 0.04) * sqrt(1 - e2); if (v.z > lim) { v.z = lim; v.applyMatrix4(this.trunk); x[a] = v.x; x[a + 1] = v.y; x[a + 2] = v.z; } } } }
         for (const [P, Q, r] of caps) { const X = Q[0] - P[0], Y = Q[1] - P[1], Z = Q[2] - P[2]; let u = ((x[a] - P[0]) * X + (x[a + 1] - P[1]) * Y + (x[a + 2] - P[2]) * Z) / (X * X + Y * Y + Z * Z || 1); u = u < 0 ? 0 : u > 1 ? 1 : u; const q = x[a] - P[0] - X * u, h = x[a + 1] - P[1] - Y * u, c = x[a + 2] - P[2] - Z * u, d = sqrt(q * q + h * h + c * c); if (d < r && d > 1e-5) { const l = (r - d) / d; x[a] += q * l; x[a + 1] += h * l * 0.4; x[a + 2] += c * l; } }
         if (x[a + 1] < 0.035) x[a + 1] = 0.035; }
     }

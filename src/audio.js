@@ -98,6 +98,16 @@ export const sfx = {
   patin(k = 1) { if (!ctx || ctx.currentTime - lameT < 0.3) return; lameN = (lameN + 1 + Math.floor(Math.random() * 3)) % 4; lame(lameN, 0.11 * k, 0.94 + Math.random() * 0.12); },
   freine() { lame(4, 0.19, 0.92 + Math.random() * 0.1); },
   /** Le silence de la pluie, puis la première goutte. */
+  /** Le fer dans la terre gelée. */
+  terre(v = 1) { tone(78, 0.75 * v, 0.001, 0.3, 'sine', 32); tone(190, 0.3 * v, 0.001, 0.07, 'triangle', 80); hiss(700, 0.3 * v, 0.001, 0.09, 240, 0.8); hiss(2400, 0.07 * v, 0.02, 0.28, 900, 0.7, 0.04); },
+  /** Une grande arme qui se lève : du cuir, un appui. */
+  effort() { hiss(320, 0.16, 0.09, 0.22, 520, 0.9); tone(96, 0.14, 0.03, 0.2, 'sine', 62); },
+  fauche() { hiss(260, 0.2, 0.12, 0.26, 620, 0.8); hiss(420, 0.12, 0.05, 0.2, 240, 0.8, 0.24); },
+  sable(v = 1) { hiss(1500, 0.075 * v, 0.02, 0.16, 800, 0.6); hiss(520, 0.08 * v, 0.03, 0.14, 340, 0.8); },
+  /** Un vitrail qui cède : des éclats clairs, vite éteints. */
+  vitrail() { tone(150, 0.35, 0.001, 0.16, 'sine', 60); for (let i = 0; i < 9; i++) { const f = 1100 + Math.random() * 1500; tone(f, 0.045, 0.001, 0.16 + 0.25 * Math.random(), 'sine', f * 0.985, 0.02 + 0.2 * Math.random() ** 1.6, Math.random() * 1.6 - 0.8); } },
+  /** Trois voix graves, très loin. */
+  choeur(v = 1, haut = 0) { for (const [i, f] of (haut ? [220, 277.2, 330, 440] : [146.8, 174.6, 220]).entries()) { tone(f, 0.05 * v, 0.28, 1.1, 'sine', f, i * 0.07, (i - 1) * 0.5); tone(f * 2.003, 0.012 * v, 0.34, 0.9, 'sine', f * 2, i * 0.07, (1 - i) * 0.5); } },
   silence() { tone(1568, 0.026, 0.004, 0.9, 'sine', 1560); tone(2349, 0.012, 0.004, 0.7); },
   goutte() { tone(880, 0.09, 0.001, 0.07, 'sine', 1760); tone(1320, 0.035, 0.001, 0.09, 'sine', 2500, 0.03); },
   bambou() { tone(415, 0.13, 0.001, 0.07, 'triangle', 330); tone(830, 0.05, 0.001, 0.04, 'sine', 700); tone(196, 0.09, 0.001, 0.09, 'sine', 160, 0.01); },

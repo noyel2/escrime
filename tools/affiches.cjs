@@ -1,5 +1,5 @@
 // Photographie les Légendes chez elles, sous l'angle exact du menu : npx vite build && node tools/affiches.cjs && npx vite build
-const { chromium } = require('playwright'), fs = require('fs'), N = 25, dir = __dirname + '/../src/affiches/';
+const { chromium } = require('playwright'), fs = require('fs'), N = 29, dir = __dirname + '/../src/affiches/';
 const PX = 285;      // pixels par mètre : net sur un téléphone, même à la loupe
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ids = process.argv.slice(2).map(Number), L = ids.length ? ids : [...Array(N).keys()], p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', (e) => console.log(e.stack));
