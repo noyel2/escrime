@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { SUITE } from './univers2.js';
 import { mondial } from './univers3.js';
+import { SUITE2 } from './univers4.js';
 import { fade, clouds } from './kit.js';
 import { rang } from './foule.js';
 import { ovale, monts, arbre, sapin, tonneau, caisse, torche, vasque, lanterne, guirlande, cheval, astre, etoiles, mobile, lueur, pave, planche, dalle, v3, autour, base, toiture, lierre, tapis, sable } from './batisse.js';
 
-// Les treize mondes des Légendes. Chacun : une heure du jour, une matière sous les pieds, un horizon, un peuple.
+// Les mondes des Légendes. Chacun : une heure du jour, une matière sous les pieds, un horizon, un peuple.
 // La piste court sur z ; le regard du combat va vers +z ; au salut, on regarde vers +x : le côté -x reste dégagé autour de la piste.
 const { PI, sin, cos, max, min, abs } = Math;
 // ---------------------------------------------------------------- 1. Le village et son château
@@ -202,4 +203,4 @@ const fjord = { ...base, loin: '#7494b0', n: 'Fjord des Loups', graine: 41, nigh
   },
 };
 
-export const UNIVERS = { village, navire, ouest, venise, colisee, fjord, ...SUITE, mondial };
+export const UNIVERS = { village, navire, ouest, venise, colisee, fjord, ...SUITE, mondial, ...SUITE2 };

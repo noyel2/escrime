@@ -196,6 +196,12 @@ function don(x) {
   else if (x.lueur) { glint.userData.t = -0.12; sfx.glint(); buzz(8); }
   else if (x.tire) { sfx.bell(); }
   else if (x.deux) { sfx.whoosh(0.3); glint.userData.t = 0; }
+  else if (x.temps) { foe.springs.hop.v += x.temps === 1 ? 0.55 : 0.28; foe.springs.yaw.v += x.temps === 2 ? 1.6 : x.temps === 3 ? -1.6 : 0; sfx.valse(x.temps); }
+  else if (x.entend) { foe.springs.tilt.v += 5; foe.springs.nod.v -= 2; sfx.cloche(); buzz(10); }
+  else if (x.retient) { foe.springs.hop.v += 0.5; foe.springs.tilt.v += 3; sfx.scratch(); }
+  else if (x.part) { sfx.whoosh(0.3); }
+  else if (x.reflet) { glint.userData.t = -0.05; sfx.miroir(0.6); }
+  else if (x.eclat) { glint.userData.t = -0.1; foe.springs.yaw.v += x.eclat * 2; sfx.miroir(1); buzz(8); }
   else if (x.connu) { call('Déjà vu', 0.5); sfx.glint(); }
 }
 let lastWin = null;
@@ -463,7 +469,7 @@ const ghost = { t: 0, k: 0, key: '', side: 0 };
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
-  const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu)) return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && h.t > h.dur * 0.25) return duel.charge ? 'bas' : h.line;
+  const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu)) return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && !duel.flou && h.t > h.dur * 0.25) return duel.charge ? 'bas' : h.line;
   return duel.atoi ? 'tape' : 0;
 }
 /** Un doigt fantôme : il glisse du bon côté, ou bat sur place quand il faut taper. */
@@ -518,7 +524,7 @@ function overlay(dt, now) {
     const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);
     if (duel.slowT > 0) { const k = duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
-  { const h = duel.him; alerte = ease(alerte, !fight || h.lu || h.vide ? 0 : duel.slowT > 0 ? 1 : h.state === 'prep' && !h.fake ? 0.6 : 0, 14, dt); if (alerte > 0.02) danger(alerte); }
+  { const h = duel.him; alerte = ease(alerte, !fight || h.lu || h.vide ? 0 : duel.slowT > 0 ? 1 : h.state === 'prep' && !h.fake && !duel.flou ? 0.6 : 0, 14, dt); if (alerte > 0.02) danger(alerte); }
   if (veil > 0.02 && fight && duel.him.state === 'lunge') { lueur(hero, '50,225,130', '220,255,235', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
   if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u); veil = v; }      // la lame qui a touché reste allumée
   if (mode === 'fight') apprend();

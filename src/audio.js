@@ -26,6 +26,7 @@ function hiss(f, v, a, d, to = f, q = 1.2, t = 0, pan = 0) {
   s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f, n); b.frequency.exponentialRampToValueAtTime(to, n + a + d);
   s.connect(b).connect(g); s.start(n, Math.random()); s.stop(e);
 }
+let mesureV = -1;
 export const sfx = {
   clash(pan = 0, big = 1, up = 0) {
     const k = (0.94 + Math.random() * 0.1) * 1.06 ** up; tone(210, 0.32 * big, 0.001, 0.08, 'triangle', 90, 0, pan);
@@ -62,6 +63,11 @@ export const sfx = {
   ooh(k = 1) { for (const t of [0, 0.21]) { tone(88, 0.2 * k, 0.003, 0.13, 'sine', 48, t); hiss(260, 0.06 * k, 0.002, 0.05, 160, 0.8, t); } },
   /** Le reflet qui court sur sa lame quand il arme : un tintement d'acier, tenu, qui ne monte pas. */
   glint() { tone(2480, 0.02, 0.001, 0.16); tone(3910, 0.011, 0.001, 0.1); },
+  /** La valse : une basse, deux plumes ; la mélodie tourne sur quatre mesures. */
+  valse(n) { if (n === 1) { mesureV = (mesureV + 1) % 4; tone([147, 110, 123, 98][mesureV], 0.16, 0.006, 0.5, 'triangle'); } const m = [[587, 740, 880], [554, 659, 880], [587, 740, 988], [554, 784, 880]][mesureV][n - 1]; tone(m, n === 3 ? 0.05 : 0.032, 0.012, 0.42, 'triangle'); tone(m * 2, 0.012, 0.004, 0.3); },
+  cloche() { for (const [f, v, d] of [[196, 0.2, 1.5], [392, 0.09, 1.1], [470, 0.07, 0.9], [588, 0.05, 0.7], [1046, 0.03, 0.4]]) tone(f, v, 0.003, d); },
+  scratch() { hiss(1500, 0.1, 0.004, 0.06, 3600, 2); hiss(3200, 0.09, 0.004, 0.07, 1300, 2, 0.08); tone(68, 0.3, 0.003, 0.14, 'sine', 44); },
+  miroir(k = 1) { for (const [i, f] of [2093, 2794, 3520].entries()) tone(f, 0.022 * k, 0.001, 0.26, 'sine', f, i * 0.028); },
   crack() { tone(320, 0.5, 0.001, 0.2, 'sawtooth', 60); hiss(2600, 0.5, 0.001, 0.16, 500, 0.8); },
   heart() { tone(62, 0.5, 0.01, 0.14, 'sine', 40); tone(56, 0.35, 0.01, 0.14, 'sine', 38, 0.2); },
   tap() { tone(420, 0.06, 0.002, 0.06, 'triangle'); },

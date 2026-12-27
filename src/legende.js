@@ -8,6 +8,9 @@ const manieres = BOSS.filter((f) => f.id !== 'ombre');
 const ia = (f) => { const { look, id, monde, name, court, titre, etoiles, style, don, tip, win, lose, light, land, ...b } = f; return b; };
 
 export class BossDuel extends Duel {
+  constructor(foe, emit = () => {}, rng) { super(foe, emit, rng); this.emit = (type, x) => { if (this.don === 'tadeusz') this.ecoute(type, x); emit(type, x); }; }
+  /** Pour l'oreille du vieux maître : tout ce que tu fais pour rien s'entend ; répondre à sa lame, non. */
+  ecoute(type, x) { if (this.calm || this.over || this.threat || this.bind || this.him.state !== 'guard') return; this.bruit += type === 'garde' && x.line ? 0.8 : type === 'dash' ? 0.35 : type === 'lunge' && !this.atoi ? 0.6 : 0; }
   /** foe.mise : ce que tes qualités changent à un adversaire (utile à qui change d'escrime en route) ; foe.houle : le roulis du pont. */
   enGarde() {
     this.base ||= this.foe; let don = this.base.id;
@@ -15,7 +18,7 @@ export class BossDuel extends Duel {
     this.don = don; const f = this.don === this.base.id ? this.base : this.foe, [a, b] = this.score, e = { ...f };
     if (don === 'gladiatrice' && a) Object.assign(e, { fer: f.fer.map((v) => v * (1 + 0.13 * a)), solid: f.solid * (1 + 0.12 * a), lien: Math.min(0.95, f.lien + 0.05 * a) });
     this.rage = don === 'viking' && a > b; if (this.rage) Object.assign(e, { tempo: f.tempo.map((v) => v * 0.6), tell: f.tell * 0.9, guard: f.guard * 0.84, nerve: 1 });
-    this.foe = e; super.enGarde(); Object.assign(this, { tire0: false, vif: false, lueur: false, noirT: 0, nuit: false, calmes: 0, double: 0, ruses: this.tirage(), danse: undefined, fixe: 0, mem2: this.mem2 || [] });
+    this.foe = e; super.enGarde(); Object.assign(this, { tire0: false, vif: false, lueur: false, noirT: 0, nuit: false, calmes: 0, double: 0, ruses: this.tirage(), danse: undefined, fixe: 0, mem2: this.mem2 || [], mesure: 0, pas: 0, passe: false, bruit: 0, calmeT: 0, retenue: 0, faux: 0, flou: false });
     this.emit('don', { id: this.base.id, don, debut: true, maitre: this.maitre, rage: this.rage, cran: don === 'gladiatrice' ? a : 0 });
   }
   tirage() { return [0, 1, 1, 2][Math.floor(this.rng() * 4)]; }
@@ -34,6 +37,18 @@ export class BossDuel extends Duel {
       if (this.danse === undefined) this.emit('don', { id: this.base.id, don, fixe: false }); this.danse ??= (1 + 1.5 * this.rng()) * (this.score[0] > this.score[1] ? 0.7 : 1); this.danse -= dt; this.next = Math.max(this.next, 0.3); this.mood = 0.75 * Math.sin(this.age * 2.7); this.moodT = Math.max(this.moodT, 0.05);
       if (this.danse <= 0 && !(him.baisse > 0) && this.gap < foe.reach + 1.3 && him.sword.grip > 0.6 && !him.plan && me.state !== 'lunge') { this.fixe = 0.42; this.emit('don', { id: this.base.id, don, fixe: true }); return; }
     }
+    // La valse : un, deux, trois. Elle ne part que sur le trois, et passe parfois son tour
+    if (don === 'isaure') {
+      const P = 0.56 * (this.score[0] > this.score[1] ? 0.88 : 1); if ((this.mesure += dt) >= P) { this.mesure -= P; this.pas = this.pas % 3 + 1; if (this.pas === 1) this.passe = !this.passe && this.chance(0.3); this.emit('don', { id: this.base.id, don, temps: this.pas });
+        if (this.pas === 3 && !this.passe && !(him.baisse > 0) && !him.plan && him.sword.grip > 0.6 && me.state !== 'lunge' && this.assauts < 3 + Math.round(3 * this.rude) && this.gap < foe.reach + 1.9) { this.attack(this.gap > foe.reach + 0.8 ? 'fleche' : 'fente', 0.95, 0); him.fake = false; return; } }
+      this.next = Math.max(this.next, 0.3); this.mood = 0.55 * Math.sin((this.pas - 1 + this.mesure / P) * 2.0944); this.moodT = Math.max(this.moodT, 0.05);
+    }
+    // L'oreille : tes gestes pour rien le mettent en garde ; ton silence le découvre
+    if (don === 'tadeusz') {
+      this.bruit = Math.max(0, this.bruit - dt * 0.7); this.calmeT = this.bruit > 0.25 ? 0 : this.calmeT + dt;
+      if (this.bruit > 1.6 && this.gap < foe.reach + 1.2 && him.sword.grip > 0.6 && !him.plan && !(him.baisse > 0)) { this.bruit = 0.6; this.emit('don', { id: this.base.id, don, entend: true }); this.attack('fente', 0.8, 0); him.fake = false; return; }
+      if (this.calmeT > 0.5) this.ouvT -= dt * 0.75; else if (this.bruit > 0.5) this.ouvT += dt * 0.6;
+    }
     if (don === 'pirate') { const r = this.houle; this.next += dt * (r > 0.3 ? 0.55 : r < -0.3 ? -0.7 : 0); }
     super.think(dt);
     if (him.state !== 'guard') this.lueur = false;
@@ -46,11 +61,18 @@ export class BossDuel extends Duel {
       if (kind === 'suite') { this.double = 2; const l = -him.line; super.attack('suite', 0.62, l, 0); Object.assign(him, { fake: false, trick: false }); this.emit('don', { id: this.base.id, don, deux: true }); return; }
       this.double = 1; super.attack(kind === 'fleche' ? 'fente' : kind, 1.12 * k, line, 1); Object.assign(him, { fake: false, trick: false, chain: 1 }); return;
     }
-    super.attack(kind, k, line, chain);
+    super.attack(kind, k, line, chain); this.flou = false; this.retenue = 0;
+    // Contretemps : le bras reste en l'air, le temps d'un souffle ou de deux, puis part d'un coup
+    if (don === 'kai' && !this.calm && !him.fake && kind !== 'suite') { this.retenue = [0, 0.16, 0.34, 0.6][Math.floor(this.rng() * 4)]; this.tenue = false; if (this.retenue) him.trick = false; }
+    // Le reflet : elle arme d'un côté, l'éclat passe, et c'est l'autre. Le côté montré n'est jamais annoncé comme vrai
+    if (don === 'ysolde' && !this.calm && !him.fake && !this.lecon.pare && kind !== 'suite') { this.faux = this.chance(0.72) ? this.chance(0.3) ? 2 : 1 : 0; this.flou = true; if (this.faux) { him.trick = false; him.dur *= 1.12 + 0.2 * (this.faux - 1); } }
     if (don === 'venitienne' && kind === 'fente' && !this.calm) { him.fake = this.ruses > 0; if (this.ruses-- <= 0) this.ruses = this.tirage(); if (him.fake) him.trick = false; }
   }
   stepHim(dt) {
-    const { him } = this, f = him.fake; super.stepHim(dt); if (this.vif && him.state !== 'prep') { if (him.state === 'lunge') him.dur *= 0.66; this.vif = false; }
+    const { him } = this, f = him.fake;
+    if (him.state === 'prep' && this.retenue > 0 && him.t > him.dur * 0.62 && this.me.state !== 'lunge') { if (!this.tenue) { this.tenue = true; this.emit('don', { id: this.base.id, don: this.don, retient: true }); } him.t -= dt; if ((this.retenue -= dt) <= 0) { him.t = Math.max(him.t, him.dur * 0.86); this.vif = true; this.emit('don', { id: this.base.id, don: this.don, part: true }); } }
+    if (this.flou) { if (him.state !== 'prep') this.flou = false; else if (him.t > him.dur * (this.faux > 1 ? 0.3 : 0.56)) { if (this.faux) { this.faux--; him.line = -him.line; him.want = him.line * 0.75; him.fast = true; him.dip = 0.7; } if (!this.faux) { this.flou = false; this.emit('don', { id: this.base.id, don: this.don, eclat: him.line }); } else this.emit('don', { id: this.base.id, don: this.don, reflet: him.line }); } }
+    super.stepHim(dt); if (this.vif && him.state !== 'prep') { if (him.state === 'lunge') him.dur *= this.don === 'kai' ? 0.8 : 0.66; this.vif = false; }
     if (this.don === 'venitienne' && f && !him.fake && him.state === 'guard') this.next = 0.06 + 0.16 * this.rng();
     if (this.nuit && this.noirT <= 0 && !['prep', 'lunge'].includes(him.state)) this.jour();
     if (this.double && ['guard', 'recover'].includes(him.state)) this.double = 0;

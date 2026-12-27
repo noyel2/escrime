@@ -19,6 +19,10 @@ export const MATIERES = {
   crypte: { '#4a4452': 'bloc', '#443e4c': 'bloc', '#7a7484': 'crepi', '#5a5464': 'crepi', '#6a6474': 'roc', '#2a1a1c': 'bois' },
   station: { '#c8d2dc': 'peint', '#7c8896': 'metal', '#8894a2': 'metal', '#28303c': 'peint', '#e87a34': 'peint' },
   miroir: { '#1a1e30': 'metal', '#3a4266': 'crepi', '#0c1020': 'peint', '#2a3050': 'roc', '#141830': 'roc' },
+  bal: { '#e2d3bc': 'peint', '#c9b698': 'peint', '#d2a349': 'metal', '#d8aa50': 'metal' },
+  monastere: { '#4a3426': 'bois', '#3c4258': 'tuile', '#dbe6f6': 'sable' },
+  parking: { '#5a5870': 'crepi', '#46445a': 'crepi', '#23222e': 'metal' },
+  glaces: { '#1c1a28': 'peint' },
 };
 export const DETAILS = {
   village(k) {
@@ -113,4 +117,8 @@ export const DETAILS = {
     for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) eclat(2.32 + (k.rnd() - 0.5) * 0.34, -7 + i * 1.85 + (k.rnd() - 0.5) * 0.44, 0.22 + 0.5 * k.rnd() ** 2, 0.05 + 0.035 * k.rnd()); for (const [x, z] of [[1.7, 11.6], [-1.7, 11.8], [2.6, 15], [-2.4, 15.4]]) for (let j = 0; j < 6; j++) eclat(x + (k.rnd() - 0.5) * 0.7, z + (k.rnd() - 0.5) * 0.7, 0.4 + 1.3 * k.rnd() ** 1.6, 0.09 + 0.06 * k.rnd());
     for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = s * (1.9 + 4 * k.rnd()), z = 9 + 12 * k.rnd(); k.cyl(0.5 + 0.4 * k.rnd(), 0.4, 0.09, x, -0.1, z, '#2a3050', { n: 6, ry: k.rnd() * 6, m: 'roc' }); }
   },
+  bal(k) { const v = { f: '#6a1f34' }; cordon(k, [[2.25, -7.4], [2.25, 8.3]], 'velours', v); cordon(k, [[1.5, 9.2], [4.8, 8.5]], 'velours', v); cordon(k, [[-1.5, 9.2], [-6, 7.8]], 'velours', v); },
+  monastere(k) { const c = { c: '#4a3426', f: '#a8946c' }; cordon(k, [[2.25, -7.2], [2.25, 8.2]], 'corde', c); cordon(k, [[1.5, 9.2], [4.8, 8.6]], 'corde', c); cordon(k, [[-1.5, 9.2], [-5, 8.6]], 'corde', c); },
+  parking(k) { cordon(k, [[2.25, -7.4], [2.25, 8.2]], 'chaine'); cordon(k, [[1.5, 9.2], [4, 8.7]], 'chaine'); cordon(k, [[-1.5, 9.2], [-4.4, 8.7]], 'chaine'); },
+  glaces(k) { const v = { c: '#aeb6cc', f: '#5a2670' }; cordon(k, [[2.25, -7.4], [2.25, 8.3]], 'velours', v); cordon(k, [[1.5, 9.2], [4.8, 8.5]], 'velours', v); cordon(k, [[-1.5, 9.2], [-6, 7.8]], 'velours', v); },
 };
