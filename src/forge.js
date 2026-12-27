@@ -1,5 +1,6 @@
 import { gather, pack, adopt, owns } from './fencer.js';
 import { recevoir, prete, maquette } from './monde.js';
+import { pile } from './matieres.js';
 
 /** Commande des corps à l'atelier. Tout se sculpte sur d'autres cœurs ; à défaut, ici, un morceau à la fois, entre deux images. */
 const sig = ({ build, femme, style, dress }) => { const g = dress?.gilet; return JSON.stringify([build, femme, style, g && [g.t, g.neck, g.slope, g.lowK, g.buttons]]); };
@@ -11,7 +12,7 @@ function pret(id, d) { recevoir(id, d); const q = mondes.get(id); mondes.delete(
 /** Le décor d'un monde, bâti dans l'ombre. À défaut d'atelier, ici même, entre deux images. */
 export function monde(id) {
   if (prete(id)) return Promise.resolve(); let q = mondes.get(id); if (q) return q.p; q = {}; q.p = new Promise((ok) => { q.ok = ok; }); mondes.set(id, q);
-  if (alone || !pool.length) setTimeout(() => pret(id, maquette(id)), 30); else pool[tour++ % pool.length].postMessage({ monde: id }); return q.p;
+  if (alone || !pool.length) setTimeout(() => pret(id, maquette(id)), 30); else pool[tour++ % pool.length].postMessage({ monde: id, peinte: !pile.value }); return q.p;
 }
 function solo() {                                          // pas d'atelier possible : on reprend tout à la main
   if (alone) return; alone = true; pool.splice(0).forEach((w) => w.terminate()); for (const id of mondes.keys()) setTimeout(() => pret(id, maquette(id)), 30); if (now) { jobs.unshift(now); now = null; } next();
