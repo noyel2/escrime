@@ -5,12 +5,11 @@ import { BLADE, Sword, cross, closest, len, sub } from '../src/steel.js';
 import { FOES, CAST, soften } from '../src/foes.js';
 import { bots, bout } from './bots.js';
 
-const suit = (d) => { if (d.estoc && d.estoc.t < 0.02 && !d.mou) d.lunge(); };      // un doigt qui tape juste, sur chaque cercle
 const make = (o = {}, rng = () => 0.5) => { const ev = [], d = new Duel({ ...FOES[2], chain: 0, trick: 0, slip: 0, follow: 0, ...o }, (t, x) => ev.push([t, x || {}]), rng); d.calm = true; d.guard = 0; return [d, ev]; };
 const at = (d, gap) => { d.me.z = -gap / 2; d.him.z = gap / 2; run(d, 0.25); };
-const run = (d, s, f) => { for (let t = 0; t < s; t += 1 / 60) { f?.(d); suit(d); d.tick(1 / 60); } };
+const run = (d, s, f) => { for (let t = 0; t < s; t += 1 / 60) { f?.(d); d.tick(1 / 60); } };
 const has = (ev, n) => ev.some((e) => e[0] === n), last = (ev) => ev.findLast((e) => e[0] === 'touch')?.[1];
-const until = (d, f, max = 4) => { for (let t = 0; t < max && !f(); t += 1 / 60) { suit(d); d.tick(1 / 60); } assert.ok(f(), 'attendu : ' + f); };
+const until = (d, f, max = 4) => { for (let t = 0; t < max && !f(); t += 1 / 60) { d.tick(1 / 60); } assert.ok(f(), 'attendu : ' + f); };
 const hold = (d, x) => { d.input.hand = x; d.input.held = !!x; d.input.idle = 0; };
 const attack = (d, line) => { d.me.gx = -line; d.me.b = -0.5 * line; run(d, 0.2); d.attack('fente', 1, line, 0); until(d, () => d.him.state === 'lunge'); };
 
@@ -64,7 +63,7 @@ test('le bon geste, fait à temps, pare toujours : toute distance, toute hauteur
   let bad = 0, n = 0; for (const f of CAST) for (const line of [1, -1]) for (const g of [1.9, 2.4, 3]) for (const hi of [-0.7, 0, 0.7]) for (const gy of [0, 1, -1]) for (const kind of ['fente', 'fleche']) { const [d, ev] = make({ ...f, chain: 0, trick: 0 }); at(d, g); Object.assign(d.me, { gx: -line, gy, b: -0.5 * line }); run(d, 0.3); d.attack(kind, 1, line, 0); d.him.hiW = hi; until(d, () => d.slowT > 0); run(d, d.slowFull * 0.6); hold(d, line); run(d, 0.15, () => hold(d, line)); hold(d, 0); run(d, 0.8); n++; bad += !has(ev, 'parade') || !!last(ev)?.him; } assert.ok(bad <= n * 0.005, bad + ' ratés sur ' + n);
 });
 test('pendant le moment, rompre à temps esquive et ouvre la riposte ; trop tard, non', () => {
-  for (const f of CAST) for (const line of [1, -1]) for (const kind of ['fente', 'fleche']) for (const [w, ok] of [[0.1, true], [0.6, true], [0.93, false]]) { const [d, ev] = make({ ...f, chain: 0, trick: 0 }); at(d, 2.5); d.me.gx = -line; d.attack(kind, 1, line, 0); until(d, () => d.slowT > 0); const end = d.slowFull * (1 - w); while (d.slowT > end) d.tick(1 / 120); d.dash(-1); until(d, () => has(ev, 'foeShort') || d.over); assert.equal(!d.over, ok, `${f.name} ${kind} ${w}`); if (!ok) continue; run(d, 0.2); d.lunge(); run(d, 1.4); assert.ok(last(ev)?.me && !last(ev).him, f.name + ' riposte'); assert.equal(last(ev).botte, 'esquive'); }
+  for (const f of CAST) for (const line of [1, -1]) for (const kind of ['fente', 'fleche']) for (const [w, ok] of [[0.1, true], [0.6, true], [0.97, false]]) { const [d, ev] = make({ ...f, chain: 0, trick: 0 }); at(d, 2.5); d.me.gx = -line; d.attack(kind, 1, line, 0); until(d, () => d.slowT > 0); const end = d.slowFull * (1 - w); while (d.slowT > end) d.tick(1 / 120); d.dash(-1); until(d, () => has(ev, 'foeShort') || d.over); assert.equal(!d.over, ok, `${f.name} ${kind} ${w}`); if (!ok) continue; run(d, 0.2); d.lunge(); run(d, 1.4); assert.ok(last(ev)?.me && !last(ev).him, f.name + ' riposte'); assert.equal(last(ev).botte, 'esquive'); }
 });
 test('un mauvais geste presse le temps sans tout perdre ; une tape partie trop tôt ne gâche rien ; lame agitée, pas de seconde chance', () => {
   const [d, ev] = make(); at(d, 2.6); attack(d, 1); until(d, () => d.slowT > 0); assert.equal(d.lunge(), false); const t = d.slowT; hold(d, -1); d.tick(1 / 60); assert.ok(d.slowT > 0 && d.slowT < t * 0.5 && has(ev, 'faux')); hold(d, 1); run(d, 1); assert.ok(has(ev, 'parade'));
@@ -80,7 +79,7 @@ test('il baisse sa lame au moins toutes les six attaques, assez longtemps pour l
 test('la première fois, le temps attend : parer, riposter, taper quand il baisse', () => {
   const d = new Duel(FOES[0], () => {}); d.lecon = { pare: true, riposte: true, baisse: true }; d.enGarde(); const go = (f, m = 900) => { let i = 0; while (!f() && i++ < m) d.tick(1 / 60); assert.ok(f(), String(f)); }, attend = () => { for (let i = 0; i < 600; i++) d.tick(1 / 60); assert.ok(!d.over); };
   go(() => d.slowT > 0); attend(); assert.ok(d.slowT > 0); hold(d, -d.him.line); d.tick(1 / 60); assert.ok(d.slowT > 0, 'se tromper ne coûte rien'); assert.equal(d.lunge(), false); hold(d, d.him.line); go(() => d.him.state === 'parried'); hold(d, 0); assert.equal(d.lecon.pare, false);
-  attend(); assert.equal(d.atoi, 'riposte'); assert.ok(d.lunge()); go(() => d.estoc); go(() => !d.estoc || d.estoc.t < 0.02); d.lunge(); go(() => d.over); assert.deepEqual(d.score, [1, 0]); d.enGarde(); go(() => d.atoi === 'faille' && d.lecon.baisse, 2000); attend(); assert.equal(d.atoi, 'faille'); assert.ok(d.lunge()); assert.deepEqual(d.lecon, { pare: false, riposte: false, baisse: false });
+  attend(); assert.equal(d.atoi, 'riposte'); assert.ok(d.lunge()); go(() => d.over); assert.deepEqual(d.score, [1, 0]); d.enGarde(); go(() => d.atoi === 'faille' && d.lecon.baisse, 2000); attend(); assert.equal(d.atoi, 'faille'); assert.ok(d.lunge()); assert.deepEqual(d.lecon, { pare: false, riposte: false, baisse: false });
 });
 test('sans chercheur de fer, les lames ne se lient jamais', () => { for (const f of CAST.filter((f) => f.lien < 0.45)) { let n = 0; const d = new Duel(f, (e) => { n += e === 'lien'; }); for (let i = 0; i < 3600; i++) { if (d.over) d.enGarde(); hold(d, d.side(d.me.sword, d.him.sword) || 1); d.tick(1 / 60); } assert.equal(n, 0, f.name); } });
 
@@ -92,16 +91,15 @@ test('équilibrage : lire les lames paie, marteler ne paie pas', () => {
   for (const x of rows.slice(2)) { assert.ok(x.fonceur < 50, x.nom + ' : foncer'); assert.ok(x.balayeur < 82 && x.balayeur < x.bon - 10, x.nom + ' : marteler'); }
 });
 
-const vise = (f, gap, o = {}) => { const [d, ev] = make(f); d.mou = true; d.guard = 0; d.firstE = o.premier; at(d, gap); d.next = 9; d.lunge(); until(d, () => d.estoc || d.over); return [d, ev]; };
-test('le cercle : toute attaque qui arrive au corps se valide, et taper juste touche toujours', () => {
-  for (const f of CAST) for (const gap of [1.8, 2.2, 2.6, 3, 3.6]) for (const quand of [0.12, 0.02, -0.12]) { const [d, ev] = vise(f, gap); assert.ok(d.estoc, `${f.name} ${gap}`); assert.ok(d.reste[0] < 0.14); assert.ok(!d.lunge(), 'la tape qui a lancé l’attaque ne compte pas'); until(d, () => d.estoc.t < quand); assert.ok(!d.over); assert.ok(d.lunge()); run(d, 0.6); assert.ok(last(ev)?.me && !last(ev).him, `${f.name} ${gap} ${quand}`); assert.equal(last(ev).plein, quand === 0.02); }
+test('la touche part d’un seul élan : une tape suffit, à toutes les distances, et le temps ne s’arrête pas', () => {
+  for (const f of CAST) for (const gap of [1.8, 2.2, 2.6, 3, 3.6]) { const [d, ev] = make(f); d.guard = 0; at(d, gap); d.next = 9; assert.ok(d.lunge()); let n = 0, lent = 1; while (!d.over && n++ < 240) { d.tick(1 / 60); lent = Math.min(lent, d.cours); } assert.ok(last(ev)?.me && !last(ev).him, `${f.name} ${gap}`); assert.ok(n < 75, `${f.name} ${gap} : ${n} images`); assert.ok(lent > 0.5, `${lent}`); }
 });
-test('le cercle : trop tôt, trop tard ou pas du tout, la pointe glisse et personne n’est touché', () => {
-  for (const f of CAST) for (const gap of [2, 2.6, 3.2]) for (const quand of [0.3, -9]) { const [d, ev] = vise(f, gap); for (let i = 0; i < 120; i++) { if (d.estoc && d.estoc.t < quand) d.lunge(); d.tick(1 / 60); } assert.ok(!last(ev), `${f.name} ${gap}`); assert.equal(ev.find((e) => e[0] === 'missed')[1].cercle, quand > 0 ? 'tot' : 'tard'); assert.equal(d.me.state, 'guard'); }
+test('le point ne ment jamais : quand c’est à toi, taper touche, chez tous les adversaires', () => {
+  for (const f of CAST) { const vu = { riposte: 0, faille: 0 }; for (let k = 0; k < 14; k++) { let mine = null; const d = new Duel(f, (e, x) => { if (e === 'touch') mine = x; }); d.enGarde(); let tour = '', dit = 0; for (let i = 0; i < 60 * 25 && !d.over; i++) { if (!tour) { hold(d, d.slowT > 0 ? d.him.line : 0); if (d.atoi && ++dit > 1 + k % 12) { hold(d, 0); tour = d.atoi; assert.ok(d.lunge()); } else if (!d.atoi) dit = 0; } d.tick(1 / 60); } if (tour) { vu[tour]++; assert.ok(mine?.me && !mine.him, `${f.name} ${tour} après ${dit} images`); } } assert.ok(vu.riposte + vu.faille > 7, f.name + JSON.stringify(vu)); }
 });
-test('le cercle : un seul par attaque, le temps y est presque arrêté, le premier est plus lent et plus large', () => {
-  const [a] = vise(CAST[3], 2.5), [b] = vise(CAST[3], 2.5, { premier: true }); assert.ok(b.estoc.full > a.estoc.full * 1.4 && b.estoc.marge > 1); const t = a.time; run(a, 0.5); assert.ok(a.time - t < 0.05, `${a.time - t}`);
-  for (const f of CAST) for (const line of [1, -1]) { const [d, ev] = make({ ...f, chain: 0, trick: 0, slip: 0, follow: 0 }); d.slowWait = 99; at(d, 2.4); attack(d, line); run(d, 0.15); until(d, () => (hold(d, line), has(ev, 'parade'))); hold(d, 0); const k = ev.length; d.lunge(); run(d, 2.2); assert.ok(last(ev)?.me); assert.equal(ev.slice(k).filter((e) => e[0] === 'vise' && e[1].on).length, 1); }
+test('il charge : reculer esquive presque jusqu’au bout, et la première fois le temps attend', () => {
+  for (const f of CAST) for (const part of [0.9, 0.5, 0.15]) { const [d, ev] = make(f); at(d, 3); d.me.gx = -1; d.attack('fleche', 1, 1, 0); assert.ok(d.charge); until(d, () => d.slowT > 0); until(d, () => d.slowT < d.slowFull * part); d.dash(-1); run(d, 1); assert.ok(!last(ev)?.him, `${f.name} ${part}`); }
+  const d = new Duel(FOES[1], () => {}); d.lecon = { esquive: true }; d.enGarde(); d.me.z = -1.5; d.him.z = 1.5; d.me.gx = -1; d.attack('fleche', 1, 1, 0); for (let i = 0; i < 700; i++) d.tick(1 / 60); assert.ok(d.slowT > 0 && !d.over); d.dash(-1); for (let i = 0; i < 40; i++) d.tick(1 / 60); assert.ok(!d.over); assert.equal(d.lecon.esquive, false);
 });
 test('le temps ralentit et repart sans à-coup', () => {
   const [d] = make(); at(d, 2.6); attack(d, 1); let p = 1, saut = 0; for (let i = 0; i < 400 && !d.over; i++) { d.tick(1 / 120); saut = Math.max(saut, Math.abs(d.cours - p)); p = d.cours; if (d.slowT > 0 && d.slowT < d.slowFull * 0.5) hold(d, 1); } assert.ok(saut < 0.35, `${saut}`);

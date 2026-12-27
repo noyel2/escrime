@@ -212,7 +212,7 @@ export function buildArena(scene, small, id = 'arene') {
     },
     score(name, a, b, col) {
       const k = [name, a, b].join(); if (k === shown) return; shown = k; const x = sx; x.fillStyle = '#08090d'; x.fillRect(0, 0, 1024, 512); x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = '#3f74ff'; x.fillRect(90, 128, 332, 5); x.fillStyle = col; x.fillRect(602, 128, 332, 5); x.fillStyle = '#d9d6cf'; fit(x, 'FRANCE', 332, 56, 600); x.fillText('FRANCE', 256, 84); fit(x, name.toUpperCase(), 332, 56, 600); x.fillText(name.toUpperCase(), 768, 84);
+      x.fillStyle = '#1fd876'; x.fillRect(90, 128, 332, 5); x.fillStyle = col; x.fillRect(602, 128, 332, 5); x.fillStyle = '#d9d6cf'; fit(x, 'FRANCE', 332, 56, 600); x.fillText('FRANCE', 256, 84); fit(x, name.toUpperCase(), 332, 56, 600); x.fillText(name.toUpperCase(), 768, 84);
       x.fillStyle = '#fff'; if (a !== null) { x.font = '600 300px Rubik,sans-serif'; x.fillText(a, 256, 330); x.fillText(b, 768, 330); } x.fillStyle = '#3a3d47'; x.fillRect(510, 70, 4, 372); screenT.needsUpdate = true;
     },
     /** Le public prend parti : who 0 = toi, 1 = lui. */
@@ -222,7 +222,7 @@ export function buildArena(scene, small, id = 'arene') {
     /** Un projecteur se pose sur celui qui vient de s'ouvrir. */
     focus(z, k) { aim.position.z = z; aim.material.uniforms.o.value = 0.34 * k; aim.visible = k > 0.01; stage.uSpot.value.set(z, k); },
     gold(on) { goldT = on ? 14 : 0; },
-    lamps(me, him) { lampM[0].color.set(me ? '#3f7bff' : '#23262f'); lampM[1].color.set(him ? '#ff3344' : '#23262f'); },
+    lamps(me, him) { lampM[0].color.set(me ? '#2ff08a' : '#23262f'); lampM[1].color.set(him ? '#ff3344' : '#23262f'); },
     /** Téléphone à la peine : un spectateur sur deux s'en va, partout à la fois. */
     lighten() { for (const o of crowd) o.count = Math.ceil(o.count * 0.55); showers.forEach((b) => { b.visible = false; }); },
     update(dt, mode, on) {

@@ -1,6 +1,6 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-:root{--ink:#f4f1ea;--paper:#13151cf5;--me:#2f6bff;--him:#ee2338;--go:#e0b45c}
+:root{--ink:#f4f1ea;--paper:#13151cf5;--me:#12b45f;--him:#ee2338;--go:#e0b45c}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#07080c;color:#fff;font:500 17px/1.35 Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #c{transition:filter .05s}
@@ -40,7 +40,7 @@ main section{box-shadow:inset 0 0 0 1px #ffffff1a;pointer-events:auto;width:100%
 .aide{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:44px;font-weight:600;font-size:16px;color:inherit;background:none}
 .aide i{position:relative;width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.22);transition:background .2s}
 .aide i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
-.aide[aria-checked=true] i{background:#2f6bff}
+.aide[aria-checked=true] i{background:var(--me)}
 .aide[aria-checked=true] i::after{transform:translateX(18px)}
 
 /* --- Menus --- */
@@ -133,3 +133,5 @@ button{user-select:none;-webkit-user-select:none}#menu button:active:not(:disabl
 #menu .carte{min-height:62px}.rang>b{font-size:34px}.pas{min-height:54px}.pas button{min-height:54px}.pas b{padding-top:13px;font-size:16px}.pas i{font-size:12.5px}.tete{min-height:36px}
 #end{padding:10px calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));gap:4px}#end h1{font-size:40px}#end section{max-height:calc(100dvh - 66px)}#final{font-size:28px}#quote{margin:3px 0 6px;font-size:15px}#gains{gap:6px;margin-bottom:8px}#gains li{min-height:23px;font-size:15px}.plain{min-height:40px}
 }
+
+#call[data-qui=moi]{color:#8dffbe;text-shadow:0 0 26px #19d873cc,0 2px 10px #04140bcc}#call[data-qui=lui]{color:#ffb3a8;text-shadow:0 0 26px #ff3b30aa,0 2px 10px #140404cc}

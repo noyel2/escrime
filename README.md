@@ -4,9 +4,11 @@ Jeu d'escrime mobile en 3D, jouable au pouce, Premier à cinq touches.
 
 Deux gestes, une seule règle :
 
-- **Sa lame arrive : glisse vers elle.** Le temps ralentit, ta lame va chercher la sienne et l'écarte.
-- **Il est ouvert : tape.** Après ta parade, ou quand il baisse sa lame. La caméra s'avance, un point de lumière se pose sur lui.
-- **Un cercle se referme sur ta pointe : tape** quand il rejoint le petit. C'est la touche.
+- **Sa lame arrive : glisse vers elle.** Le temps ralentit : ta lame est verte, la sienne est rouge, un trait va de l'une à l'autre.
+- **Il charge de loin : tire vers le bas.** Tu recules, il finit dans le vide. Parer marche aussi.
+- **Un petit point s'allume sur lui : tape,** n'importe où. Après ta parade, ton esquive, ou quand il baisse sa lame. La touche part d'un seul élan.
+
+Quand tu marques, tout le lieu s'allume en vert ; quand c'est lui, en rouge.
 
 On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
 
