@@ -8,10 +8,10 @@ Deux gestes, une seule règle :
 - **Il est ouvert : tape.** Après ta parade, ou quand il baisse sa lame. La caméra s'avance, un point de lumière se pose sur lui.
 - **Un cercle se referme sur ta pointe : tape** quand il rejoint le petit. C'est la touche.
 
-Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
+On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
 
 En plus, pour qui veut : tirer vers soi pendant le ralenti esquive ; partir du doigt vers le haut ou le bas fait avancer ou
-reculer ; la lame posée haut ou bas choisit masque, corps ou jambe ; glisser juste après avoir tapé change de côté en pleine attaque.
+reculer ; glisser juste après avoir tapé change de côté en pleine attaque.
 Quelques adversaires, et eux seuls, cherchent le fer : pousse sa lame, et file de l'autre côté quand il pousse de tout son poids.
 
 Ces gestes s'apprennent en jouant : la première fois, le temps attend ton doigt. « Revoir les gestes », dans la pause, les remontre.

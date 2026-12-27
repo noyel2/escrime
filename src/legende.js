@@ -73,7 +73,7 @@ export class BossDuel extends Duel {
   plan(again = false, early = false) {
     if (again || this.calm) return super.plan(again, early);
     const { me, foe } = this, w = this.coups = (this.coups || []).filter((t) => this.age - t < 2.6), k = Math.max(0, w.length - 1), e = { ...foe, guard: Math.min(1.5, foe.guard * (1 + 0.22 * k)), stop: foe.stop * 0.5 ** k, counter: Math.min(1.6, foe.counter * (1 + 0.3 * k)) }; w.push(this.age);
-    if (this.don === 'astronaute') { const sig = `${me.kind}|${me.line}|${me.gy}`, n = this.mem2.filter((s) => s === sig).length; this.mem2.push(sig); if (this.mem2.length > 6) this.mem2.shift(); e.guard = n ? Math.min(1.5, e.guard * (1 + 0.3 * n)) : e.guard * 0.8; if (n > 1) { e.slip = 0.35; this.emit('don', { id: this.base.id, don: this.don, connu: n }); } }
+    if (this.don === 'astronaute') { const sig = `${me.kind}|${me.line}`, n = this.mem2.filter((s) => s === sig).length; this.mem2.push(sig); if (this.mem2.length > 6) this.mem2.shift(); e.guard = n ? Math.min(1.5, e.guard * (1 + 0.3 * n)) : e.guard * 0.8; if (n > 1) { e.slip = 0.35; this.emit('don', { id: this.base.id, don: this.don, connu: n }); } }
     if (this.don === 'champion' && this.fixe > 0) Object.assign(e, { guard: e.guard * 0.5, slip: 0 });      // pris sur la préparation : la vraie réponse à un changement de rythme
     if (this.don === 'cowboy' && this.time < 1.6) Object.assign(e, { guard: Math.min(1.5, e.guard * 1.45), counter: Math.min(1.6, e.counter * 1.25) });      // les nerfs du duel : se jeter au signal, elle n'attend que ça
     this.foe = e; super.plan(again, early); this.foe = foe;

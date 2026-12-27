@@ -166,7 +166,7 @@ function clang({ p, k, line, la, lb }) {
 function events(type, x = {}) {
   if (type === 'clash') clang(x);
   else if (type === 'scrape') { const f = clamp(x.k / 8, 0.15, 1); sfx.scrape(f); if (Math.random() < 0.6) burst(spot(x.p), 1, 0.0025, 1.4, 0.16); }
-  else if (type === 'garde') { sfx.garde(x.line, x.high); buzz(6); hero.springs.yaw.v -= x.line * 2.4; hero.springs.tilt.v += x.line * 1.8; hero.springs.sink.v -= 0.7; hero.springs.lean.v += x.high * -0.9; }
+  else if (type === 'garde') { sfx.garde(x.line, 0); buzz(6); hero.springs.yaw.v -= x.line * 2.4; hero.springs.tilt.v += x.line * 1.8; hero.springs.sink.v -= 0.7; }
   else if (type === 'lien') { sfx.lien(); buzz([12, 20, 12]); punch = Math.max(punch, 0.3); }
   else if (type === 'frotte') { sfx.scrape(clamp(0.2 + x.k * 0.4, 0.2, 1)); burst(spot(x.p), 1 + Math.round(x.k * 2), 0.0028, 1.7, 0.2); buzz(5); shake = Math.max(shake, 0.12 + 0.1 * x.k); }
   else if (type === 'pousse') { sfx.stomp(); buzz(22); foe.springs.lean.v += 3.2; shake = Math.max(shake, 0.4); }
@@ -225,7 +225,7 @@ function touched(x) {
   }
   world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz(x.me && x.plein ? [60, 30, 40, 30, 120] : [30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); if (x.me && !x.him && !out) slowmo([0.012, x.plein ? 0.2 : 0.14], [0.1, x.end ? 1 : 0.62]); else slowmo([0.02, 0.09], [0.14, x.end ? 0.8 : 0.4]);
   if (!out) call(x.me && x.him ? 'Double !' : x.me ? nb((BOTTES[x.botte] || 'Touché') + ' !') : 'Touché…', 1.1);
-  let fresh = null; if (x.me && !x.him) for (const h of x.hits) if (!h.who) bout.bag[h.zone] = 1; if (x.botte) { bout.bag[x.botte] = 1; if (bout.moi) { fresh = career.botte(x.botte); if (fresh) bout.bottes.push(fresh); } }
+  let fresh = null; if (x.me && !x.him) for (const h of x.hits) if (!h.who) bout.bag[h.zone] = 1; if (x.me && x.plein) bout.bag.net = 1; if (x.botte) { bout.bag[x.botte] = 1; if (bout.moi) { fresh = career.botte(x.botte); if (fresh) bout.bottes.push(fresh); } }
   after(0.3, () => sfx.crowd((x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35) * world.loud)); after(0.45, board);
   const note = x.annulled ? 'Quatre partout : la prochaine touche décide.' : fresh ? `${fresh.medaille === 1 ? 'Nouvelle botte' : fresh.medaille === 2 ? 'Botte en argent' : 'Botte en or'} : ${BOTTES[x.botte]}` : !x.me || out || x.him ? duel.why(x) : x.n > 4 ? `Échange de ${x.n} actions` : '';
   if (note) after(0.65, () => info(nb(note)));
@@ -344,12 +344,12 @@ let coiled = false, stick = null, press = ['', 0]; const keys = new Set();
 const fighting = () => mode === 'fight' && !duel.over;
 const strike = () => { if (fighting()) duel.lunge(); };
 const dash = (d) => { if (fighting()) duel.dash(d); };
-const steer = (x, held = true, high = null) => { if (!duel) return; const i = duel.input; i.held = held; i.blade = held && high !== null; if (i.blade) i.high = high; if (held) { i.hand = x; i.idle = 0; } };
+const steer = (x, held = true) => { if (!duel) return; const i = duel.input; i.held = held; if (held) { i.hand = x; i.idle = 0; } };
 // Au clavier : flèche de côté tenue, haut et bas règlent la hauteur de la lame ; seuls, ils font marcher
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
-const aimKeys = () => { const [x, y] = arrows(); steer(x, !!x, x ? y : null); if (duel) duel.input.walk = 0; };
+const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 thumb($('#c'), {
-  stick(walk, hand, p, high) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p, high); },
+  stick(walk, hand, p) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p); },
   keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && (duel.presse || !!duel.atoi),
   moment: () => fighting() && duel.slowT > 0,
   dash, tap: strike, press(on) { coiled = on && mode === 'fight'; },
