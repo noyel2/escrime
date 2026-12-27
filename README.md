@@ -2,23 +2,19 @@
 
 Jeu d'escrime mobile en 3D, jouable au pouce, Premier à cinq touches.
 
-Ton pouce place ton épée :
+Deux gestes, une seule règle :
 
-- **Glisser à gauche ou à droite** : la lame s'y cale et y reste, même doigt levé. C'est ce qui pare, bat sa lame, ou
-  passe dessous en pleine attaque.
-- **Rester appuyé sur sa lame** : les fers se lient. Pousse pour ouvrir sa garde ; quand il pousse de tout son poids, file
-  de l'autre côté et il part dans le vide.
-- **Taper n'importe où** : attaquer. Le tireur va chercher la distance tout seul.
-- **Doigt sur le côté, monter ou descendre** : la lame monte ou descend aussi. La tape part à cette hauteur : masque, corps, jambe.
-- **Partir vers le haut ou le bas** : avancer, reculer. D'un coup sec : bondir. Le premier geste choisit entre l'épée et
-  les jambes, les deux ne se mélangent pas.
+- **Sa lame arrive : glisse vers elle.** Le temps ralentit, ta lame va chercher la sienne et l'écarte.
+- **Il est ouvert : tape.** Après ta parade, ou quand il baisse sa lame. La caméra s'avance, un point de lumière se pose sur lui.
+- **Un cercle se referme sur ta pointe : tape** quand il rejoint le petit. C'est la touche.
 
-Aucune flèche, aucune consigne : tout se lit sur les lames et sur les corps. Une lame basse, c'est une ouverture ; un bras
-fatigué tombe, une parade réussie le remonte. Il attaque du côté que la tienne laisse ouvert ; pousse-la
-vers la sienne pour l'écarter, puis tape.
+Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
 
-Tout va à vitesse réelle, sauf un ralenti rare et franc : l'image perd ses couleurs entre deux bandes noires quand sa pointe
-part, et ton premier geste relance le temps.
+En plus, pour qui veut : tirer vers soi pendant le ralenti esquive ; partir du doigt vers le haut ou le bas fait avancer ou
+reculer ; la lame posée haut ou bas choisit masque, corps ou jambe ; glisser juste après avoir tapé change de côté en pleine attaque.
+Quelques adversaires, et eux seuls, cherchent le fer : pousse sa lame, et file de l'autre côté quand il pousse de tout son poids.
+
+Ces gestes s'apprennent en jouant : la première fois, le temps attend ton doigt. « Revoir les gestes », dans la pause, les remontre.
 
 Rien n'est joué d'avance. Les deux épées sont simulées 540 fois par seconde : elles se heurtent, glissent, s'écartent
 selon la vitesse, le bras de levier et la poigne, et ne se traversent jamais. Une touche n'existe que si la pointe

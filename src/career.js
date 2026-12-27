@@ -30,7 +30,7 @@ const PALIERS = [[90, 80], [75, 130], [60, 200], [50, 300], [40, 400], [26, 600]
 export const BLASONS = [['Blason jaune', '#f0c419'], ['Blason rouge', '#d6303a'], ['Blason bleu', '#2f6bff'], ['Blason vert', '#1fa35c'], ['Blason de bronze', '#b0763c'], ['Blason d’argent', '#c3cad6'], ['Blason d’or', '#f2b92e'], ['Maître d’armes', '#9b6be0']];
 export const blason = (niv) => BLASONS[Math.min(BLASONS.length - 1, Math.floor((niv - 1) / 4))];
 /** Un défi par assaut : varier son escrime rapporte. Il ne coûte rien à celui qui l'ignore. */
-export const DEFIS = [['tete', 'Touche au masque'], ['jambe', 'Touche à la jambe'], ['riposte', 'Marque sur une riposte'], ['bond', 'Marque sur un bond'], ['uneDeux', 'Trompe sa parade d’un une-deux'], ['parades3', 'Réussis trois parades'], ['contre', 'Marque pendant qu’il prépare'], ['recu2', 'Ne reçois pas plus de deux touches'], ['battement', 'Bats sa lame, puis touche'], ['echange6', 'Tiens un échange de six actions']];
+export const DEFIS = [['tete', 'Touche au masque'], ['jambe', 'Touche à la jambe'], ['riposte', 'Marque sur une riposte'], ['bond', 'Marque sur un bond'], ['parfaite', 'Réussis une riposte éclair'], ['parades3', 'Réussis trois parades'], ['contre', 'Marque pendant qu’il prépare'], ['recu2', 'Ne reçois pas plus de deux touches'], ['battement', 'Bats sa lame, puis touche'], ['echange6', 'Tiens un échange de six actions']];
 export const MEDAILLES = [1, 8, 25], medaille = (n = 0) => MEDAILLES.filter((m) => n >= m).length;
 const xpFor = (niv) => 60 + 34 * (niv - 1), hash = (n) => { const x = Math.sin(n * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); };
 
@@ -104,7 +104,7 @@ export class Career {
   }
   /** Les gains d'un assaut intermédiaire se versent ici, une seule fois. */
   encaisse(out) { if (out.paye) return out; out.paye = true; this.c.or += out.or; this.save(); return out; }
-  reussi(id, m) { const b = m.bag || {}; return id === 'parades3' ? m.parades >= 3 : id === 'recu2' ? m.recu <= 2 : id === 'echange6' ? m.echange >= 6 : id === 'riposte' ? !!(b.riposte || b.parfaite || b.contreRiposte) : id === 'uneDeux' ? !!(b.uneDeux || b.uneDeuxTrois) : !!b[id]; }
+  reussi(id, m) { const b = m.bag || {}; return id === 'parades3' ? m.parades >= 3 : id === 'recu2' ? m.recu <= 2 : id === 'echange6' ? m.echange >= 6 : id === 'riposte' ? !!(b.riposte || b.parfaite || b.contreRiposte) : !!b[id]; }
   debloque(cle, out) { for (const [rayon, l] of Object.entries(RAYONS)) for (const x of l) if (x.won === cle && !this.c.own[rayon].includes(x.id)) { this.c.own[rayon].push(x.id); (out.cadeaux ||= []).push(x.n); } }
   // --- Les Légendes -------------------------------------------------------------------
   get vaincues() { return BOSS.filter((f) => this.c.legendes[f.id]).length; }
