@@ -122,7 +122,7 @@ export function gains(k, o) {
   const l = o.lignes.map(([t, n]) => `<li><span>${nb(t)}</span>${ecus(n)}</li>`); if (o.rapide) l.push(`<li><span>${o.won ? 'Victoire' : 'Bel effort'}</span>${ecus(o.or)}</li>`);
   for (const b of o.bottes || []) l.push(`<li><span>${BOTTES[b.id]} : ${['', 'bronze', 'argent', 'or'][b.medaille]}</span>${ecus(b.or)}</li>`);
   if (o.points !== undefined) l.push(`<li><span>Classement mondial</span><b>${o.apres < o.avant ? `${ord(o.avant)} → ${ord(o.apres)}` : ord(o.apres)}</b></li>`);
-  for (const n of o.cadeaux || []) l.push(`<li class="cadeau"><span>À toi, dans la boutique</span><b>${nb(n)}</b></li>`);
+  for (const n of o.cadeaux || []) l.push(`<li class="cadeau"><span>À toi</span><b>${nb(n)}</b></li>`);
   if (o.nouveau) l.push(`<li class="cadeau"><span>Jouable en partie rapide</span><b>${qui(o.nouveau).name}</b></li>`);
   if (o.ombre) l.push(`<li class="cadeau"><span>Quelqu’un t’attend dans les Légendes</span><b>L’Ombre</b></li>`);
   return `<ul>${l.map((x, i) => x.replace('<li', `<li style="--i:${i}"`)).join('')}</ul><div class="niv">${ecusson(k.c.niv)}<div><b>${o.niveau ? 'Niveau ' + o.niveau + ' : un point de qualité' : blason(k.c.niv)[0]}</b><i class="jauge"><u style="width:${k.part * 100}%"></u></i></div></div>`;

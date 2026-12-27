@@ -52,6 +52,11 @@ export function skin(f, lo, hi, h) {
     if (s !== F[id(i, j, k + 1)] < 0) quad(map[id(i - 1, j - 1, k)], map[id(i, j - 1, k)], map[id(i - 1, j, k)], map[id(i, j, k)], !s);
   }
   const p = new Float32Array(pos), nrm = new Float32Array(p.length), e = 0.003;
+  // Le maillage se détend avant d'être plaqué sur la forme : les ourlets et les arêtes filent droit, sans crans
+  { const N = p.length / 3, sum = new Float32Array(p.length), cnt = new Uint8Array(N);
+    for (let r = 0; r < 2; r++) { sum.fill(0); cnt.fill(0);
+      for (let i = 0; i < idx.length; i += 3) for (let c = 0; c < 3; c++) { const a = idx[i + c], b = idx[i + (c + 1) % 3]; sum[a * 3] += p[b * 3]; sum[a * 3 + 1] += p[b * 3 + 1]; sum[a * 3 + 2] += p[b * 3 + 2]; cnt[a]++; }
+      for (let i = 0; i < N; i++) if (cnt[i] > 2) for (let c = 0; c < 3; c++) p[i * 3 + c] += (sum[i * 3 + c] / cnt[i] - p[i * 3 + c]) * 0.6; } }
   for (let i = 0; i < p.length; i += 3) {
     let x = p[i], y = p[i + 1], z = p[i + 2], v = f(x, y, z);
     if (abs(v) > h * 0.03) {                                // la pente change à peine d'un pas à l'autre : on ne la mesure qu'une fois

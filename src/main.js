@@ -230,7 +230,7 @@ function start(f, o = {}) {
 function launch(f, o) {
   posted = false; $('#affiche').classList.remove('on');
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
-  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 8); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
+  timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? o.moi.look : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(soften(f, store.get().lost?.[f.id]));
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.first = !store.get().vu; duel.enGarde(); board(); world.lamp(false, false); if (duel.first) enGarde(); else salute();
 }
@@ -365,7 +365,7 @@ function shoot(dt, time) {
     const m = (hero.root.position.z + foe.root.position.z) / 2, d = tall ? 6.2 : 4.9, a = 0.1 + reel.t * 0.05;
     e.set(-d * Math.cos(a), 1.35, m - d * Math.sin(a)); l.set(0, tall ? 0.72 : 0.8, m); fov = tall ? 62 : 38; if (reel.t < 0.05) cut = true;
   } else if (mode === 'salute') {
-    const a = 0.04 + 0.05 * saluteT, d = tall ? 7.2 : 6; e.set(-d * Math.cos(a), 1.3, -d * Math.sin(a)); l.set(0, tall ? 0.45 : 0.8, 0); fov = tall ? 64 : 36; k = 4;
+    const a = 0.04 + 0.05 * saluteT, d = tall ? 7.2 : 6; e.set(-d * Math.cos(a), 1.3, -d * Math.sin(a)); l.set(0, tall ? 0.45 : 0.8, 0); fov = tall ? THREE.MathUtils.clamp(2 * Math.atan(2.45 / (7.2 * camera.aspect)) * 57.3, 50, 74) : 36; k = 4;      // les deux tireurs en entier, quel que soit l'écran
   } else if (!duel || mode === 'menu' || mode === 'end') {
     const a = Math.sin(time * 0.25) * (world.monde ? 0.06 : 0.12) - (world.monde ? 0.33 : 0.1), d = 5; e.set(Math.sin(a) * d, 1.5, 1 - Math.cos(a) * d); l.set(tall ? 0 : 0.75, tall ? 0.9 : 0.98, 1); fov = tall ? 41 : 28; k = 3; if (star && tall) { l.y = 0.5; fov = 52; }
     if (!star) {                                            // les menus occupent le bas : le personnage se tient au-dessus

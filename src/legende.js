@@ -25,7 +25,7 @@ export class BossDuel extends Duel {
 
   think(dt) {
     const { him, foe, don } = this; if (this.calm) return super.think(dt);
-    if (don === 'cowboy' && !this.tire0) { this.tire0 = true; this.emit('don', { id: this.base.id, don, tire: true }); this.attack('fleche', 0.55 + 0.7 * this.rng(), 0, 0); this.him.fake = this.prise ? this.chance(0.7) : this.chance(0.2); this.vif = true; return; }      // jamais au même battement ; prise de vitesse, elle fait souvent semblant la fois d'après
+    if (don === 'cowboy' && !this.tire0) { this.tire0 = true; this.emit('don', { id: this.base.id, don, tire: true }); if (this.prise && this.chance(0.8)) { this.next = 0.8 + 0.5 * this.rng(); return super.think(dt); } this.attack('fleche', 0.8 + 0.62 * this.rng(), 0, 0); this.him.fake = this.chance(0.2); this.vif = true; return; }      // jamais au même battement ; prise de vitesse, la fois d'après elle attend et pare
     if (this.noirT > 0) { him.v = 0; if ((this.noirT -= dt) <= 0) this.attack(this.rng() < 0.6 ? 'fleche' : 'fente', 1.05, 0, 0); return; }
     if (don === 'vampire' && this.next <= dt && him.sword.grip > 0.6 && this.calmes > 0 && this.gap < foe.reach + 1.6 && this.chance(0.6)) { this.noirT = 0.5; this.nuit = true; this.calmes = 0; this.emit('don', { id: this.base.id, don, nuit: true }); return; }
     if (don === 'samourai' && !this.lueur && this.next < 0.5) { this.lueur = true; this.emit('don', { id: this.base.id, don, lueur: true }); }
@@ -68,6 +68,7 @@ export class BossDuel extends Duel {
     if (again || this.calm) return super.plan(again, early);
     const { me, foe } = this, w = this.coups = (this.coups || []).filter((t) => this.age - t < 2.6), k = Math.max(0, w.length - 1), e = { ...foe, guard: Math.min(1.5, foe.guard * (1 + 0.22 * k)), stop: foe.stop * 0.5 ** k, counter: Math.min(1.6, foe.counter * (1 + 0.3 * k)) }; w.push(this.age);
     if (this.don === 'astronaute') { const sig = `${me.kind}|${me.line}|${me.gy}`, n = this.mem2.filter((s) => s === sig).length; this.mem2.push(sig); if (this.mem2.length > 6) this.mem2.shift(); e.guard = n ? Math.min(1.5, e.guard * (1 + 0.3 * n)) : e.guard * 0.8; if (n > 1) { e.slip = 0.35; this.emit('don', { id: this.base.id, don: this.don, connu: n }); } }
+    if (this.don === 'cowboy' && this.time < 1.6) Object.assign(e, { guard: Math.min(1.5, e.guard * 1.45), counter: Math.min(1.6, e.counter * 1.25) });      // les nerfs du duel : se jeter au signal, elle n'attend que ça
     this.foe = e; super.plan(again, early); this.foe = foe;
   }
   touch(...a) { if (this.nuit) this.jour(); super.touch(...a); this.prise = this.time < 1.5 && this.hits.some((h) => !h.who); }

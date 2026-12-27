@@ -36,7 +36,7 @@ export const owns = (k) => (k ? SHAPES.has(k) : [...SHAPES.keys()]);
 
 /** Matière dont les motifs sont peints à partir de la pose de repos (vRest) : nets à toute distance. */
 function painted(color, paint, uniforms = {}, o = {}) {
-  const m = cloth(color, o);
+  const { lisse, ...mat } = o, m = cloth(color, mat);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
@@ -47,9 +47,12 @@ float gHgt=0.;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1) * faceDirection;
         vec3 gr = sign(det) * (dFdx(gHgt) * r1 + dFdy(gHgt) * r2); normal = normalize(abs(det) * normal + gr); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vRest; vec3 c = diffuseColor.rgb; ${paint} diffuseColor.rgb = c; }`);
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vRest; vec3 c = diffuseColor.rgb; ${paint}
+        // Le tissu : une trame serrée qu'on ne voit que de près, et des teintes jamais tout à fait plates
+        ${o.lisse ? '' : `{ vec2 q = vec2(p.x + p.z, p.y) * 340.; float w = max(fwidth(q.x), fwidth(q.y)), n = 1. - smoothstep(.12, .42, w); c *= 1. - .07 * (sin(q.x * 6.2832) * sin(q.y * 6.2832) * .5 + .5) * n;
+        vec3 z = p * 9.; float m = sin(z.x * 1.7 + sin(z.y * 1.3)) * sin(z.y * 1.1 + sin(z.z * 1.9)) ; c *= 1. + .035 * m; }`} diffuseColor.rgb = c; }`);
   };
-  m.customProgramCacheKey = () => paint;
+  m.customProgramCacheKey = () => (o.lisse ? 'l' : '') + paint;
   return m;
 }
 const col = (c) => ({ value: new THREE.Color(c) });
@@ -125,7 +128,7 @@ function makeHead(o) {
   mesh(memo(['face', J, b.neck, F].join(), () => skin(face, [-0.15, -0.21, -0.17], [0.15, 0.19, 0.18], HR)), painted(o.skin, `
     float ax = abs(p.x);
     c = mix(c, uWarm, .55 * exp(-(pow(ax-.06,2.)+pow(p.y+.028,2.))/.0009) * step(0.,p.z) + .5*exp(-(p.x*p.x+pow(p.y+.016,2.))/.0005)*step(.1,p.z) + .4*smoothstep(.108,.125,ax));
-    c = mix(c, uLip, (1.-smoothstep(.75,1.05,length(vec2(p.x/.034,(p.y+.067-ax*ax*9.)/.0075))))*step(.07,p.z)); c *= 1.-.55*line(p.y+.066-ax*ax*9.,.0011)*(1.-edge(ax-.036))*step(.07,p.z);`, { uWarm: { value: warm }, uLip: { value: lip } }, { roughness: 0.55 }), g);
+    c = mix(c, uLip, (1.-smoothstep(.75,1.05,length(vec2(p.x/.034,(p.y+.067-ax*ax*9.)/.0075))))*step(.07,p.z)); c *= 1.-.55*line(p.y+.066-ax*ax*9.,.0011)*(1.-edge(ax-.036))*step(.07,p.z);`, { uWarm: { value: warm }, uLip: { value: lip } }, { roughness: 0.55, lisse: true }), g);
 
   const hair = vinyl(o.hair, { roughness: 0.7 });
 
@@ -157,6 +160,7 @@ const PAINT = {
   loup: 'float lu = (p.y-.036-ax*.22)/(.05+ax*.1), eye1 = length(vec2(ax-.053,(p.y-.044)*1.8))-.025; t = max(t, (1.-edge(abs(lu)-1.+.55*exp(-ax*ax*900.)*step(lu,0.)))*edge(eye1)); t = max(t, line(eye1-.007,.0022)*.0);',
   flamme: 'float fz = abs(fract(p.x*10.5)-.5)*2., fh = -.075+(.03+.13*exp(-p.x*p.x*160.))*pow(1.-fz,1.4)+.012*sin(p.x*90.); t = max(t, 1.-edge(p.y-fh));',
   soleil: 'float sr = length(vec2(p.x,p.y-.012)); t = max(t, 1.-edge(sr-.046));', corbeau: 'float ey = length(vec2((ax-.05)*.8-(p.y-.04)*.35,(p.y-.04)*1.9+(ax-.05)*.9))-.019; t = max(t, 1.-edge(ey)); t = max(t, line(ax-.012-(.02-p.y)*.1,.0035)*step(-.12,p.y)*step(p.y,-.005));',
+  khol: 'vec2 kq = vec2(ax-.055, p.y-.03); float ke = max(length(kq*vec2(1.,1.)+vec2(0.,.034))-.05, length(kq-vec2(0.,.034))-.05); t = max(t, line(ke,.0045)); t = max(t, 1.-edge(length(kq)-.0125)); t = max(t, line(kq.y+.004+kq.x*.12,.0045)*step(.03,kq.x)*step(ax,.118)); t = max(t, line(p.y-.066-.012*cos((ax-.055)*26.),.0048)*step(.012,ax)*step(ax,.112)); t = max(t, line(kq.x+.012-kq.y*.25,.0035)*step(kq.y,-.012)*step(-.06,kq.y));',
   crane: 't = max(t, 1.-edge(length(vec2((ax-.048),(p.y-.032)*1.05))-.033)); t = max(t, (1.-edge(ax-.02*clamp((.0-p.y)/.035,0.,1.)))*step(-.035,p.y)*step(p.y,.0)); t = max(t, line(fract(p.x*55.)-.5,.09)*step(ax,.05)*step(-.098,p.y)*step(p.y,-.062)); t = max(t, line(p.y+.08,.0025)*step(ax,.052));',
 };
 /** Un vrai masque : treillis d'acier bombé et opaque, jonc, coque matelassée, large bavette souple, languette et sangle. */
@@ -171,7 +175,7 @@ function makeMask(o) {
       float ax = abs(p.x), t = 0.; ${PAINT[M.motif || 'nu']} c = mix(c, uP, t*.92);
       vec2 q = vec2(atan(p.x, p.z+.06)*23., (p.y-abs(p.x)*.1)*165.), w = fwidth(q); float far = 1.-smoothstep(.2,.7,max(w.x,w.y));
       vec2 g = abs(fract(q)-.5)*2.; float hole = smoothstep(.25,.55,1.-g.x)*smoothstep(.25,.55,1.-g.y);
-      c = mix(c*.72, mix(c*1.25, c*.2, hole), far);`, { uP: col(M.color || o.trim) }, { roughness: 0.5, metalness: 0.25, sheen: 0, vertexColors: true }), m);
+      c = mix(c*.72, mix(c*1.25, c*.2, hole), far);`, { uP: col(M.color || o.trim) }, { roughness: 0.5, metalness: 0.25, sheen: 0, vertexColors: true, lisse: true }), m);
   // Coque matelassée et jonc de couleur autour du treillis
   mesh(memo('shell' + zb, () => shade(skin(shell, [-0.19, -0.2, -0.12], [0.19, 0.22, 0.1], 0.0085), all, 0.7)), painted(M.shell || CREAM, `
       float s = p.z + p.y*.16 - .012; c = mix(c, uA, edge(s-.001)); gHgt -= .004*fold(s-.001,.004); gHgt -= .003*fold(s+.045,.004); c *= 1.-.2*line(s+.045,.0014);`, { uA: col(o.color) }, { vertexColors: true }), m);
@@ -223,7 +227,9 @@ function frame(a, b, ref, out = new THREE.Matrix4()) {
 /** De quel côté part le coude libre, pour chaque direction du bras : un champ lisse, sans point où il se retourne. `turn` : ce que la pose y ajoute. */
 const TURN0 = V(0.6, -0.55, -0.58).normalize(), SIDE0 = V(0.8, 0.4, 0.4).addScaledVector(TURN0, -V(0.8, 0.4, 0.4).dot(TURN0)).normalize();
 const KEYS = [[V(0.35, -0.94, 0).normalize(), -0.98], [V(0.2, -0.45, -0.87).normalize(), 0.28], [V(0.4, 0.2, -0.88).normalize(), 1], [V(0.3, -0.85, 0.4).normalize(), -1.25]];
-function swivel(d, turn = 0, k = 0) { let a = 0, w = 0; for (const [q, t] of KEYS) { const e = Math.exp(4 * q.dot(d)); a += e * t; w += e; } return SIDE0.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(TURN0, d)).applyAxisAngle(d, lerp(a / w, turn, k)); }
+const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+function tourne(d, turn = 0, k = 0) { let a = 0, w = 0; for (const [q, t] of KEYS) { const e = Math.exp(4 * q.dot(d)); a += e * t; w += e; } return lerp(a / w, turn, k); }
+function swivel(d, a) { return SIDE0.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(TURN0, d)).applyAxisAngle(d, a); }
 /** Coude ou genou : deux longueurs, un sens de flexion. */
 function bend(a, c, l1, l2, pole) {
   const d = c.clone().sub(a), D = clamp(d.length(), 0.05, (l1 + l2) * 0.9995); d.normalize();
@@ -313,7 +319,7 @@ export class Fencer {
     const vest = V0 && ((x, yy, z) => {
       const ax = Math.abs(x), hole = Math.hypot((ax - b.sw * 1.12) * 1.05, (yy - y(0.8)) * 0.72) - b.arm * 1.42; let d = smax(trunkCut(x, yy, z) - V0.t, yy - y(0.985), 0.01); d = smin(d, smax(jacketBody(x, yy, z) - V0.t * 0.8, ax - b.sw * 0.8, 0.02), 0.02);
       d = smax(d, -hole, 0.016); if (z > 0) d = smax(d, (yy - V0.neck - ax * V0.slope) * 0.55, 0.016);
-      return smax(d, V0.low - 0.035 * Math.exp(-((ax / 0.1) ** 2)) * Math.max(0, Math.min(1, z * 12)) - yy, 0.018);
+      return smax(d, V0.low - 0.035 * Math.exp(-((ax / 0.1) ** 2)) * Math.max(0, Math.min(1, z * 12)) - yy, 0.036);
     });
     const field = (x, yy, z) => { let d = 9; if (yy > y(-0.3)) { d = jacket(x, yy, z); if (vest) d = Math.min(d, vest(x, yy, z)); } if (yy < y(0.25)) d = Math.min(d, breech(x, yy, z)); if (yy < kn + 0.05) d = Math.min(d, sock(x, yy, z)); if (yy < 0.24) d = Math.min(d, shoe(x, yy, z)); return d; };
     let layer = 0; const garb = (f, lo, hi, h, color, paint, u, segs, m) => wear(() => shade(skin(f, lo, hi, h), field), painted(color, paint, u, { vertexColors: true, ...m }), segs, 'L' + layer++);
@@ -330,7 +336,7 @@ export class Fencer {
         c = mix(c, uA, edge(k-1.055)*(1.-arm)); gHgt -= .004*fold(k*uE.y-1.055*uE.y,.004)*(1.-arm);
         if (p.z<0.) { vec2 q = vec2(.5-p.x/.27, (k-.5)*uE.y/.125+.5); if (q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) c = mix(c, ${dress.print || 'uA'}, texture2D(uBack,q).a); }`, U, body4);
     if (vest) {
-      garb(vest, [-b.sw - 0.12, y(-0.2), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color || o.color, `
+      garb(vest, [-b.sw - 0.12, Math.min(y(-0.2), V0.low - 0.08), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color || o.color, `
         float ax = abs(p.x), k = (p.y-uE.x)/uE.y; ${V0.paint}`, U, trunk3, { roughness: V0.rough || 0.8 });
       // Boutons : ils vivent sur la cage
       for (const [bx, bk] of V0.buttons || []) { let z = 0.35; while (z > 0 && vest(bx, y(bk), z) > 0) z -= 0.002; const q = new THREE.SphereGeometry(0.0125, 16, 10).scale(1, 1, 0.55).translate(bx, y(bk), z + 0.002); wear(() => q, new THREE.MeshStandardMaterial({ color: V0.metal || o.trim, metalness: 0.5, roughness: 0.35 }), trunk3, 'b' + bx + bk); }
@@ -395,7 +401,7 @@ export class Fencer {
     return q.x.clone().lerp(goal, snap);
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -530,18 +536,27 @@ export class Fencer {
     to3(0.2, -0.5, -0.85, 0.93, Math.max(sweep, AR * 0.35)); to3(0.62, 0.05, -0.75, 0.8, Math.max(h * 0.45, S * 0.35, E * 0.6)); to3(0.7, -0.38, -0.6, 0.78, Q * 0.6); to3(0.3, -0.92, 0.25, 0.95, D);
     { const k = Math.max(G, T); if (k > 0) { const l = hipL.length(); g.lerp(hipL.normalize(), k).normalize(); gl = lerp(gl, l, k); } }
     if (Wi === 1) to3(0.33, 0.12 - 0.5 * Math.max(0, Math.sin(wt * 9)) * Math.exp(-wt * 0.7), 0.8, 0.52, C); else if (Wi === 2) to3(0.95, 0.12 + 0.06 * Math.sin(wt * 3), 0.3, 0.9, C); else to3(0.3, 0.95 + 0.05 * Math.sin(wt * 7 + 1) * Math.exp(-wt), 0.12, 0.88, C);
+    // Après le poing serré, le bras redescend le long du corps avant de reprendre la garde : jamais par-dessus l'épaule
+    if (Wi === 1) to3(0.62, -0.78, 0.05, 0.9, smooth(C / 0.22) * smooth((0.82 - C) / 0.3));
     g.multiplyScalar(gl); g.y += (0.05 * N - 0.025 * bounce * pep) * free; g.z += 0.04 * this.vz * free;
     const off = this.follow('back', g, 120 + 130 * sweep, 0.8, dt), ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize();
-    const [eL, wL, pL, nL] = bend(sL, sL.clone().addScaledVector(off, ol), R.up, R.fore, swivel(off, [2, -2.3, 2.5][Wi || 0], C));
+    // Le coude fait le tour de l'épaule sans jamais se presser : il ne passe pas d'un côté à l'autre en une image
+    const co = tourne(off, [2, -2.3, 2.5][Wi || 0], C); this.coude = this.coude === undefined ? co : this.coude + clamp(co - this.coude, -10 * dt, 10 * dt);
+    const [eL, wL, pL, nL] = bend(sL, sL.clone().addScaledVector(off, ol), R.up, R.fore, swivel(off, this.coude));
     this.sleeve('L', sL, eL, wL);
     // Main libre : [rotation de l'avant-bras, cassure du poignet] selon ce que fait le corps
     const g2 = [...this.way.wrist], to = (a, k) => { g2[0] = lerp(g2[0], a[0], k); g2[1] = lerp(g2[1], a[1], k); };
     to([-0.5, 0.15], Math.max(sweep, AR * 0.35)); to([0.5, 0.35], E); to([0.7, 0.1], Math.max(h, S) * 0.7); to([0.2, -0.15], D); to(HIP, Math.max(G, T)); to(Wi === 1 ? [-1.2, 0] : Wi === 2 ? [-1.1, 0.12] : [0.5, 0.2], C);
-    const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = thumbOf(fo, nL, w2[0], true), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
+    const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
     this.fist.visible = Wi === 1 && C > 0.35; this.palm.visible = !this.fist.visible; this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
+  }
+  /** La main libre tourne autour de l'avant-bras à vitesse humaine, même quand celui-ci passe à la verticale. */
+  pouce(fo, th, dt) {
+    if (this.th) { const p = this.th.addScaledVector(fo, -this.th.dot(fo)); if (p.lengthSq() > 0.05) { p.normalize(); const a = Math.atan2(p.clone().cross(th).dot(fo), p.dot(th)), m = 12 * dt; if (Math.abs(a) > m) th = p.clone().applyAxisAngle(fo, m * Math.sign(a)); } }
+    this.th = th.clone(); return th;
   }
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {

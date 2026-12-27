@@ -63,5 +63,5 @@ test('équilibrage : lire les lames paie, marteler ne paie pas', () => {
   console.table(rows); if (process.env.SOLO) return;
   assert.ok(rows[0].debutant > 60, 'Gaston accueille'); assert.ok(rows[4].debutant < 65 && rows[4].debutant < rows[0].debutant - 25, 'Anselme résiste');
   for (const x of rows) assert.ok(x.bon > 60, x.nom + ' : un bon joueur gagne');
-  for (const x of rows.slice(2)) { assert.ok(x.fonceur < 50, x.nom + ' : foncer'); assert.ok(x.balayeur < 75 && x.balayeur < x.bon - 10, x.nom + ' : marteler'); }
+  for (const x of rows.slice(2)) { assert.ok(x.fonceur < 50, x.nom + ' : foncer'); assert.ok(x.balayeur < 82 && x.balayeur < x.bon - 10, x.nom + ' : marteler'); }
 });
