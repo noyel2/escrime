@@ -5,6 +5,7 @@ import { SUITE2 } from './univers4.js';
 import { SUITE4 } from './univers6.js';
 import { SUITE5 } from './univers7.js';
 import { SUITE6 } from './univers8.js';
+import { SUITE7 } from './univers9.js';
 import { SUITE3 } from './univers5.js';
 import { fade, clouds } from './kit.js';
 import { rang } from './foule.js';
@@ -207,4 +208,4 @@ const fjord = { ...base, loin: '#7494b0', n: 'Fjord des Loups', graine: 41, nigh
   },
 };
 
-export const UNIVERS = { village, navire, ouest, venise, colisee, fjord, ...SUITE, mondial, ...SUITE2, ...SUITE3, ...SUITE4, ...SUITE5, ...SUITE6 };
+export const UNIVERS = { village, navire, ouest, venise, colisee, fjord, ...SUITE, mondial, ...SUITE2, ...SUITE3, ...SUITE4, ...SUITE5, ...SUITE6, ...SUITE7 };

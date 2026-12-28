@@ -17,7 +17,7 @@ const PIC = {
   jouer: svg('<path d="M4 20 19 4M20 20 5 4M4.500 15.500l4 4M19.500 15.500l-4 4"/>', line), classement: svg('<path d="M9 20V5h6v15M3 20v-9h6M15 13h6v7M2 20h20"/>', line), cadenas: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', line),
 };
 /** Les articles sont photographiés d'avance, tous sur une planche : la boutique s'ouvre d'un coup. */
-const vignette = (r, id) => { const y = Object.keys(RAYONS).filter((q) => q !== 'couleur').indexOf(r), x = RAYONS[r].findIndex((q) => q.id === id); return `background-position:${x / 15 * 100}% ${y / 3 * 100}%`; };
+const vignette = (r, id) => { const y = Object.keys(RAYONS).filter((q) => q !== 'couleur').indexOf(r), x = RAYONS[r].findIndex((q) => q.id === id); return `background-position:${x / 39 * 100}% ${y / 3 * 100}%`; };
 const qui = (id) => castOf(id) || bossOf(id), lieu = (id) => (HALLS[id] || UNIVERS[id]).n, etoiles = (n) => `<span class="etoiles" aria-label="Difficulté ${n} sur 6">${'★'.repeat(n)}<i>${'★'.repeat(6 - n)}</i></span>`;
 /** Les affiches des Légendes, elles aussi photographiées d'avance : elles s'affichent d'un coup, le monde arrive derrière. */
 const affiche = (id) => `background-position:${bossOf(id).vignette / (BOSS.length - 1) * 100}% 0`;

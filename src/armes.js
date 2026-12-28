@@ -2,40 +2,24 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cloth, vinyl } from './shapes.js';
 import { DAGUE } from './steel.js';
+import { metal, grille, manche, anneau, bille, lame, tresse, damas, FILS } from './etabli.js';
+import { SUITE } from './armes2.js';
 
 // Ce qui n'est pas une épée : une hache, un sabre courbe, un espadon, une lance. De vraies armes, à leur vraie taille.
 // Repère de la main : z le long de l'arme, la poignée en 0, la pointe en L ; y vers le pouce ; le tranchant regarde vers -y.
 const { sin, cos, PI, max, min, abs, sqrt } = Math;
 /** Où la main libre vient se poser sur le manche : [en garde, au plus près de l'autre, quand il frappe]. Sur un long manche, elle glisse. */
-export const PRISES = { hache: [-0.4, -0.12, -0.2], espadon: [-0.15, -0.105, -0.15], lance: [-0.44, -0.125, -0.3], baton: [-0.42, -0.13, -0.34], faux: [-0.5, -0.14, -0.36] };
+export const PRISES = { hache: [-0.4, -0.12, -0.2], espadon: [-0.15, -0.105, -0.15], lance: [-0.44, -0.125, -0.3], baton: [-0.42, -0.13, -0.34], faux: [-0.5, -0.14, -0.36], massue: [-0.3, -0.125, -0.2] };
 /** Ce qui dépasse derrière la main : assez pour deux mains, trop peu pour rentrer dans le ventre. */
-export const TALONS = { hache: 0.55, espadon: 0.29, lance: 0.6, baton: 0.6, faux: 0.64 };
-export const LONGUEURS = { hache: 0.86, cimeterre: 0.98, espadon: 1.2, lance: 1.52, baton: 1.04, faux: 1.24 };
+export const TALONS = { hache: 0.55, espadon: 0.29, lance: 0.6, baton: 0.6, faux: 0.64, massue: 0.4 };
+export const LONGUEURS = { hache: 0.86, cimeterre: 0.98, espadon: 1.2, lance: 1.52, baton: 1.04, faux: 1.24, massue: 0.98, xiphos: 0.76, urumi: 1.36, lune: 1.06, soleil: 1.06 };
 /** Le milieu du bâton de feu : il tourne autour, et ses deux bouts s'échangent sans que rien ne se voie. */
 export const CENTRE = (LONGUEURS.baton - TALONS.baton) / 2;
-/** Le tranchant de chaque grande arme, point par point : c'est lui qui s'allume, jamais le manche. */
-export const FILS = {};
-const metal = (c, r = 0.26, m = 0.72) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, side: THREE.DoubleSide, envMapIntensity: 2 });
-function grille(f, n, m) { const g = new THREE.PlaneGeometry(1, 1, n, m), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...f(max(0, min(1, p.getX(i) + 0.5)), max(0, min(1, 0.5 - p.getY(i))))); g.computeVertexNormals(); return g; }
-/** Un manche, une poignée : le long de z, de a à b, épais de r0 puis r1. */
-const manche = (a, b, r0, r1 = r0, n = 14, plat = 1) => new THREE.CylinderGeometry(r1, r0, b - a, n, max(2, Math.round((b - a) / 0.05))).rotateX(PI / 2).scale(plat, 1, 1).translate(0, 0, (a + b) / 2);
-const anneau = (r, t, z, sx = 1) => new THREE.TorusGeometry(r, t, 8, 30).scale(sx, 1, 1).translate(0, 0, z), bille = (r, x, y, z, s = [1, 1, 1]) => new THREE.SphereGeometry(r, 18, 12).scale(...s).translate(x, y, z);
-/** Les deux faces d'une lame : p(t) → [z, y du dos, y du tranchant, épaisseur] ; v court du dos au tranchant, `plat` : où commence le biseau. */
-function lame(p, n, coupe) { const l = []; for (const s of [-1, 1]) for (let i = 1; i < coupe.length; i++) { const [v0, e0] = coupe[i - 1], [v1, e1] = coupe[i]; l.push(grille((u, v) => { const [z, a, b, e] = p(v), q = v0 + (v1 - v0) * u, k = e0 + (e1 - e0) * u; return [s * e * k, a + (b - a) * q, z]; }, 1, n)); } return mergeGeometries(l); }
-const tresse = (a, b, r, n, t = 0.0022, plat = 1) => { const l = []; for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3(Array.from({ length: n * 8 + 1 }, (_, i) => { const q = i / (n * 8), w = s * q * n * PI * 2; return new THREE.Vector3(sin(w) * r * plat, cos(w) * r, a + (b - a) * q); })); l.push(new THREE.TubeGeometry(c, n * 14, t, 5)); } return mergeGeometries(l); };
-
+export { FILS } from './etabli.js';
 /** La cambrure du sabre à la distance z de la main : droit au départ, la pointe revient dans l'axe. */
 const courbe = (z, L) => { const t = max(0, min(1, (z - 0.088) / (L - 0.088))); return -0.115 * sin(PI * t ** 1.42) ** 1.12; };
 /** De combien la lame s'écarte de l'axe de la main, à la distance z : ce que la lumière doit suivre. */
 export const cambre = (K, z, L) => (K === 'cimeterre' ? courbe(z, L) : 0);
-/** L'acier de Damas : des veines d'eau prises dans le métal, dessinées au calcul, nettes de tout près. */
-function damas(m) {
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDa;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDa = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDa;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec2 q = vec2(vDa.z*26., vDa.y*95.); q += .55*vec2(sin(q.y*1.3+q.x*.7), sin(q.x*1.9)); q += .35*vec2(sin(q.y*2.7-q.x), sin(q.x*3.1+q.y)); float w = q.y*2.1+1.4*sin(q.x*1.15), a = abs(fract(w)-.5)*2., f = fwidth(w)*2.; float v = smoothstep(.42-f,.62+f,a); diffuseColor.rgb *= mix(vec3(.36,.43,.52), vec3(1.05), mix(v,.5,clamp(f-.5,0.,1.))); }');
-  }; m.customProgramCacheKey = () => 'damas'; return m;
-}
-
 const FORGE = {
   hache(L, o) {
     // Une grande hache de guerre à deux fers : acier noir veiné, larges tranchants polis, entrelacs d'or, manche ferré long comme une jambe
@@ -127,6 +111,7 @@ const FORGE = {
     return [[fins([...axe, ...epines]), bois], [fins([...G.bandes(0.13, 0.82, 100, 6), ...Q.bandes(0.13, 0.7, 40, 3)]), acier], [fins([...G.bandes(0, 0.13, 100, 2), G.dos(), ...Q.bandes(0, 0.13, 40, 1), Q.dos()]), sombre], [fins([...G.bandes(0.82, 1, 100, 2), ...Q.bandes(0.7, 1, 40, 2)]), fil],
       [fins([...ors, ...trous, ...col, anneau(0.0235, 0.0046, Z - 0.155), anneau(0.0195, 0.0036, 0.115), anneau(0.0195, 0.0036, -0.115), anneau(0.0195, 0.0036, -0.4), anneau(0.0195, 0.0036, -0.575), bille(0.0265, 0, 0, -0.605, [1, 1, 1.1]), new THREE.ConeGeometry(0.0135, 0.05, 14).rotateX(-PI / 2).translate(0, 0, -0.645), tresse(-0.11, 0.11, 0.0205, 5, 0.0015), tresse(-0.57, -0.405, 0.0205, 4, 0.0015)]), or], [fins([manche(-0.11, 0.11, 0.0198, 0.0198, 18), manche(-0.57, -0.405, 0.0198, 0.0198, 18), ]), cuir], [fins(bijoux), j], [fins([...rub, bille(0.018, 0, 0.026, Z - 0.17, [1.5, 0.9, 0.9])]), ruban]];
   },
+  ...SUITE,
 };
 /** La main gauche de la duelliste : une dague à voile, coquille ciselée qui couvre les doigts, deux longs quillons pour prendre le fer. */
 export function dague(o = {}) {

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
+import { aspis, Fouet } from './armes2.js';
 import { FILS, forger, grande, PRISES, LONGUEURS, TALONS, cambre, CENTRE, dague, flammes, fourreau, heron } from './armes.js';
 import { coiffe, PARURES } from './coiffes.js';
 import { Etoffe } from './etoffe.js';
@@ -167,6 +168,11 @@ function makeHead(o) {
 // ---------------------------------------------------------------- Masque
 /** Motif peint sur le treillis : chaque tireur a le sien. t : teinte du motif, q : position sur la face. */
 const PAINT = {
+  kumadori: 'for (int i=0;i<3;i++) { float kn = float(i); float kc = p.y-.062+kn*.05+(.018+.016*kn)*sin((ax-.03)*26.)-ax*(.62-.5*kn); float kw = (.0145-.0024*kn)*smoothstep(.012,.03,ax)*(1.-smoothstep(.06,.128-.012*kn,ax)*.85); t = max(t, 1.-edge(abs(kc)-kw)); } t = max(t, (1.-edge(ax-.0085*(1.-smoothstep(.03,.1,p.y))))*step(.012,p.y)*step(p.y,.1)); vec2 kv2 = vec2(ax-.03,p.y+.108); t = max(t, (1.-edge(abs(length(kv2)-.024)-.0055*(1.-smoothstep(-.004,.024,kv2.y))))*step(kv2.y,.012)); float ko = length(vec2(ax-.052,(p.y-.034)*1.9))-.02; c = mix(c, vec3(.012,.012,.016), line(ko,.0042)); c = mix(c, vec3(.012,.012,.016), 1.-edge(length(vec2(ax-.05,p.y-.034))-.0072));',
+  corinthe: 'vec2 ce = vec2(ax-.055,p.y-.028-.16*(ax-.055)); float cl = length(vec2(ce.x,ce.y*1.9))-.036; float cs = max(ax-.0115-.02*smoothstep(-.05,-.16,p.y),p.y+.028); float cn = max(cl,-(ax-.0125)); float co2 = min(cn,cs); t = max(t, edge(co2)); c = mix(c, vec3(.012,.016,.03), 1.-edge(co2)); c = mix(c, vec3(.95,.72,.32), line(co2-.0055,.0032)); c = mix(c, vec3(.95,.72,.32), line(p.y-.082-.5*(ax-.05)*(.05-ax)*8.,.0036)*step(.012,ax)*step(ax,.115)); vec2 cv5 = vec2(ax-.092,p.y+.055); float cr5 = length(cv5), ca5 = atan(cv5.x,cv5.y); c = mix(c, vec3(.95,.72,.32), (1.-edge(abs(cr5-.004-.0032*(ca5+3.1416))-.0024))*step(cr5,.026)); c = mix(c, vec3(.95,.72,.32), (1.-edge(length(vec2(ax-.04-.024*floor((ax-.028)/.024),p.y-.118))-.0042))*step(.028,ax)*step(ax,.1));',
+  paon: 'vec2 pq = vec2(p.x,p.y+.012); float pa = atan(pq.x,pq.y); for (int i=0;i<5;i++) { float pn = (float(i)-2.)*.52; vec2 pp = vec2(pq.x*cos(pn)-pq.y*sin(pn),pq.x*sin(pn)+pq.y*cos(pn))-vec2(0.,.083); float pe = length(vec2(pp.x*1.25,pp.y*.86)); t = max(t, line(pe-.0225,.0032)); c = mix(c, vec3(.0,.24,.26), 1.-edge(pe-.0165)); c = mix(c, vec3(.03,.02,.2), 1.-edge(length(pp-vec2(0.,.002))-.0088)); t = max(t, line(pp.x,.002)*step(pp.y,-.024)*step(-.066,pp.y)); } float pb = length(vec2(p.x,p.y+.026)); t = max(t, 1.-edge(pb-.0145)); t = max(t, line(pb-.0205,.0026)); for (int i=0;i<3;i++) t = max(t, 1.-edge(length(vec2(ax-.022-float(i)*.02,p.y+.062-float(i)*.009))-.0052+.0008*float(i))); t = max(t, (1.-edge(abs(p.x)*1.7+abs(p.y+.082)*.9-.0145)));',
+  croissant: 'vec2 cr1 = vec2(p.x+.006,p.y-.012); float c1 = length(cr1)-.078, c2 = length(cr1-vec2(.034,.012))-.062; t = max(t, (1.-edge(c1))*edge(c2)); for (int i=0;i<4;i++) { float cn = float(i); vec2 cs = i==0?vec2(.036,.024):i==1?vec2(.062,-.026):i==2?vec2(.03,-.046):vec2(.083,.03); vec2 cq = vec2(p.x,p.y)-cs; float ca = atan(cq.x,cq.y), cf = abs(fract(ca*.63662+.5)-.5)*2.; t = max(t, 1.-edge(length(cq)-mix(.0088,.0215-.004*cn,cf*cf))); } float cb = p.y+.104-.9*p.x*p.x*8.; t = max(t, line(cb,.0026)*step(ax,.06));',
+  astre: 'vec2 aq = vec2(p.x,p.y-.008); float ar3 = length(aq), at3 = atan(aq.x,aq.y); t = max(t, 1.-edge(ar3-.036)); t = max(t, line(ar3-.0445,.0028)); float af3 = abs(fract(at3*1.27324+.5)-.5)*2.; t = max(t, (1.-edge(ar3-mix(.05,.108,pow(1.-af3,1.7))))*edge(ar3-.0505)); float aw = at3+.3927+.11*sin((ar3-.05)*90.), ag = abs(fract(aw*1.27324+.5)-.5)*2.; t = max(t, (1.-edge(ar3-mix(.04,.096,1.-ag*2.4)))*edge(ar3-.0505)); c = mix(c, c*1.0, 0.);',
   oeillet: 'vec2 oq = vec2(p.x,p.y-.024); float oa = atan(oq.x,oq.y), or2 = length(oq); for (int i=0;i<3;i++) { float on = float(i), rr = .066-on*.021, op = abs(fract(oa*.7958*(1.+.25*on)+on*.31)-.5)*2.; float oe = or2-rr*(.72+.28*sqrt(max(0.,1.-op*op)))-.0016*sin(oa*(46.-on*8.)); t = max(t, line(oe,.0042)); if (i==0) t = max(t, (1.-edge(oe+.004))*.42); if (i==2) t = max(t, 1.-edge(oe+.006)); } t = max(t, line(p.x+.007*sin(p.y*34.),.0042)*step(-.12,p.y)*step(p.y,-.04)); vec2 ol = vec2(ax-.026,p.y+.082-ax*.5); t = max(t, 1.-edge(length(vec2(ol.x*.55,ol.y*1.55))-.0125));',
   koru: 'vec2 kv = vec2(ax-.047,p.y-.034); float kr = length(kv), ka2 = atan(kv.y,kv.x)/6.2832; float ks = kr-.0085-.0125*fract(ka2+.18)-.0125*floor((kr-.0085)/.0125-fract(ka2+.18)+.5); t = max(t, line(ks,.0038)*step(kr,.043)); t = max(t, 1.-edge(kr-.0075)); t = max(t, line(ax-.0085,.0042)*step(-.03,p.y)*step(p.y,.098)); float kz = abs(fract(ax*26.)-.5)/26.; for (int i=0;i<3;i++) { float kn = float(i); t = max(t, line(p.y+.052+kn*.0165-kz*1.2+ax*.12,.0036)*step(ax,.078-kn*.012)); } t = max(t, (1.-edge(abs(fract(p.y*34.)-.5)/34.-.0062))*(1.-edge(abs(ax-.108)-.008+.4*abs(fract(p.y*34.)-.5)/34.))*step(-.05,p.y));',
   rouage: 'vec2 rq = vec2(p.x,p.y-.018); float rr = length(rq), ra = atan(rq.x,rq.y); float rd = smoothstep(-.22,.22,cos(ra*12.)); t = max(t, (1.-edge(rr-.074-.013*rd))*edge(rr-.06)); t = max(t, (1.-edge(rr-.021))*edge(rr-.0095)); float rb = abs(mod(ra+.5236,1.0472)-.5236)*rr; t = max(t, (1.-edge(rb-.0042))*step(.018,rr)*step(rr,.062)); vec2 r2 = vec2(p.x-.058,p.y+.078); float rr2 = length(r2), rd2 = smoothstep(-.25,.25,cos(atan(r2.x,r2.y)*9.)); t = max(t, (1.-edge(rr2-.024-.008*rd2))*edge(rr2-.0135));',
@@ -285,6 +291,8 @@ function rig(b) {
 /** Les coupes de veste : de grands aplats nets, comme de vrais panneaux de tissu. */
 const CUTS = {
   uni: '',
+  // Les bras tatoués du lutteur : des vagues en écailles, deux fleurs, un bord franc sous le coude
+  irezumi: 'float zi = step(al,uD.z+uD.w*.42+.008*sin(atan(p.z,p.y-uD.y)*5.)); vec2 si = vec2(atan(p.z,p.y-uD.y)*2.2,al*21.); si.x += .5*mod(floor(si.y),2.); float ei = length((fract(si)-vec2(.5,1.))*vec2(1.,.62)); float oi = min(min(abs(ei-.6),abs(ei-.42)),abs(ei-.24)); vec3 ti = mix(vec3(.016,.034,.12), vec3(.5,.52,.5), 1.-smoothstep(.022,.05,oi)); ti = mix(ti, vec3(.5,.03,.05), line(al-uD.z*.62,.02)); ti = mix(ti, vec3(.7,.42,.1), line(abs(al-uD.z*.62)-.024,.0032)); c = mix(c, ti, arm*zi*.92);',
   // Le blanc du haut niveau : un liseré, trois couleurs à l'épaule, une étoile d'or sur le cœur
   champion: 'float lz = ax-uE.z*.8-(k-.4)*(k-.4)*.07; c = mix(c, uB, line(lz,.0028)*(1.-arm)*step(k,.74)); float ab = al-uD.z*.52; c = mix(c, uA, arm*line(ab+.026,.012)); c = mix(c, vec3(.55,.03,.05), arm*line(ab-.026,.012)); c = mix(c, uB, arm*line(abs(ab)-.045,.0024)); vec2 es = vec2(p.x-.078, (k-.735)*uE.y); float eg = atan(es.x,es.y), er = length(es)*cos(mod(eg+.6283,1.2566)-.6283); c = mix(c, uB, (1.-edge(er-.0145))*front*(1.-arm)); c = mix(c, uB, line(hem-.03,.0028)*(1.-arm));',
   ceinture: 'c = mix(c, uA, line(p.y-uE.x-uE.y*.17,.032)*(1.-arm)); c = mix(c, uB, line(abs(p.y-uE.x-uE.y*.17)-.038,.004)*(1.-arm)); c = mix(c, uA, arm*line(al-uD.z*.75,.022)); c = mix(c, uB, arm*line(abs(al-uD.z*.75)-.029,.0035));',
@@ -328,7 +336,7 @@ function lameDePatin() {
 const LAME = 0.036, GL0 = { A: 0, c: 0, n: 0, D: 0, stop: 0 };
 export class Fencer {
   constructor(o) {
-    this.o = o; this.root = new THREE.Group(); const b = o.build, R = this.R = rig(b), root = this.root;
+    this.o = o; this.root = new THREE.Group(); this.mx = o.miroir ? -1 : 1; this.root.scale.x = this.mx; const b = o.build, R = this.R = rig(b), root = this.root;
     Object.assign(this, { lunge: 0, wind: 0, hurt: 0, stun: 0, parry: 0, side: -1, step: 0, cheer: 0, beat: 1, stand: 0, reach: 1, salute: 0, vz: 0, seed: Math.random() * 9, arm: 0, fleche: 0, sag: 0, coil: 0, brace: 0, open: 0, win: 0, winT: 0, steel: 0, bow: [0, 0, 0], full: 0, tired: 0, dL: 0, pvz: 0, pL: 0, way: { ...WAY, ...o.way }, s: 0, base: 0, fwd: 0, pep: 1 }); this.rest0();
     this.target = V(0, 1.2, 2.5);
     this.face = 0; this.springs = Object.fromEntries(Object.entries({ lean: [170, 10], yaw: [190, 10], nod: [240, 10], tilt: [230, 8], hop: [120, 9], sink: [260, 17] }).map(([n, [k, d]]) => [n, { x: 0, v: 0, k, d }]));
@@ -417,12 +425,12 @@ export class Fencer {
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
     this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), -1), wp = this.weapon = epee(o.color, o.sword); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
-    this.handL = new THREE.Group(); const nue = () => (wp.prise ? cloth(dress.glove || CREAM) : vinyl(o.skin)); this.palm = openHand(nue(), 1); this.fist = fist(nue(), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true; this.deux = 0; this.outil = wp.prise || bare ? null : o.sword?.dague ? dague(o.sword.dague) : o.sword?.kind === 'canne' ? fourreau(wp.L, o.sword) : null; if (this.outil) this.canne = !o.sword.dague; if (wp.prise || this.outil) { this.prise = glove(cloth(dress.glove || CREAM), 1); this.prise.castShadow = true; this.prise.visible = false; this.handL.add(this.prise); }
+    this.handL = new THREE.Group(); const nue = () => (wp.prise ? cloth(dress.glove || CREAM) : vinyl(o.skin)); this.palm = openHand(nue(), 1); this.fist = fist(nue(), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true; this.deux = 0; this.outil = wp.prise || bare ? null : o.sword?.aspis ? aspis(o.sword.aspis) : o.sword?.dague ? dague(o.sword.dague) : o.sword?.kind === 'canne' ? fourreau(wp.L, o.sword) : null; if (this.outil) { this.canne = !o.sword.dague && !o.sword.aspis; this.bouclier = !!o.sword.aspis; } if (o.sword?.kind === 'urumi' && !bare) { this.fouet = new Fouet({ L: wp.L, blade: o.sword.blade }); root.add(this.fouet.mesh); } if (wp.prise || this.outil) { this.prise = glove(cloth(dress.glove || CREAM), 1); this.prise.castShadow = true; this.prise.visible = false; this.handL.add(this.prise); }
     // Crispin du gant, aligné sur l'avant-bras
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
-    root.add(this.handR, this.handL, this.cuff); if (this.canne) root.add(this.outil); else if (this.outil) { this.outil.scale.setScalar(1 / hs); this.handL.add(this.outil); } this.etoffes = []; if (list || bare) return; if (o.dress?.patin) { this.lames = { R: lameDePatin(), L: lameDePatin() }; root.add(this.lames.R, this.lames.L); } if (o.tient) root.add(this.lampe = fanal());
+    root.add(this.handR, this.handL, this.cuff); if (this.canne || this.bouclier) root.add(this.outil); else if (this.outil) { this.outil.scale.setScalar(1 / hs); this.handL.add(this.outil); } this.etoffes = []; if (list || bare) return; if (o.dress?.patin) { this.lames = { R: lameDePatin(), L: lameDePatin() }; root.add(this.lames.R, this.lames.L); } if (o.tient) root.add(this.lampe = fanal());
     // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
     if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
@@ -475,7 +483,7 @@ export class Fencer {
     if (!main && h.parent === this.head && this.pose1 < 1) { this.pose1 = Math.min(1, this.pose1 + dt * 5); const k = this.pose1 >= 1 ? 1 : 1 - Math.exp(-16 * dt); h.position.multiplyScalar(1 - k); h.quaternion.slerp(new THREE.Quaternion(), k); h.scale.lerp(V(1, 1, 1), k); }
   }
   /** Oublie tout élan : la prochaine pose est immédiate. */
-  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.pole = null; this.deux = undefined; this.glisse2 = undefined; this.four = 0; this.tientF = 0; this.fourPos = undefined; this.range = undefined; this.dagO = 0; this.dagP = null; this.dagK = 0; this.vire = 0; if (this.weapon?.feux) { this.weapon.rotation.y = this.weapon.position.x = 0; } this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
+  rest0() { this.acte = this.jq = null; this.jw = 0; if (this.coiffe) { this.head.add(this.coiffe); this.coiffe.position.set(0, 0, 0); this.coiffe.quaternion.identity(); this.coiffe.scale.set(1, 1, 1); this.nu = false; this.pose1 = 1; } this.air0 = null; for (const e of this.etoffes || []) e.reset(); this.aimed = this.pass = this.shownR = null; this.held = false; this.soft = {}; this.wrist = null; this.coude = undefined; this.pole = null; this.deux = undefined; this.glisse2 = undefined; this.four = 0; this.tientF = 0; this.fourPos = undefined; this.range = undefined; this.couvert = undefined; this.bN = null; this.fou = null; if (this.fouet) this.fouet.neuf = true; this.dagO = 0; this.dagP = null; this.dagK = 0; this.vire = 0; if (this.weapon?.feux) { this.weapon.rotation.y = this.weapon.position.x = 0; } this.th = null; this.kick0 = null; this.feet = { R: { s: NaN }, L: { s: NaN } }; this.vz = 0; }
   /** Appuis : un pied posé ne glisse pas ; il repart quand le corps l'a quitté, le pied de tête d'abord. */
   plant(dt) {
     const { base: s, fwd, lunge: L, fleche: F, feet, vz } = this, up = Math.max(this.stand, this.salute), b = this.o.build;
@@ -535,20 +543,20 @@ export class Fencer {
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
     const hl = this.lames ? LAME : 0, an = 0.085 + hl, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
-    const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ec = (w.ecart || 0) * (1 - 0.6 * L), ar = V(lerp(-0.07 - ec, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 + ec - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls);
+    const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ec = (w.ecart || 0) * (1 - 0.6 * L), ar = V(lerp(-0.07 - ec, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 + ec - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls); { const k = this.leve1 = Math.max(this.shiko || 0, (J.shiko || 0) * jw); if (k > 0.001) { const e = this.cote1 = (J.shiko || 0) * jw > 0.001 ? J.shikoS || 1 : this.shikoS || 1, g = e < 0 ? ar : al, o = e < 0 ? al : ar; g.x += e * 0.44 * k; g.y += 0.62 * k; g.z += (0.08 - g.z) * 0.6 * k; o.x += e * 0.1 * k; } }
 
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
     const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - 0.61 - w.wide - 0.78 * L) * 0.16;
     const hipGoal = V(0.045 * gl.c * gl.A + 0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
       low + hl - gl.A * (0.055 - 0.022 * Math.cos(2 * gl.ph || 0)) - 0.07 * gl.stop + sp.sink.x + (bounce * 0.026 * pep) * free + 0.004 * breathe * T + 0.012 * (swingR + swingL) * rest - 0.05 * D - (J.bas + lg * 0.25) * jw,
       (0.02 + (this.weapon.prise ? 0.07 : 0) + 0.36 * L * (1 - 0.2 * F) - 0.1 * W + 0.42 * (mid + 0.02 - 0.37 * L) - 0.075 * back * (1 - L) - 0.05 * Q - w.lean * 0.12 + 0.05 * sway * free * pep - 0.12 * h - 0.06 * S - 0.045 * Y - 0.07 * N + 0.09 * E) * (1 - up) + 0.45 * mid * up - 0.2 * J.lean * jw);
-    const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
+    { const k = this.leve1; hipGoal.x -= (this.cote1 || 1) * 0.13 * k; hipGoal.y -= 0.03 * k; } const fast = act > 0.05, hip = this.follow('hip', hipGoal, fast ? 900 : 420, 0.82, dt, clamp(L * 1.6 - 0.6, 0, 1)); hip.y += sp.hop.x;
     // À deux mains, on ne se tient pas de profil : la poitrine fait face, les deux épaules viennent devant, et le buste suit les mains
     const prise = this.weapon.prise, car = prise ? (1 - T) * (1 - G) * (1 - C) : 0; if (prise) { const h1 = this.steel > 0 && this.sword ? this.sword.h : hip, a0 = Math.atan2(h1.x - hip.x, Math.max(0.3, h1.z - hip.z)), a = clamp(a0 * (a0 < 0 ? 0.75 : 0.6) - 0.06, -0.5, 0.42) + 0.12 * AR + (w.face || 0) * (1 - 0.5 * AR); this.face = lerp(this.face ?? a, a, 1 - Math.exp(-13 * dt)); }
     const stepTwist = clamp((rs - ls - 0.61 - w.wide - 0.78 * L) * 0.35, -0.2, 0.2);
     const yaw0 = lerp(0.74 + w.turn + 0.16 * L - 0.12 * W + 0.05 * sway * free + stepTwist * 0.6, 0.12, T) * (1 - 0.6 * G * rest) + sp.yaw.x * 0.5 + 0.36 * sd * Q - 0.12 * B * S + 0.08 * N - 0.22 * E * sd + J.yaw * jw - gl.A * (0.3 + 0.16 * gl.c) + 0.42 * gl.stop, gk = this.gk = lerp(this.gk || 0, this.gauche || 0, 1 - Math.exp(-(this.serie ? 17 : 11) * dt)), yaw = lerp(lerp(yaw0, 0.3 + this.face * 0.55, car), -0.5, gk);
     const lean = (0.05 + w.lean * (1 - 0.6 * L) + 0.13 * L - 0.1 * go * (1 - L) - 0.13 * back + 0.34 * F * L - 0.07 * W - 0.42 * h - 0.24 * S + 0.05 * this.vz + 0.02 * bounce * pep * free + 0.05 * Y - 0.09 * N + 0.24 * E - 0.24 * roar + 0.16 * pump) * (1 - up) - 0.02 * T + 0.32 * D + sp.lean.x + J.lean * jw + gl.A * (0.15 * Math.max(0, gl.D) - 0.1 * Math.min(0, gl.D)) - 0.16 * gl.stop;
-    const roll = (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw - 0.05 * gl.c * gl.A;
+    const roll = this.leve1 * (this.cote1 || 1) * 0.3 + (0.15 * sd * Q + 0.13 * sd * E + 0.02 * sway * free) * rest + sp.tilt.x * 0.12 + J.roll * jw - 0.05 * gl.c * gl.A;
     // Colonne : bassin, ventre, cage. Chaque étage prend sa part de l'inclinaison et de la torsion, le haut arrive en dernier
     const curl = (w.curl * (1 - 0.7 * L) + 0.12 * Y + 0.16 * N + 0.3 * h + 0.14 * S + 0.1 * W + 0.3 * E + 0.3 * D - 0.16 * C - 0.1 * go) * (1 - up * (1 - D)) + 0.03 * bounce * pep * free + J.lean * 0.45 * jw, twist = 0.22 * sd * Q - 0.16 * E * sd + sp.yaw.x * 0.5 + 0.14 * AR - 0.06 * W + 0.03 * Math.sin(time * 1.7 + this.seed * 2) * free + 0.2 * gl.c * gl.A - 0.4 * gl.stop;
     const turn = (rx, ry, rz) => new THREE.Matrix4().makeRotationX(rx).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')));
@@ -581,16 +589,16 @@ export class Fencer {
   }
   /** Le corps tel qu'il est affiché, pour la simulation : x vers la droite de l'écran. */
   /** Où est vraiment la main qui tient l'arme, dans le repère du duel : celle de la rapière, ou celle de la dague. */
-  tient(g) { const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, m = g ? this.handL : this.handR, d = V(0, 0, 1).applyQuaternion(m.quaternion), p = m.position, sh = g ? this.now.SH.L : this.now.sh; return { h: [s * p.x, p.y, z0 - s * p.z], d: [s * d.x, d.y, -s * d.z], sh: [s * sh.x, sh.y, z0 - s * sh.z] }; }
+  tient(g) { const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, m = g ? this.handL : this.handR, d = V(0, 0, 1).applyQuaternion(m.quaternion), p = m.position, sh = g ? this.now.SH.L : this.now.sh; const mx = this.mx; return { h: [mx * s * p.x, p.y, z0 - s * p.z], d: [mx * s * d.x, d.y, -s * d.z], sh: [mx * s * sh.x, sh.y, z0 - s * sh.z] }; }
   body(gauche) {
-    const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, at = (v) => [s * v.x, v.y, z0 - s * v.z];
+    const { R, o } = this, b = o.build, { K, hip, waist, neck, sh } = this.now, s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, mx = this.mx, at = (v) => [mx * s * v.x, v.y, z0 - s * v.z];
     const kn = V().setFromMatrixPosition(this.bones[7].matrix), hp = V().setFromMatrixPosition(this.bones[6].matrix), hd = this.head.position, r = b.cw * 0.92, el = V().setFromMatrixPosition(this.bones[3].matrix), po = this.handR.position;
     return { sh: at(gauche ? this.now.SH.L : sh), arm: (R.up + R.fore) * 0.985 + 0.045, bras: this.shownR && [at(po.clone().lerp(el, 0.22)), at(el)], parts: [['corps', at(hip), at(neck.clone().lerp(waist, 0.22)), r], ['tete', at(hd), at(hd.clone().add(V(0, 0.03, 0))), 0.172 * b.head], ['jambe', at(hp), at(kn), b.thigh * 0.95]] };
   }
   /** Reçoit l'épée simulée et la traduit dans le repère du tireur. */
   wield(w, gauche) {
-    const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, h = V(s * w.h[0], w.h[1], s * (z0 - w.h[2])), t = V(s * w.t[0], w.t[1], s * (z0 - w.t[2])), d = t.sub(h), l = d.length(); d.normalize();
-    const q = new THREE.Quaternion().setFromUnitVectors(Z, d).invert(), f = V(s * w.flex[0], w.flex[1], -s * w.flex[2]).applyQuaternion(q), squash = Math.max(0, w.L - l);
+    const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, mx = this.mx * s, h = V(mx * w.h[0], w.h[1], s * (z0 - w.h[2])), t = V(mx * w.t[0], w.t[1], s * (z0 - w.t[2])), d = t.sub(h), l = d.length(); d.normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(Z, d).invert(), f = V(mx * w.flex[0], w.flex[1], -s * w.flex[2]).applyQuaternion(q), squash = Math.max(0, w.L - l);
     const k = this.weapon.prise ? 0.3 : 1; this.sword = { h, d, squash: squash * k, up: (0.637 * Math.sqrt(squash * w.L) + f.y) * k, side: f.x * k }; this.dagS = null; if (gauche) { this.dagS = this.sword; this.sword = null; }
   }
   /** La simulation va reposer l'épée ailleurs : la main part d'où on la voit, et la rejoint. */
@@ -652,7 +660,7 @@ export class Fencer {
     g.multiplyScalar(gl); g.y += (0.05 * N - 0.025 * bounce * pep) * free; g.z += 0.04 * this.vz * free;
     const off = this.follow('back', g, 130 + 120 * Math.max(sweep, hit), 0.8, dt).clone(); let ol = clamp(off.length(), 0.3 * U, 0.97 * U); off.normalize(); const wpn = this.weapon;
     // Une arme à deux mains : la main libre est sur le manche, à la place que `deuxMains` lui a gardée
-    let mainG = null; if (wpn.prise && this.deux > 0.001) { const q = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handR.quaternion); mainG = { p: this.handR.position.clone().addScaledVector(q, this.glisse2), q, k: smooth(this.deux) }; } else if (this.outil) mainG = this.seconde(sL, hand, point, J, jw, dt);
+    let mainG = null; if (wpn.prise && this.deux > 0.001) { const q = new THREE.Vector3(0, 0, 1).applyQuaternion(this.handR.quaternion); mainG = { p: this.handR.position.clone().addScaledVector(q, this.glisse2), q, k: smooth(this.deux) }; } else if (this.outil) { mainG = this.seconde(sL, hand, point, J, jw, dt); if (this.bouclier) { const e = V(0.75, -0.4, -0.3); mainG.q = mainG.p.clone().sub(sL).normalize().lerp(e.negate(), 0.35).normalize(); } }
     // Le coude fait le tour de l'épaule sans jamais se presser : il ne passe pas d'un côté à l'autre en une image
     const vers = (po, ref) => { const a0 = swivel(off, 0); po.addScaledVector(off, -po.dot(off)); const an = Math.atan2(a0.clone().cross(po).dot(off), a0.dot(po)); return an + Math.round((ref - an) / 6.2832) * 6.2832; };      // l'angle qui met le coude de ce côté
     let co = tourne(off, [2, -2.3, 2.5][Wi || 0], C); { const k = Math.max(T, G, C, D); if (k < 1) co = lerp(vers(pa, this.coude ?? co), co + Math.round(((this.coude ?? co) - co) / 6.2832) * 6.2832, k); }
@@ -668,10 +676,10 @@ export class Fencer {
     if (J.wL) to(J.W || [0.4, -0.1], (J.W ? J.wW : J.wL) * jw);
     const w2 = this.wrist = this.wrist ? this.wrist.map((v, q) => lerp(v, g2[q], 1 - Math.exp(-14 * dt))) : g2, fo = wL.clone().sub(eL).normalize(), th = this.pouce(fo, thumbOf(fo, nL, w2[0], true), dt), palm = fo.clone().cross(th), axis = fo.clone().multiplyScalar(Math.cos(w2[1])).addScaledVector(palm, -Math.sin(w2[1])).normalize();
     this.handL.position.copy(wL).addScaledVector(fo, 0.004); this.handL.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(th, axis.clone().negate(), axis.clone().cross(th)));
-    if (this.outil && !this.canne) { const k = mainG.k, q = J.Q && J.wQ * jw > 0.01 ? V(...J.Q).normalize() : th.clone().multiplyScalar(0.75).addScaledVector(fo, 0.45).normalize(); mainG.q.lerp(q, 1 - k).normalize(); mainG.k = 1; }
+    if (this.bouclier) { mainG.k = 1; mainG.q.copy(fo); } else if (this.outil && !this.canne) { const k = mainG.k, q = J.Q && J.wQ * jw > 0.01 ? V(...J.Q).normalize() : th.clone().multiplyScalar(0.75).addScaledVector(fo, 0.45).normalize(); mainG.q.lerp(q, 1 - k).normalize(); mainG.k = 1; }
     if (mainG) { const up = th.clone().addScaledVector(mainG.q, -th.dot(mainG.q)); if (up.lengthSq() < 0.02) up.set(0, 1, 0).addScaledVector(mainG.q, -mainG.q.y); up.normalize(); const Q1 = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(mainG.q), up, mainG.q)); this.handL.quaternion.slerp(Q1, mainG.k); this.handL.position.addScaledVector(mainG.q, 0.045 * mainG.k); }
     { const w = this.tranche || 0; this.tranche0 = lerp(this.tranche0 || 0, w, 1 - Math.exp(-15 * dt)); wpn.rotation.z = wpn.prise || o.sword?.kind === 'cimeterre' ? this.tranche0 : 0; wpn.position.z = lerp(wpn.position.z, (J.glis || 0) * jw + (this.recul || 0), 1 - Math.exp(-12 * dt)); if (wpn.prise && jw) wpn.rotation.z = lerp(wpn.rotation.z, J.tr || 0, jw); }
-    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time); this.serre = !!mainG && mainG.k > (this.canne ? 0.5 : 0.96); this.libre(); if (this.canne) this.fourreau(hand, point);
+    this.coiffer(J.chap * jw > 0.5, dt); this.vent(dt, time); this.serre = !!mainG && mainG.k > (this.canne ? 0.5 : 0.96); this.libre(); if (this.canne) this.fourreau(hand, point); if (this.bouclier) this.pose2(eL, wL, dt); if (this.fouet) this.fouette(dt);
     if (!this.serre) this.fist.visible = Wi === 1 && C > 0.35 || J.poing * jw > 0.5 || main === 'hanche' && C <= 0.35 && J.wL * jw <= 0.5 || !!this.lampe; this.porte(dt); if (!this.serre) this.palm.visible = !this.fist.visible; this.feu(dt, time); this.drape(dt);
     return { R: [sR, eR, wR, pR, point], L: [sL, eL, wL, pL, axis, th] };
 
@@ -686,6 +694,11 @@ export class Fencer {
       this.tientF = clamp((this.tientF || 0) + (f > 0.02 || nu > 0.5 || this.saisit ? dt / 0.12 : -dt / 0.22), 0, 1); const g = O.p.clone().addScaledVector(O.q, b > 0 ? lerp(0.16, 0.06, b) : 0.16);
       return { p: g, q: O.q.clone(), k: smooth(this.tientF) * (1 - go) };
     }
+    if (this.bouclier) { // l'aspis : l'avant-bras en travers du corps, le poing au bord ; il s'ouvre, il se referme, il cogne
+      const c = this.couvert = lerp(this.couvert ?? 1, this.couvre ?? 1, 1 - Math.exp(-(this.vifB || 11) * dt)), h = this.heurt || 0, at = V(-0.3 * U, -0.36 * U, 0.6 * U), va = (x, y, z, k) => { if (k > 0) at.lerp(V(x, y, z).multiplyScalar(U), k); };
+      va(0.78, -0.34, -0.06, 1 - c); va(-0.16, -0.2, 0.86, h); va(0.3, -0.42, 0.62, Math.max(L, AR * 0.7) * 0.75 * (1 - h)); va(0.08, -0.5, 0.42, clamp(Math.max(this.hurt, this.stun) * 1.5, 0, 1) * 0.7); va(0.16, -0.62, 0.42, Math.max(T, D)); va(0.0, -0.36, 0.5, G); va(0.3, 0.74, 0.28, C);
+      return { p: sL.clone().add(sm('dague', at, 230)), q: null, k: 1 - go };
+    }
     const o = smooth(this.dagO || 0), at = V(-0.06 * U, -0.36 * U, 0.72 * U), q = V(-0.46, 0.72, 0.5);      // la dague croise devant elle, pointe en dedans
     const va = (x, y, z, a, b, c, k) => { if (k > 0) { at.lerp(V(x, y, z).multiplyScalar(U), k); q.normalize().lerp(V(a, b, c).normalize(), k); } };
     va(0.6, -0.16, 0.42, 0.72, 0.6, 0.34, o); va(0.5, -0.02, -0.1, 0.75, 0.62, -0.1, Math.max(L, AR * 0.6) * (1 - o)); { const s = this.vifK = lerp(this.vifK || 0, this.serie ? 1 : 0, 1 - Math.exp(-14 * dt)), v = (this.vivace || 0) * (1 - o) * (1 - s) * (1 - Math.max(L, AR)), t = this.temps = (this.temps || 0) + dt; q.x += 0.34 * v * Math.sin(t * 5.2); q.y += 0.2 * v * Math.cos(t * 5.2); at.x += 0.05 * U * v * Math.cos(t * 5.2); at.y += 0.05 * U * v * Math.sin(t * 5.2); va(0.5, 0.26, 0.14, -0.4, 0.86, 0.3, s * (1 - o)); }      // en garde la dague tourne dans ses doigts ; en rafale elle reste levée, prête à partir
@@ -693,6 +706,21 @@ export class Fencer {
     const p = sm('dague', at, 210), d = sm('dagueD', q.normalize(), 190); let pw = sL.clone().add(p); if (this.dagP) this.dagK = Math.min(1, (this.dagK || 0) + dt / 0.09); else this.dagK = Math.max(0, (this.dagK || 0) - dt / 0.2); if (this.dagP) (this.dagP0 ??= V()).copy(this.dagP); if (this.dagK > 0) { const k = smooth(this.dagK), v = this.dagP0.clone().sub(sL); if (v.length() > 0.96 * U) v.setLength(0.96 * U); pw.lerp(sL.clone().add(v), k); d.lerp(V(-0.5, 0.86, 0.1), k); }
     if (this.dagS && this.steel > 0) { pw.copy(this.dagS.h); d.copy(this.dagS.d); this.soft.dague?.x.copy(pw).sub(sL); this.soft.dagueD?.x.copy(d); }      // c'est elle qui frappe : elle est là où le duel la met
     return { p: pw, q: d.normalize(), k: 1 - go };
+  }
+  /** Le bouclier est tenu par l'avant-bras : son centre près du coude, son bord au poing, sa face tournée vers l'autre. */
+  pose2(el, wr, dt) {
+    const m = this.outil, f = wr.clone().sub(el).normalize(), T = Math.max(this.stand, this.sag), C = this.cheer, c = this.couvert ?? 1, h = this.heurt || 0, J = this.jq, jw = this.jw, n = V(0.16 + 0.5 * (1 - c), 0.1, 1).lerp(V(0.85, 0.1, 0.62), T * 0.75).lerp(V(0.1, 0.2, 1), Math.max(C, h)); if (J?.wQ && jw) n.lerp(V(...J.Q), J.wQ * jw);
+    n.addScaledVector(f, -n.dot(f)); if (n.lengthSq() < 0.03) n.set(1, 0, 0).addScaledVector(f, -f.x); n.normalize(); if (this.bN) { const a = 1 - Math.exp(-16 * dt); this.bN.addScaledVector(f, -this.bN.dot(f)).normalize().lerp(n, a).normalize(); } else this.bN = n.clone(); const N = this.bN, x = f.clone().negate();
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, N.clone().cross(x), N)); m.position.copy(el).lerp(wr, 0.12).addScaledVector(N, 0.075 + this.o.build.fore);
+  }
+  /** Le ruban d'acier : il tourne autour d'elle, se resserre, se jette devant, ou pend du poing. */
+  fouette(dt) {
+    const q = this.fou ??= { a: 0, v: 0, serre: 1, tendu: 0, repos: 1 }, e = (k) => 1 - Math.exp(-k * dt), T = Math.max(this.stand, this.salute, this.sag), J = this.jq, w = this.whip || {}, danse = J?.wD && this.jw ? Math.max(0, J.D?.[1] ?? 0) * J.wD * this.jw : 0;
+    q.serre += ((w.serre ?? 1) - q.serre) * e(9); q.repos += ((w.repos ?? (T > 0.5 ? 1 - danse : 0)) - q.repos) * e(6); q.tendu += ((w.tendu ?? 0) - q.tendu) * e(w.tendu ? 34 : 9); if (w.a !== undefined) q.a = w.a; else q.a += dt * (w.v ?? 9) * (w.sens ?? 1) * (1 - 0.8 * q.repos); q.sens = w.sens ?? 1; this.tisse(dt, w.bout);
+  }
+  tisse(dt, bout) {
+    const q = this.fou, d = V(0, 0, 1).applyQuaternion(this.handR.quaternion), p = this.handR.position.clone().addScaledVector(d, 0.14), h = this.head.position; q.bout = bout || this.handR.position.clone().addScaledVector(d, this.weapon.L);
+    this.fouet.update(dt, { main: p, dir: d, bout: q.bout, axe: { x: h.x * 0.6 - 0.02, z: h.z * 0.6 }, tour: q.a, sens: q.sens || 1, serre: q.serre, tendu: q.tendu, repos: q.repos });
   }
   /** Le fourreau suit la lame, la main, ou le trajet de l'une à l'autre. */
   fourreau(hand, point) {
@@ -749,12 +777,12 @@ export class Fencer {
   /** Le ralenti rejoue les os eux-mêmes, au millimètre. */
   capture() {
     const a = new Float32Array(299); let i = 0; for (const q of this.bones) { a.set(q.matrix.elements, i); i += 16; } a.set(this.cuff.matrix.elements, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow, this.serre ? 2 : this.fist.visible ? 1 : 0, this.weapon.rotation.z, this.weapon.position.z, ...(this.canne ? [...this.outil.position.toArray(), ...this.outil.quaternion.toArray()] : [])], i); return a;
+    for (const q of [this.handR, this.handL, this.head]) { a.set([...q.position.toArray(), ...q.quaternion.toArray()], i); i += 7; } a.set([this.root.position.z, ...this.bow, this.serre ? 2 : this.fist.visible ? 1 : 0, this.weapon.rotation.z, this.weapon.position.z, ...(this.canne || this.bouclier ? [...this.outil.position.toArray(), ...this.outil.quaternion.toArray()] : this.fou ? [this.fou.a, this.fou.serre, this.fou.tendu, this.fou.repos] : [])], i); return a;
   }
   replay(a, b, k) {
     if (this.nu) this.rest0();
     const c = a.map((x, j) => x + (b[j] - x) * k); let i = 0; for (const q of this.bones) { q.matrix.fromArray(c, i); i += 16; } this.cuff.matrix.fromArray(c, i); i += 16;
-    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.serre = c[i + 4] > 1.5; this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.libre(); if (this.weapon.prise || this.weapon.rotation.z) { this.weapon.rotation.z = c[i + 5]; this.weapon.position.z = c[i + 6]; } if (this.canne) { this.outil.position.fromArray(c, i + 7); this.outil.quaternion.fromArray(c, i + 10).normalize(); } this.porte(1 / 90); this.drape(1 / 90);
+    for (const q of [this.handR, this.handL, this.head]) { q.position.fromArray(c, i); q.quaternion.fromArray(c, i + 3).normalize(); i += 7; } this.root.position.z = c[i]; this.weapon.setBend(c[i + 1], c[i + 2], c[i + 3]); this.serre = c[i + 4] > 1.5; this.fist.visible = c[i + 4] > 0.5; this.palm.visible = !this.fist.visible; this.libre(); if (this.weapon.prise || this.weapon.rotation.z) { this.weapon.rotation.z = c[i + 5]; this.weapon.position.z = c[i + 6]; } if (this.canne || this.bouclier) { this.outil.position.fromArray(c, i + 7); this.outil.quaternion.fromArray(c, i + 10).normalize(); } if (this.fou) { [this.fou.a, this.fou.serre, this.fou.tendu, this.fou.repos] = c.slice(i + 7, i + 11); this.tisse(1 / 90); } this.porte(1 / 90); this.drape(1 / 90);
   }
 }
 const NONE = new THREE.Matrix4(), Z = V(0, 0, 1), SIDER = V(-0.7, -0.7, 0).normalize();

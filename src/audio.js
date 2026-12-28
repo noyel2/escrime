@@ -119,6 +119,11 @@ export const sfx = {
   corne() { tone(87, 0.13, 0.12, 1.1, 'triangle', 84); tone(131, 0.06, 0.14, 1, 'sine', 128); },
   tonnerre() { for (let i = 0; i < 5; i++) tone(58 - i * 4, 0.14 - 0.02 * i, 0.03, 0.5 + 0.16 * i, 'sine', 30, 0.5 + i * 0.17 + Math.random() * 0.08, Math.random() - 0.5); },
   /** Deux aciers qui se referment sur le tien, puis le glissement. */
+  taiko(v = 1) { tone(92, 0.8 * v, 0.001, 0.42, 'sine', 52); tone(184, 0.2 * v, 0.001, 0.12, 'triangle', 110); hiss(900, 0.1 * v, 0.001, 0.05, 400, 0.8); },
+  gong() { for (const [f, v, d] of [[196, 0.24, 1.5], [311, 0.13, 1.2], [523, 0.08, 0.9], [839, 0.045, 0.6], [1290, 0.03, 0.35]]) tone(f, v, 0.001, d, 'sine', f * 0.994); tone(120, 0.45, 0.001, 0.12, 'sine', 60); },
+  claque(v = 1) { hiss(3200, 0.2 * v, 0.001, 0.05, 1500, 1.1); tone(1900, 0.05 * v, 0.001, 0.05, 'triangle', 700); for (const [f, k] of [[2640, 0.03], [3960, 0.018]]) tone(f, k * v, 0.002, 0.28, 'sine', f * 0.99, 0.02); },
+  ruban(v = 1, pan = 0) { tone(1480, 0.012 * v, 0.03, 0.16, 'sine', 1720, 0, pan); tone(2220, 0.007 * v, 0.03, 0.14, 'sine', 2500, 0.02, pan); },
+  boite(n = 0) { [[1047, 1319, 1568, 2093], [988, 1175, 1568, 1976]][n].forEach((f, i) => { tone(f, 0.055, 0.001, 0.5, 'sine', f, i * 0.085, (i - 1.5) * 0.25); tone(f * 3, 0.01, 0.001, 0.16, 'sine', f * 3, i * 0.085); }); },
   dague() { for (const [f, v, d] of [[1480, 0.09, 0.22], [2310, 0.05, 0.3], [3270, 0.03, 0.2]]) tone(f, v, 0.001, d, 'triangle', f * 0.985); tone(210, 0.24, 0.001, 0.07, 'sine', 90); hiss(3600, 0.05, 0.03, 0.16, 2200, 2.2, 0.05); },
   /** Une torche qui passe : un souffle grave et chaud, quelques crépitements. */
   feu(k = 1) { hiss(210, 0.2 * k, 0.06, 0.2, 420, 0.7); hiss(560, 0.06 * k, 0.05, 0.16, 300, 0.8, 0.03); for (let i = 0; i < 4; i++) hiss(2400 + Math.random() * 1600, 0.022 * k, 0.001, 0.012, 1500, 1.4, 0.04 + 0.24 * Math.random(), Math.random() - 0.5); },

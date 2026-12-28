@@ -31,12 +31,13 @@ arrive sur le corps, droite et appuyée. La lame affichée est la lame simulée.
 - **Partie rapide** : une salle, un tireur, un adversaire. Battre une tête connue en carrière permet de l'incarner.
 - **Boutique** : épées, tenues, masques, coiffes, couleurs. Les épées donnent des qualités, les tenues et les masques rapportent des écus.
 - **Escrimeur** : cinq qualités à monter, et une médaille par façon de toucher (bronze, argent, or).
-- **Légendes** : trente-trois boss, chacun dans son monde avec son public : mousquetaire, pirate, hors-la-loi, reine du carnaval,
+- **Légendes** : trente-sept boss, chacun dans son monde avec son public : mousquetaire, pirate, hors-la-loi, reine du carnaval,
   gladiatrice, viking, samouraï, pharaonne, chevalier, vampire, androïde, L'Ombre, le champion du monde, la duelliste masquée,
   le maître aveugle, le tireur des rues, la baronne aux miroirs, le chef de train, le prince englouti,
   la forgeronne, l'acrobate, la patineuse, le maître de la pluie, la marionnettiste, le gardien de phare,
   puis quatre qui ne tiennent pas une épée : le bûcheron et sa hache, la cavalière et son sabre courbe, le paladin et son espadon, la gardienne et sa lance ;
-  enfin la duelliste qui frappe en rafale de ses deux mains, rapière et dague, le danseur de feu et son bâton, le gentleman à la canne-épée, la moissonneuse et sa faux. Chacun a sa manière de se battre ; le vaincre
+  la duelliste qui frappe en rafale de ses deux mains, rapière et dague, le danseur de feu et son bâton, le gentleman à la canne-épée, la moissonneuse et sa faux ;
+  enfin les jumelles qui se relaient, la danseuse à l'épée-ruban, l'hoplite et son bouclier, le colosse et sa massue. Chacun a sa manière de se battre ; le vaincre
   donne son trophée, et permet de l'incarner chez lui en partie rapide.
 - **Cinq salles** : salle d'armes, château, opéra, verrière, grande arène.
 
