@@ -7,7 +7,7 @@ import { V } from './shapes.js';
 import { bruit, jeu } from './arena.js';
 import { closest, mix } from './steel.js';
 import { Duel, BOTTES, REACH } from './duel.js';
-import { FOES, CAST, soften, durcir, forme, castOf } from './foes.js';
+import { FOES, CAST, soften, durcir, forme, castOf, droitier } from './foes.js';
 import TAILLES from './affiches/tailles.json';
 import { BOSS, bossOf } from './boss.js';
 import { BossDuel } from './legende.js';
@@ -37,7 +37,7 @@ let early = null; const when = (f) => { if (live) f(); else { early = f; documen
 const wish = (look) => { want.look = look; want.key = key(look); };
 const ui = hub({
   career, tap: () => sfx.tap(), view(v) { want.view = v; want.face = v === 'foe' ? 'foe' : 'hero'; }, hall(id) { if (want.hall !== id) { want.hall = id; want.since = performance.now(); } },
-  hero(x) { wish(!x ? lookOf(career.c) : x.build ? x : lookOf({ ...career.c, eq: { ...career.c.eq, ...x } })); }, foe(f) { want.foe = f; }, soon(l) { for (const x of l) forge.ask(x, false); },
+  hero(x) { wish(!x ? lookOf(career.c) : x.build ? droitier(x) : lookOf({ ...career.c, eq: { ...career.c.eq, ...x } })); }, foe(f) { want.foe = f; }, soon(l) { for (const x of l) forge.ask(x, false); },
   gain(big) { sfx.bell(); buzz(big ? [12, 30, 20] : 10); if (live) { hero.springs.hop.v += 0.5; world.cheer(0, 0.5); } },
   son(flip) { if (flip) son(); return !muted; },
   aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
@@ -374,7 +374,7 @@ function apprend() {
 /** `o` : { tournoi, salle, moi (un autre escrimeur que le tien), round }. */
 let going = 0;
 /** Quand c'est toi qui l'incarnes, son arme prend la longueur de la tienne : le jeu reste le même. */
-const tenue = (f) => f.allonge ? { ...f.look, sword: { ...f.look.sword, L: BLADE } } : f.look;
+const tenue = (f) => f.allonge ? { ...droitier(f.look), sword: { ...f.look.sword, L: BLADE } } : droitier(f.look);
 function start(f, o = {}) {
   if (typeof f === 'number') f = ROSTER[f]; if (sync) return launch(f, o);
   const id = ++going, look = o.moi ? tenue(o.moi) : lookOf(career.c), k = key(look), hall = o.salle || world.hall; forge.rest(false); $('#fade').classList.add('on', 'long'); mode = 'menu'; show(null);
@@ -739,7 +739,7 @@ function graver(dt) {
     const j = T.i++ % T.N, w = 0.0075, nx = -dz / n * w, nz = dx / n * w, y = FLOOR + 0.004, q = [l[0] + nx, l[1] + nz, l[0] - nx, l[1] - nz, v.x - nx, v.z - nz, v.x + nx, v.z + nz]; [0, 1, 2, 0, 2, 3].forEach((c, h) => T.P.set([q[c * 2], y, q[c * 2 + 1]], j * 18 + h * 3)); T.age[j] = 0; T.last[k] = [v.x, v.z]; }
   for (let j = 0; j < T.N; j++) { T.age[j] += dt; T.A.fill(Math.max(0, 1 - T.age[j] / 2.2) ** 1.5, j * 6, j * 6 + 6); } T.m.geometry.attributes.position.needsUpdate = T.m.geometry.attributes.a.needsUpdate = true;
 }
-function tendre() { const on = fils.visible = foe.o.jeu === 'lucrece' && foe.root.visible && !reel && !(duel?.over && lastTouch?.end && lastTouch.me); if (!on) return; const p = fils.geometry.attributes.position, h = foe.root.position; [[foe.handR, -0.2], [foe.handL, 0.2], [foe.head, 0]].forEach(([o, x], i) => { const v = o.getWorldPosition(at0); if (o === foe.head) v.y += 0.36; p.setXYZ(i * 2, v.x, v.y, v.z); p.setXYZ(i * 2 + 1, h.x + x, 4.2, h.z); }); p.needsUpdate = true; }
+function tendre() { const on = fils.visible = foe.o.jeu === 'lucrece' && foe.root.visible && !reel && !(duel?.over && lastTouch?.end && lastTouch.me); if (!on) return; const p = fils.geometry.attributes.position, h = foe.root.position; [[foe.handR, -0.2 * foe.mx], [foe.handL, 0.2 * foe.mx], [foe.head, 0]].forEach(([o, x], i) => { const v = o.getWorldPosition(at0); if (o === foe.head) v.y += 0.36; p.setXYZ(i * 2, v.x, v.y, v.z); p.setXYZ(i * 2 + 1, h.x + x, 4.2, h.z); }); p.needsUpdate = true; }
 function advance(real, now) {
   let slow = 1; if (slows.length) { slow = slows[0][0]; if ((slows[0][1] -= real) <= 0) slows.shift(); }
   const dt = duel && mode === 'fight' ? duel.tick(real * slow) : real * slow; time += dt; if (reel) reel.t += real;

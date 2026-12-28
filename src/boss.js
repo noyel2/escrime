@@ -1,8 +1,8 @@
 // Les Légendes : trente-sept maîtres venus d'ailleurs, chacun chez lui, avec son peuple et sa manière.
-import { CAST, castOf } from './foes.js';
+import { CAST, castOf, gaucher } from './foes.js';
 import { Duel } from './duel.js';
 
-const ia = (id, o) => { const { look, name, style, tip, win, lose, light, land, rank, id: _, ...b } = castOf(id); return { ...b, ...o }; };
+const ia = (id, o) => { const { look, name, style, tip, win, lose, light, land, rank, gaucher: _g, id: _, ...b } = castOf(id); return { ...b, ...o }; };
 const B = {
   svelte: { leg: 0.95, tor: 0.55, sw: 0.186, cw: 0.172, cd: 0.126, ww: 0.138, wd: 0.108, hw: 0.15, hd: 0.122, arm: 0.063, fore: 0.049, thigh: 0.092, calf: 0.059, neck: 0.055, head: 1, jaw: 0.082 },
   solide: { leg: 0.92, tor: 0.58, sw: 0.216, cw: 0.206, cd: 0.152, ww: 0.184, wd: 0.146, hw: 0.178, hd: 0.146, arm: 0.078, fore: 0.058, thigh: 0.106, calf: 0.068, neck: 0.07, head: 1.03, jaw: 0.092 },
@@ -252,4 +252,5 @@ export const BOSS = [
 BOSS.forEach((f, i) => { f.vignette = i; });      // sa place sur la planche cartes.webp, qui ne dépend pas de l'ordre de la liste
 BOSS.splice(12, 0, ...BOSS.splice(BOSS.findIndex((f) => f.id === 'champion'), 1));      // le champion du monde reste le treizième ; les nouveaux venus le suivent
 for (const f of BOSS) { f.boss = true; f.rank = 0; f.look.back = f.look.dos || ''; f.look.jeu = f.id; if (f.soeur) { Object.assign(f.soeur, { jeu: 'mila', miroir: true }); f.jumelle = { id: f.id + '~2', look: f.soeur, bounce: f.bounce }; } }      // Mila est gauchère
+for (const f of BOSS) if (['pirate', 'cowboy', 'vampire', 'ombre', 'kai', 'ysolde', 'brunhalde', 'lucrece', 'neree'].includes(f.id)) gaucher(f);      // un reflet, une dame aux miroirs : ils ne pouvaient pas être droitiers
 export const bossOf = (id) => BOSS.find((f) => f.id === id);

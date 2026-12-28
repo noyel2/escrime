@@ -3,6 +3,7 @@ import { jeu, AS } from './as.js';
 import assert from 'node:assert/strict';
 import { PISTE, NEAR } from '../src/duel.js';
 import { BOSS, bossOf } from '../src/boss.js';
+import { CAST, STRANGERS, stranger, droitier } from '../src/foes.js';
 import { BossDuel } from '../src/legende.js';
 import { tune } from '../src/gear.js';
 import { bots, bout } from './bots.js';
@@ -18,6 +19,11 @@ test('un long assaut contre chacune reste sain : ni nombre fou, ni sortie de pis
 test('la hors-la-loi part au signal', () => { const [d] = make('cowboy', {}, () => 0.5); until(d, () => d.him.state === 'prep', 1.5); });
 test('la pharaonne enchaîne toujours, et vite ; après la seconde, c’est à toi', () => { let two = 0; for (let k = 0; k < 40; k++) { const [d, ev] = make('pharaonne'); d.next = 0; until(d, () => d.him.state === 'lunge' || d.over); if (d.over) continue; hold(d, d.him.line); let t = 0; for (; t < 1.5 && !ev.some((e) => e[0] === 'parade') && !d.over; t += 1 / 60) { hold(d, d.him.line); d.tick(1 / 60); } if (d.over || !ev.some((e) => e[0] === 'parade')) continue; assert.ok(!d.open, 'pas encore à toi'); run(d, 0.6); if (list(ev, 'deux').length) two++; } assert.ok(two > 14, 'secondes : ' + two); });
 test('le vampire éteint, attaque, rallume', () => { const [d, ev] = make('vampire', { feinte: 0 }); d.calmes = 1; for (let k = 0; k < 40 && !list(ev, 'nuit').length; k++) { d.next = 0; d.calmes = 1; run(d, 0.4); if (d.over) d.enGarde(); } assert.ok(list(ev, 'nuit').length, 'il fait nuit'); until(d, () => list(ev, 'nuit').at(-1).nuit === false); });
+test('des gauchers partout : l’arme et le corps passent ensemble de l’autre côté, et toi tu restes droitier', () => {
+  const g = (l) => l.filter((f) => f.gaucher), inconnus = Array.from({ length: STRANGERS }, (_, i) => stranger(i, 50)); assert.equal(g(BOSS).length, 9); assert.equal(g(CAST).length, 4); const n = g(inconnus).length / STRANGERS; assert.ok(n > 0.2 && n < 0.42, 'au classement : ' + n);
+  for (const f of [...BOSS, ...CAST, ...inconnus]) { assert.equal(!!f.look.miroir, !!f.gaucher, f.name + ' : un corps et une arme du même côté'); assert.ok(!droitier(f.look).miroir); }
+  for (const f of BOSS) if (f.id !== 'jumelles') { const [d] = make(f.id); for (let k = 0; k < 3; k++) { assert.equal(d.him.gaucher, !!f.gaucher, f.name); d.enGarde(); } assert.ok(!d.me.gaucher); }
+});
 test('l’androïde reconnaît la même attaque répétée', () => { const [d, ev] = make('astronaute'); for (let k = 0; k < 4; k++) { d.me.kind = 'fente'; d.me.line = 1; d.me.gy = 0; d.plan(); } assert.ok(list(ev, 'connu').length); });
 test('le champion ne part jamais en sautillant : ses pieds se posent d’abord, et là on peut le prendre', () => {
   let n = 0; for (let k = 0; k < 20; k++) { const [d, ev] = make('champion'); let pose = -9; run(d, 6, () => { if (d.fixe > 0) pose = d.time; if (d.him.state === 'prep' && d.him.t < 0.02 && d.him.kind !== 'suite' && !d.over) { assert.ok(d.time - pose < 0.1, 'il a prévenu'); n++; } }); assert.ok(list(ev, 'fixe').length || d.over); } assert.ok(n > 10, 'attaques : ' + n);

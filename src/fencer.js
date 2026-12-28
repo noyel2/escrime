@@ -443,7 +443,7 @@ export class Fencer {
   dispose() { this.root.removeFromParent(); this.skeleton.dispose(); this.root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && !m.geometry.userData.shared) m.geometry.dispose(); for (const q of [].concat(m.material || [])) q.dispose(); }); this.print.dispose(); }
   back(o) {
     if (bare || list) return this.print = new THREE.Texture();
-    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 220;
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 220; if (o.miroir) { x.translate(512, 0); x.scale(-1, 1); }      // le corps est en miroir, pas son nom
     const [haut, bas] = (o.back || '').split('\n'); if (bas) { x.textAlign = 'center'; x.textBaseline = 'middle'; for (const [t, m, y] of [[haut, 96, 62], [bas, 118, 160]]) { let s = m; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 3; } while (x.measureText(t).width > 490); x.fillText(t, 256, y); } } else if (o.back) { let s = 200; do { x.font = `800 ${s}px Rubik,sans-serif`; s -= 6; } while (x.measureText(o.back).width > 480); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(o.back, 256, 118); }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 8; this.print = t; return t;
   }

@@ -1,6 +1,6 @@
 // Les menus : jouer, boutique, escrimeur, classement. Ton escrimeur reste à l'écran et porte tout de suite ce que tu regardes.
 import { BOTTES } from './duel.js';
-import { CAST, castOf } from './foes.js';
+import { CAST, castOf, main } from './foes.js';
 import { RAYONS, COIFFES, QUALITES, CORPS, PEAUX, CHEVEUX, TEINTES, COULEURS, item, lookOf } from './gear.js';
 import { BOSS, bossOf } from './boss.js';
 import { UNIVERS } from './univers.js';
@@ -54,11 +54,11 @@ export function hub(h) {
       const u = k.cup; if (!u) return PAGES.semaine(); const f = fencer(u.foe); h.view('foe'); h.foe(f); h.hall(u.salle);
       const nom = (id) => (id === 'moi' ? '<b>Toi</b>' : id ? esc(fencer(id).name) : ''), cell = (id, out) => `<li class="${id === 'moi' ? 'moi' : ''}${id && out ? ' out' : ''}">${nom(id)}</li>`;
       const d = u.win[0], e = u.win[1], tab = `<div class="tableau" aria-hidden="true"><ol>${u.tab.map((id) => cell(id, d.length && !d.includes(id))).join('')}</ol><ol>${[0, 1, 2, 3].map((i) => cell(d[i], e.length && !e.includes(d[i]))).join('')}</ol><ol>${[0, 1].map((i) => cell(e[i])).join('')}</ol></div>`;
-      return `${back(esc(u.n), u.tour)}<div class="face"><b>${esc(f.name)}</b><span>${ord(f.rank)} · ${f.land}${c().rival === u.foe ? ' · <em>Revanche</em>' : ''}</span><p>${nb(f.style)}. ${nb(f.tip)}</p></div>${tab}
+      return `${back(esc(u.n), u.tour)}<div class="face"><b>${esc(f.name)}</b><span>${ord(f.rank)} · ${f.land}${c().rival === u.foe ? ' · <em>Revanche</em>' : ''}</span><p>${main(f) ? `<strong>${main(f)}.</strong> ` : ''}${nb(f.style)}. ${nb(f.tip)}</p></div>${tab}
         <p class="defi">Défi : ${u.defiTxt} ${ecus(Math.round(u.cat.or * 0.6))}</p><button class="big" data-a="assaut" id="go">En garde</button>`;
     },
     legendes() {
-      const f = bossOf(S.leg ||= (BOSS.find((x) => !c().legendes[x.id] && k.ouverte(x.id)) || BOSS[0]).id), ok = k.ouverte(f.id), i = BOSS.indexOf(f), dit = (x) => `<b>${esc(x.name)}</b>${etoiles(x.etoiles)}<p><strong>${nb(x.don)}.</strong> ${nb(x.tip)}</p>`, prix = (x) => { const v = c().legendes[x.id] || 0; return `${v ? `Vaincue ${v} fois` : `À gagner : ${prixDe(x.id)}`} ${ecus(v ? 24 + 14 * x.etoiles : 160 * x.etoiles)}`; }; h.view('foe'); h.foe(f); h.hall(f.monde); h.approche([BOSS[(i + 1) % BOSS.length]]);
+      const f = bossOf(S.leg ||= (BOSS.find((x) => !c().legendes[x.id] && k.ouverte(x.id)) || BOSS[0]).id), ok = k.ouverte(f.id), i = BOSS.indexOf(f), dit = (x) => `<b>${esc(x.name)}</b>${etoiles(x.etoiles)}<p><strong>${nb(x.don)}.${main(x) ? ` ${main(x)}.` : ''}</strong> ${nb(x.tip)}</p>`, prix = (x) => { const v = c().legendes[x.id] || 0; return `${v ? `Vaincue ${v} fois` : `À gagner : ${prixDe(x.id)}`} ${ecus(v ? 24 + 14 * x.etoiles : 160 * x.etoiles)}`; }; h.view('foe'); h.foe(f); h.hall(f.monde); h.approche([BOSS[(i + 1) % BOSS.length]]);
       return `${back('Légendes', `${k.vaincues} sur ${BOSS.length} vaincues`)}<div class="rail affiches">${BOSS.map((x) => `<button class="affiche" aria-pressed="${x === f}" aria-label="${esc(x.name)}" data-a="legende:${x.id}"><i style="${affiche(x.id)}" class="${k.ouverte(x.id) ? '' : 'cache'}"></i>${c().legendes[x.id] ? '<u>✓</u>' : k.ouverte(x.id) ? '' : `<u class="clos">${PIC.cadenas}</u>`}<b>${x.court || x.name}</b></button>`).join('')}</div>
         ${pile('face', dit(f), BOSS.map(dit))}${pile('defi', prix(f), BOSS.map(prix))}
         <button class="big" data-a="defier" id="go" ${ok ? '' : 'disabled'}>${ok ? 'Défier' : `${PIC.cadenas} Bats ${SECRET} légendes`}</button>`;
@@ -66,7 +66,7 @@ export function hub(h) {
     rapide() {
       const d = S.duel, moi = d.moi === 'moi' ? null : qui(d.moi), f = qui(d.lui); h.hall(d.salle); if (S.vise === 'moi') { h.view('corps'); h.hero(moi ? moi.look : null); } else { h.view('foe'); h.foe(f); }
       const pas = (id, t, v, s) => `<div class="pas"><small>${t}</small><button data-a="pas:${id}:-1" aria-label="${t} : précédent">‹</button><b>${v}<i>${s}</i></b><button data-a="pas:${id}:1" aria-label="${t} : suivant">›</button></div>`;
-      return `${back('Partie rapide')}${pas('lui', 'Contre', f.name, nb(f.style))}${pas('moi', 'Avec', moi ? moi.name : 'Toi', moi ? nb(moi.style) : 'Ton escrimeur')}${pas('salle', 'Salle', lieu(d.salle), '')}<button class="big" data-a="lancer" id="go">En garde</button>`;
+      return `${back('Partie rapide')}${pas('lui', 'Contre', f.name, nb(f.style) + (main(f) ? ` · ${main(f).toLowerCase()}` : ''))}${pas('moi', 'Avec', moi ? moi.name : 'Toi', moi ? nb(moi.style) : 'Ton escrimeur')}${pas('salle', 'Salle', lieu(d.salle), '')}<button class="big" data-a="lancer" id="go">En garde</button>`;
     },
     boutique() {
       chez();

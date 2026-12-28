@@ -75,6 +75,13 @@ const NEW = [
 /** Les treize visages du circuit, du plus fort au plus faible. */
 export const CAST = [...FOES, ...NEW].sort((a, b) => a.rank - b.rank);
 for (const f of CAST) f.look.back ||= f.land === '???' ? '' : f.land;
+/** Gaucher : le corps, l'arme et la garde passent de l'autre côté, comme en face d'une glace. */
+export const gaucher = (f) => { f.gaucher = true; f.look.miroir = true; return f; };
+/** Le même, l'arme dans la main droite : c'est toi qui le joues, et ton pouce garde ses repères. */
+export const droitier = (look) => { if (!look.miroir) return look; const { miroir, ...l } = look; return l; };
+/** « Gaucher » ou « Gauchère », pour la fiche ; rien pour les droitiers. */
+export const main = (f) => f.gaucher ? f.look.femme ? 'Gauchère' : 'Gaucher' : '';
+for (const f of CAST) if (['momo', 'ines', 'tibor', 'salome'].includes(f.id)) gaucher(f);
 export const castOf = (id) => CAST.find((f) => f.id === id);
 
 // ---------------------------------------------------------------- Le reste du monde
@@ -104,7 +111,8 @@ export function stranger(n, rank) {
   const p = PEOPLE[n], r = seeded(n * 17 + 5), pick = (a) => a[Math.floor(r() * a.length)], from = pick(CAST.filter((f) => !!f.look.femme === p.femme && f.id !== 'gaston' && f.id !== 'corbeau')), ways = pick(CAST.filter((f) => f.id !== 'gaston')).look.way;
   const color = COAT[p.land] || '#5a6478', dark = pick(['#1f2430', '#2b2b38', '#33261f']), ia = levelOf(rank), [h, s, tip, bent] = pick(BENT), white = r() < 0.7;
   const motif = pick(['nu', 'nu', 'bandes', 'sabre', 'chevron', 'moitie', 'losange', 'damier', 'croix']), cut = pick(['uni', 'flancs', 'diagonale', 'manches', 'chevrons', 'ceinture', 'galon']);
-  return { ...ia, ...bent(ia), id: 'j' + n, land: p.land, rank, name: p.name, style: p.femme ? s : h, tip, win: pick(WIN), lose: pick(LOSE), light: color,
+  const t = { ...ia, ...bent(ia), id: 'j' + n, land: p.land, rank, name: p.name, style: p.femme ? s : h, tip, win: pick(WIN), lose: pick(LOSE), light: color,
     look: { way: ways, build: from.look.build, skin: pick(SKINS), hair: pick(HAIRS), style: pick(p.femme ? ['queue', 'carre', 'boucles', 'queue'] : ['court', 'arriere', 'meche', 'boucles']), femme: p.femme, color, trim: r() < 0.5 ? dark : '#f0e9da', back: p.land, eye: '#333', mask: { motif, color: r() < 0.6 ? color : '#f0e9da', mesh: pick(['#7d8594', '#4a505e', '#2e323c']) }, dress: { cut, sole: color, shoe: pick(['#fbf8f1', dark]), glove: pick(['#fbf6ee', dark]), ...(white ? {} : { breeches: dark }), sock: r() < 0.7 ? color : '#fbf6ee' } } };
+  return r() < 0.28 ? gaucher(t) : t;      // en haut niveau, plus d'un sur quatre
 }
 export const STRANGERS = PEOPLE.length;
