@@ -8,7 +8,7 @@ export function bout(foe, bot, Sorte = Duel) {
   d.emit = (e, x) => { if (e === 'foeShort') { st.esq = (st.esq || 0) + 1; if (!bot.mash) act = [t + rnd(bot.react) * 0.6, () => d.lunge()]; } if (e === 'delie') { st[x.how] = (st[x.how] || 0) + 1; if (!bot.mash && ['gagne', 'derobe'].includes(x.how)) act = [t + rnd(bot.react) * 0.6, () => { hold(d, 0); d.lunge(); }]; } if (e === 'lien') st.lien = (st.lien || 0) + 1; if (e === 'pousse' && !bot.mash && R() < bot.derobe) slip = t + rnd(bot.react); if (e === 'touch') { st.n++; st.ex += x.n; st.dbl += x.me && x.him; } if (e === 'parade') { st.par++; if (!bot.mash && R() < bot.right) if (R() > (bot.presse ?? 0)) act = [t + rnd(bot.react) * 0.6, () => { hold(d, 0); d.lunge(); }]; else rel = t + 0.6; } };
   // La dague d'Inès se voit : on n'attaque pas dessus, on attend qu'elle s'écarte
   if (d.don === 'triana' && !bot.mash) { const va = d.lunge; d.lunge = function (...a) { if (this.ecarte || R() > bot.right) return va.apply(this, a); if (this.dagueT > 0) later = () => this.lunge(); return false; }; }
-  // Le bronze et le ruban se voient aussi : on attend le point
+  // Le bronze et le fouet se voient aussi : on attend le point
   if (['kassandra', 'devika'].includes(d.don) && !bot.mash) { const va = d.lunge; d.lunge = function (...a) { return this.atoi || R() > bot.right ? va.apply(this, a) : false; }; }
   while (t < 300) {
     if (d.over) { if (Math.max(...d.score) >= TOUCHES) break; d.enGarde(); next = t + 0.4; seen = ''; act = null; }

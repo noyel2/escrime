@@ -12,7 +12,7 @@ const { sin, cos, PI, max, min, abs, sqrt } = Math;
 export const PRISES = { hache: [-0.4, -0.12, -0.2], espadon: [-0.15, -0.105, -0.15], lance: [-0.44, -0.125, -0.3], baton: [-0.42, -0.13, -0.34], faux: [-0.5, -0.14, -0.36], massue: [-0.3, -0.125, -0.2] };
 /** Ce qui dépasse derrière la main : assez pour deux mains, trop peu pour rentrer dans le ventre. */
 export const TALONS = { hache: 0.55, espadon: 0.29, lance: 0.6, baton: 0.6, faux: 0.64, massue: 0.4 };
-export const LONGUEURS = { hache: 0.86, cimeterre: 0.98, espadon: 1.2, lance: 1.52, baton: 1.04, faux: 1.24, massue: 0.98, xiphos: 0.76, urumi: 1.36, lune: 1.06, soleil: 1.06 };
+export const LONGUEURS = { hache: 0.86, cimeterre: 0.98, espadon: 1.2, lance: 1.52, baton: 1.04, faux: 1.24, massue: 0.98, xiphos: 0.76, fouet: 1.36, lune: 1.06, soleil: 1.06 };
 /** Le milieu du bâton de feu : il tourne autour, et ses deux bouts s'échangent sans que rien ne se voie. */
 export const CENTRE = (LONGUEURS.baton - TALONS.baton) / 2;
 export { FILS } from './etabli.js';

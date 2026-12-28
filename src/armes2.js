@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { cloth, vinyl } from './shapes.js';
+import { poignee } from './fouet.js';
 import { metal, grille, manche, anneau, bille, lame, tresse, damas, tuyau, fondre, decoupe, FILS } from './etabli.js';
 
-// Quatre armes venues de loin : la massue cloutée du colosse, le glaive et le bouclier de l'hoplite, l'épée-ruban, et les deux épées sœurs, lune et soleil.
+// Quatre armes venues de loin : la massue cloutée du colosse, le glaive et le bouclier de l'hoplite, et les deux épées sœurs, lune et soleil.
 const { sin, cos, PI, max, min, abs, sqrt, hypot, exp } = Math;
 const s1 = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const joyau = (c, k = 0.45) => vinyl(c, { roughness: 0.06, emissive: c, emissiveIntensity: k });
@@ -44,12 +45,7 @@ export const SUITE = {
     const garde = [decoupe([[-0.017, -0.052], [0.017, -0.052], [0.019, -0.02], [0.022, 0], [0.019, 0.02], [0.017, 0.052], [-0.017, 0.052], [-0.019, 0.02], [-0.022, 0], [-0.019, -0.02]], 0.016, 0.054, [], 0.003)]; for (const s of [-1, 1]) garde.push(bille(0.0125, 0, s * 0.055, 0.063, [1, 0.9, 1]), tuyau([[0, s * 0.02, 0.07], [0, s * 0.036, 0.082], [0, s * 0.034, 0.1], [0, s * 0.024, 0.106]], 0.0042, 18));
     return [[lame(p, 60, [[0, 0], [0.12, 0.24], [0.5, 1], [0.88, 0.24], [1, 0]]), acier], [fondre(lis), fil], [fondre([...garde, ...nerv, anneau(0.0185, 0.0036, 0.048), anneau(0.0178, 0.0034, -0.06), bille(0.0265, 0, 0, -0.082, [1.1, 1.1, 0.62]), new THREE.TorusGeometry(0.0225, 0.0032, 8, 28).translate(0, 0, -0.083)]), br], [fondre([manche(-0.062, 0.05, 0.0162, 0.0172, 20, 0.86), bille(0.019, 0, 0, -0.006, [0.92, 1.05, 1.2])]), ivoire], [fondre([bille(0.0085, 0.0215, 0, 0.063, [0.6, 1, 1]), bille(0.0085, -0.0215, 0, 0.063, [0.6, 1, 1]), bille(0.0095, 0, 0, -0.098, [1, 1, 0.6])]), j]];
   },
-  urumi(L, o) {
-    // L'épée-ruban : ici, seulement sa poignée de laiton, une coquille en fleur de lotus, un arceau. La lame, souple, vit sa vie à côté
-    const or = metal(o.cup || '#e8b54c', 0.18, 0.88), cuir = cloth(o.grip || '#7a1838', { roughness: 0.65 }), j = joyau(o.rim || '#18b09a', 0.5), acier = metal(o.blade || '#eef6fa', 0.12, 0.62), P = [];
-    for (const [n, r, w, z, a0] of [[8, 0.062, 0.021, 0.056, 0], [8, 0.043, 0.017, 0.066, PI / 8]]) for (let i = 0; i < n; i++) { const a = a0 + i * PI * 2 / n; P.push(grille((u, v) => { const q = v, W = w * sin(PI * min(1, 0.08 + q * 0.92)) ** 0.7 * (u * 2 - 1), R0 = 0.014 + (r - 0.014) * q; return [cos(a) * R0 - sin(a) * W, sin(a) * R0 + cos(a) * W, z + 0.012 * q * q - 0.006 * (1 - (u * 2 - 1) ** 2)]; }, 8, 10)); }
-    return [[fondre([...P, tuyau([[0, -0.03, 0.055], [0, -0.062, 0.02], [0, -0.064, -0.035], [0, -0.03, -0.075], [0, -0.006, -0.086]], 0.0046, 40), anneau(0.0168, 0.0032, 0.046), anneau(0.0158, 0.003, -0.078), bille(0.02, 0, 0, -0.096), tresse(-0.074, 0.042, 0.0158, 5, 0.0013), manche(0.055, 0.105, 0.0155, 0.0088, 18)]), or], [manche(-0.08, 0.046, 0.0142, 0.0156, 18, 0.9), cuir], [fondre([bille(0.0095, 0, 0, -0.112), ...rond(8, 0.03).map(([x, y]) => bille(0.0036, x, y, 0.071))]), j], [grille((u, v) => [(u - 0.5) * 0.0016, (u - 0.5) * 0.017, 0.09 + 0.08 * v], 1, 3), acier]];
-  },
+  fouet: poignee,
   lune(L, o) {
     return fine(L, o, () => {      // un croissant d'argent devant la main, trois étoiles pendues dans son creux
       const R = 0.079, q = 0.064, d = 0.029, c = []; for (let i = 0; i <= 44; i++) { const a = -2.28 + 4.56 * i / 44; c.push([-cos(a) * R, sin(a) * R]); } const e = c.at(-1), b0 = Math.atan2(e[1], -(e[0] - d)); for (let i = 1; i < 44; i++) { const b = b0 * (1 - 2 * i / 44); c.push([-cos(b) * q + d, sin(b) * q]); }
@@ -89,43 +85,4 @@ export function aspis(o = {}) {
   add(fondre(vifs), vif); add(fondre(plumes), br); add(fondre(yeux), br); add(fondre(noirs), vinyl('#0c1018', { roughness: 0.1 }));
   // Au dos : le brassard de bronze, la poignée de corde
   add(fondre([grille((u, v) => { const a = (u - 0.5) * PI * 1.05; return [0.03 + (v - 0.5) * 0.11, sin(a) * 0.066, -0.012 - cos(a) * 0.075]; }, 20, 3)]), br); add(tuyau([[-0.3, 0.05, -0.012], [-0.272, 0.03, -0.055], [-0.268, 0, -0.064], [-0.272, -0.03, -0.055], [-0.3, -0.05, -0.012]], 0.0085, 26), cuir); return g;
-}
-
-/** Le ruban d'acier : trois lames souples et minces qui suivent la main. `tour` : l'angle du tournoiement, `serre` : ramassé (1) ou large (0), `tendu` : lancé droit devant (1). */
-export class Fouet {
-  constructor(o = {}) {
-    const n = this.n = 46, B = this.B = 3, V = n * 2 * B, idx = []; this.L = o.L || 1.36; this.x = Array.from({ length: B }, () => new Float32Array(n * 3)); this.neuf = true;
-    this.geo = new THREE.BufferGeometry(); const uv = new Float32Array(V * 2); for (let b = 0; b < B; b++) for (let i = 0; i < n; i++) for (const s of [0, 1]) uv.set([s, i / (n - 1)], (b * n * 2 + i * 2 + s) * 2); for (let b = 0; b < B; b++) for (let i = 0; i < n - 1; i++) { const a = (b * n + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(V * 3), 3)); this.geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(V * 3), 3)); this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); this.geo.setIndex(idx);
-    const m = new THREE.MeshStandardMaterial({ color: o.blade || '#eef6fa', metalness: 0.62, roughness: 0.16, side: THREE.DoubleSide, envMapIntensity: 2.4 }); this.eclat = { value: 0 };
-    m.onBeforeCompile = (s) => { s.uniforms.uE = this.eclat; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR;uniform float uE;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float e = abs(vR.x-.5)*2.; float w = fwidth(e); diffuseColor.rgb *= mix(.62,1.,smoothstep(.55-w,.62+w,e)); totalEmissiveRadiance += vec3(1.,.95,.86)*(.17+.7*smoothstep(.6-w,.72+w,e)*(.35+uE)); }'); }; m.customProgramCacheKey = () => 'urumi';
-    this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.mesh.castShadow = true;
-  }
-  /** main, dir : la poignée ; bout : la pointe voulue quand la lame est tendue ; axe : le corps, autour duquel elle tourne. */
-  update(dt, { main, dir, bout, axe, tour, sens = 1, serre = 0, tendu = 0, repos = 0 }) {
-    const { n, B, x } = this, P = this.geo.attributes.position.array, Q = this.geo.attributes.normal.array, tir = tendu * tendu * (3 - 2 * tendu), g = new Float32Array(3), t0 = this.t = (this.t || 0) + dt;
-    for (let b = 0; b < B; b++) {
-      const X = x[b], ph = b * 0.42, Lt = (2.7 - 0.55 * serre - b * 0.16) * (1 - tir) * (1 - 0.42 * repos) + this.L * tir, R = (0.92 - 0.34 * serre) * (1 - 0.05 * b);
-      for (let i = 0; i < n; i++) {
-        const s = i / (n - 1), l = s * Lt, k = i * 3;
-        // Elle tourne : du poing levé, le ruban s'écarte, puis descend en vis autour d'elle
-        const a = tour - sens * (l * (1.72 + 0.7 * serre) + ph), r = R * (1 - exp(-l * 2.3)) * (0.86 + 0.2 * s), H = main.y + 0.05 * sin(l * 4 + b) * s - (0.5 + 0.2 * serre) * l ** 1.25 * 0.72;
-        const e = 1 - exp(-l * 3.4), wx = main.x * (1 - e) + (axe.x + sin(a) * r) * e, wz = main.z * (1 - e) + (axe.z + cos(a) * r) * e, wy = max(0.16 + 0.05 * b, H);
-        // Lancée : droit vers la cible, avec une onde qui s'éteint
-        const on = 0.085 * sin(s * 9 - t0 * 26 + b * 1.3) * s * (1 - s) * (2.2 - 1.6 * tir), tx = main.x + (bout.x - main.x) * s + on * 0.6 * (b - 1), ty = main.y + (bout.y - main.y) * s + on + 0.02 * (b - 1) * s, tz = main.z + (bout.z - main.z) * s;
-        // Au repos : elle pend du poing et s'enroule au sol
-        const c = max(0, l - (main.y - 0.05)), A = c * 5.2 + b * 0.9, rr = 0.17 * min(1, c * 4), px = main.x + dir.x * 0.12 * min(1, l * 6) + (cos(A) - 1) * rr * (c > 0) + 0.02 * b * s, py = max(0.022 + 0.008 * b + 0.006 * sin(A), main.y - l), pz = main.z + dir.z * 0.12 * min(1, l * 6) + sin(A) * rr * (c > 0);
-        for (let q = 0; q < 3; q++) { const w = [wx, wy, wz][q], p = [px, py, pz][q]; let v = w + (p - w) * repos; v += ([tx, ty, tz][q] - v) * tir; g[q] = v; }
-        const f = this.neuf || i === 0 ? 1 : 1 - exp(-(95 - 62 * s + 60 * tir) * dt); X[k] += (g[0] - X[k]) * f; X[k + 1] += (g[1] - X[k + 1]) * f; X[k + 2] += (g[2] - X[k + 2]) * f;
-      }
-      const seg = Lt / (n - 1) * 1.12; for (let i = 1; i < n; i++) { const k = i * 3, j = k - 3, dx = X[k] - X[j], dy = X[k + 1] - X[j + 1], dz = X[k + 2] - X[j + 2], d = sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; if (d > seg) { const q = seg / d; X[k] = X[j] + dx * q; X[k + 1] = X[j + 1] + dy * q; X[k + 2] = X[j + 2] + dz * q; } }
-      for (let i = 0; i < n; i++) { // la largeur du ruban : debout, en travers de sa course
-        const k = i * 3, a = max(0, i - 1) * 3, c = min(n - 1, i + 1) * 3; let tx = X[c] - X[a], ty = X[c + 1] - X[a + 1], tz = X[c + 2] - X[a + 2]; const tl = sqrt(tx * tx + ty * ty + tz * tz) || 1; tx /= tl; ty /= tl; tz /= tl; let ux = -tx * ty, uy = 1 - ty * ty, uz = -tz * ty; const ul = sqrt(ux * ux + uy * uy + uz * uz); if (ul < 0.15) { ux = 1 - tx * tx; uy = -tx * ty; uz = -tx * tz; } const u2 = sqrt(ux * ux + uy * uy + uz * uz) || 1, w = 0.0125 * min(1, (n - 1 - i) / 5 + 0.12) / u2; ux *= w; uy *= w; uz *= w;
-        const nx = uy * tz - uz * ty, ny = uz * tx - ux * tz, nz = ux * ty - uy * tx, nl = sqrt(nx * nx + ny * ny + nz * nz) || 1, o = (b * n * 2 + i * 2) * 3; for (const [s, m] of [[-1, 0], [1, 3]]) { P[o + m] = X[k] + ux * s; P[o + m + 1] = X[k + 1] + uy * s; P[o + m + 2] = X[k + 2] + uz * s; Q[o + m] = nx / nl; Q[o + m + 1] = ny / nl; Q[o + m + 2] = nz / nl; }
-      }
-    }
-    this.neuf = false; this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
-  }
-  /** Le milieu et le bout de la première lame, dans le repère du tireur. */
-  point(s) { const k = Math.round(s * (this.n - 1)) * 3, X = this.x[0]; return new THREE.Vector3(X[k], X[k + 1], X[k + 2]); }
 }

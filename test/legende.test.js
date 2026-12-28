@@ -114,13 +114,19 @@ test('Séraphine : accroché, partir de l’autre côté libère et la découvre
   assert.ok(croc > 15, 'crochets : ' + croc); assert.ok(libre > croc * 0.9, `libérés : ${libre}/${croc}`); assert.ok(ouverte > libre * 0.9, `découverte : ${ouverte}/${libre}`); assert.ok(perdu > 12, 'moissonnés : ' + perdu);
 });
 test('Vesna et Mila : quand elles échangent, la nouvelle frappe du côté d’où elle saute, de son autre main', () => {
-  let n = 0, juste = 0; for (let k = 0; k < 24; k++) { const [d, ev] = make('jumelles', { trick: 0, feinte: 0 }); let vu = 0, att = 0; run(d, 9, () => { const l = list(ev, 'echange'); if (d.echange > 0) { assert.notEqual(d.him.state, 'lunge', 'personne ne frappe en l’air'); assert.equal(d.lunge(), false); } if (l.length > vu) { vu = l.length; att = l.at(-1).cote; } if (att && !(d.echange > 0)) { assert.equal(!!d.him.gaucher, d.qui === 1, 'Mila est gauchère'); if (d.him.state === 'prep') { n++; if (d.him.line === att) juste++; att = 0; } } hold(d, d.threat ? d.him.line : 0); }); }
-  assert.ok(n > 14, 'échanges suivis : ' + n); assert.ok(juste > n * 0.6, `du bon côté : ${juste}/${n}`);
+  let n = 0, juste = 0; for (let k = 0; k < 24; k++) { const [d, ev] = make('jumelles', { trick: 0, feinte: 0 }); let vu = 0, att = 0; run(d, 9, () => { const l = list(ev, 'echange'); if (d.echange > 0) { assert.notEqual(d.him.state, 'lunge', 'personne ne frappe en l’air'); if (d.echange > 0.3) assert.equal(d.lunge(), false); } if (l.length > vu) { vu = l.length; att = l.at(-1).cote; } if (att && !(d.echange > 0)) { assert.equal(!!d.him.gaucher, d.qui === 1, 'Mila est gauchère'); if (d.him.state === 'prep') { n++; if (d.him.line === att) juste++; att = 0; } } hold(d, d.threat ? d.him.line : 0); }); }
+  assert.ok(n > 14, 'échanges suivis : ' + n); assert.ok(juste > n * 0.9, `du bon côté : ${juste}/${n}`);
 });
-test('Devika : entrer dans la lame qui tourne ne touche jamais ; entre deux tours, si', () => {
+test('Devika : entrer quand le fouet tourne ne touche jamais ; quand il retombe, si', () => {
   let bal = 0, ent = 0, bon = 0; for (let k = 0; k < 30; k++) { const [d, ev] = make('devika', { trick: 0 }); let parti = false; d.me.z = d.him.z - 2.2; for (let t = 0; t < 2 && !d.over; t += 1 / 60) { d.next = 9; if (!parti && t > 0.2 && d.siffle) parti = d.lunge() !== false; d.tick(1 / 60); if (list(ev, 'balaye').length) { assert.equal(d.score[0], 0); bal++; break; } }
     const [e, e2] = make('devika', { chain: 0 }); let tape = false; for (let t = 0; t < 16 && !e.over; t += 1 / 60) { if (e.threat || e.him.state === 'prep') hold(e, e.him.line); else { hold(e, 0); if (e.atoi && e.him.baisse > 0 && !tape) { tape = true; ent++; e.lunge(); } } e.tick(1 / 60); if (tape && e.score[0]) { bon++; break; } } }
   assert.ok(bal > 20, 'balayés : ' + bal); assert.ok(ent > 10 && bon > ent * 0.6, `entrés : ${bon}/${ent}`);
+});
+test('Devika : le fouet prend ta lame ; dégager de l’autre côté te libère, sinon le poignard arrive', () => {
+  let pris = 0, libre = 0, lame = 0; for (let k = 0; k < 40; k++) for (const sort of [true, false]) { const [d, ev] = make('devika', { trick: 0 }); let tenu = 0; for (let t = 0; t < 14 && !d.over; t += 1 / 60) {
+    if (d.bind?.croc) { if (!tenu) { tenu = 1; pris++; } hold(d, sort && d.bind.t > 0.4 ? -d.bind.s : 0); } else hold(d, d.him.coupe === 'croc' ? 0 : d.threat || d.him.state === 'prep' ? d.him.line : 0);
+    d.tick(1 / 60); if (tenu && sort && list(ev, 'libre').length) { libre++; break; } if (tenu && !sort && list(ev, 'couteau').length && d.him.gauche) { lame++; assert.ok(d.him.sword.L < 0.6, 'une lame courte'); break; } } }
+  assert.ok(pris > 40, 'prises : ' + pris); assert.ok(libre > pris * 0.42, `dégagés : ${libre}/${pris}`); assert.ok(lame > pris * 0.4, `poignard : ${lame}/${pris}`);
 });
 test('Kassandra : la pointe sonne sur le bronze ; parée, elle s’ouvre', () => {
   let gong = 0, ouvre = 0, bon = 0; for (let k = 0; k < 30; k++) { const [d, ev] = make('kassandra'); let parti = false; d.me.z = d.him.z - 2.2; for (let t = 0; t < 2 && !d.over; t += 1 / 60) { d.next = 9; if (!parti && t > 0.2 && d.couvert) parti = d.lunge() !== false; d.tick(1 / 60); if (list(ev, 'gong').length) { assert.equal(d.score[0], 0); gong++; break; } }

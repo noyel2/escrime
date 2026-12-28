@@ -9,7 +9,7 @@ export const MOMENT = { flow: 0.13, suit: 0.42, dodge: 0.06, pres: 0.13, riposte
 export const DEUX = { p: 0.85, t: 1 };
 const mix1 = (a, b, k) => a + (b - a) * k;
 /** Où la main et la lame s'arment avant une coupe : [de côté, haut, devant, part d'épaule], [direction]. */
-const ARME = { haut: [[0, 0.3, 0.12, 0.35], [0.1, 0.95, -0.4]], cote: [[0.24, 0.04, 0.24, 0], [0.85, 0.5, -0.22]], fauche: [[0.26, -0.1, 0.24, 0], [1, 0.16, 0.05]], dague: [[0.3, 0.2, 0.2, 0.9], [-0.42, 0.86, 0.3]] };
+const ARME = { haut: [[0, 0.3, 0.12, 0.35], [0.1, 0.95, -0.4]], cote: [[0.24, 0.04, 0.24, 0], [0.85, 0.5, -0.22]], fauche: [[0.26, -0.1, 0.24, 0], [1, 0.16, 0.05]], dague: [[0.3, 0.2, 0.2, 0.9], [-0.42, 0.86, 0.3]], croc: [[0.14, 0.42, 0.05, 0.2], [0.1, 0.98, 0.1]] };
 /** La même chose quand on tient l'arme à deux mains : les poings restent devant le corps, jamais dans le masque. */
 const ARME2 = { haut: [[0, 0.3, 0.32, 0.25], [0.08, 0.9, -0.5]], cote: [[0.2, 0.06, 0.38, 0.25], [0.82, 0.56, 0.05]], fauche: [[0.2, -0.1, 0.4, 0.2], [0.94, 0.16, 0.25]], croc: [[0.2, -0.06, 0.38, 0], [0.62, 0.66, 0.42]] };
 /** Sa garde quand rien ne presse, propre à chaque arme : [main (de côté, depuis l'épaule, devant)], [direction]. L'épée droite devant soi, la hache en travers du corps, la lance basse. */
@@ -480,7 +480,7 @@ export class Duel {
   /** Le nom de ce que tu viens de faire. */
   get botte() { const { me } = this; return me.feints > 1 ? 'uneDeuxTrois' : me.feints ? 'uneDeux' : me.kind === 'fente' && this.zone in BOTTES ? this.zone : me.kind; }
   why({ me, him }) {
-    if (him && !me && this.reason === 'bouclier') return 'Son bouclier était fermé. Fais-la frapper, pare, puis touche.'; if (him && !me && this.reason === 'fouet') return 'Sa lame tournait. Entre quand le point s’allume.';
+    if (him && !me && this.reason === 'bouclier') return 'Son bouclier était fermé. Fais-la frapper, pare, puis touche.'; if (him && !me && this.reason === 'fouet') return 'Son fouet tournait. Entre quand il retombe.';
     if (this.reason === 'sortie') return me ? 'Tu l’as poussé hors de la piste.' : 'Tu es sorti de la piste.';
     if (me && him) return 'Vous vous êtes touchés en même temps.';
     if (me) return '';
