@@ -6,7 +6,7 @@ import { RONDE } from './legende.js';
 import { V } from './shapes.js';
 import { bruit, jeu } from './arena.js';
 import { closest, mix } from './steel.js';
-import { Duel, BOTTES, REACH } from './duel.js';
+import { Duel, BOTTES, REACH, TOUCHES } from './duel.js';
 import { FOES, CAST, soften, durcir, forme, castOf, droitier } from './foes.js';
 import TAILLES from './affiches/tailles.json';
 import { BOSS, bossOf } from './boss.js';
@@ -43,7 +43,7 @@ const ui = hub({
   aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
   assaut() { const u = career.cup; when(() => start(fencer(u.foe), { tournoi: true, salle: u.salle, round: u.tour })); },
   rapide(d) { when(() => start(qui(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : qui(d.moi), round: 'Assaut amical' })); },
-  legende(id) { const f = bossOf(id); when(() => start(f, { salle: f.monde, legende: true, round: 'Légende' })); }, approche(l) { if (live) for (const f of l) { forge.ask(f.look, false); forge.monde(f.monde); } },
+  legende(id) { const f = bossOf(id); when(() => start(f, { salle: f.monde, legende: true, round: 'Légende' })); }, approche(l) { if (live) for (const f of l) { forge.ask(f.look, false); forge.monde(f.monde); tirage(f); } },
 });
 if (store.get().muted) { setMuted(true); $('#son2').setAttribute('aria-checked', false); }
 $('#menu').hidden = false; ui.draw(); forge.open(); const body0 = forge.ask(want.look), fonts = Promise.race([Promise.all(['800', '600'].map((w) => document.fonts?.load(w + ' 40px "Rubik"'))), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
@@ -168,7 +168,13 @@ const trails = [new Trail(hero, '#7dffb0')]; let foeTrail = null;
 let slows = []; const slowmo = (...l) => { slows = l; };
 function call(text, d = 1, qui = '') { const e = $('#call'); e.textContent = text; e.dataset.qui = qui; e.className = ''; e.style.setProperty('--d', d + 's'); void e.offsetWidth; e.className = 'on'; }
 const hush = () => { $('#call').className = ''; };
-const board = () => { world.score(rival.name, ...duel.score, rival.light); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
+/** Le duel en cours, noté à chaque touche : si le téléphone ferme la page, on le retrouve au même score. */
+const noter = () => { const { o, tournoi, bag, bottes } = bout; if (Math.max(...duel.score) < TOUCHES) store.set({ duel: { t: Date.now(), lui: rival.id, tournoi, legende: !!o.legende, moi: o.moi?.id, salle: o.salle, round: o.round, score: duel.score, stats: duel.stats, bag, bottes } }); }, effacer = () => { if (store.get().duel) store.set({ duel: null }); };
+function reprendre() {
+  const d = store.get().duel, f = d && (d.tournoi ? fencer : qui)(d.lui); if (!f || Date.now() - d.t > 18e5 || (d.tournoi && career.cup?.foe !== d.lui) || (d.moi && !qui(d.moi))) return effacer();
+  start(f, { ...(d.tournoi && { tournoi: true }), ...(d.legende && { legende: true }), salle: d.salle, moi: d.moi ? qui(d.moi) : null, round: d.round, reprise: d });
+}
+const board = () => { noter(); world.score(rival.name, ...duel.score, rival.light); scores(); }, scores = () => [0, 1].forEach((i) => { const e = $('#s' + i), n = String(duel.score[i]); if (e.textContent === n) return; e.textContent = n; e.classList.remove('bump'); void e.offsetWidth; if (n !== '0') e.classList.add('bump'); });
 const show = (id) => { for (const s of ['menu', 'end']) $('#' + s).hidden = s !== id; };
 const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 
@@ -384,10 +390,10 @@ function start(f, o = {}) {
 }
 function launch(f, o) {
   posted = false; $('#affiche').classList.remove('on');
-  bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; paused(false); forge.rest(true);
+  bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); duel.enGarde(); board(); world.lamp(false, false); if (!store.get().vu) enGarde(); else salute();
+  duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
   sfx.seul = world.roule; const f = rival; mode = 'salute'; cut = true; saltoT = tourT = plieT = penche = monte = monteV = 0; if (f.id === 'oksana') after(0.9, () => sfx.patin(1.2)); if (f.id === 'lucrece') for (const t of [0.8, 1.4, 1.95]) after(t, () => sfx.fils()); if (f.id === 'hojin') after(0.2, () => sfx.bambou()); if (f.id === 'gaspard') after(0.3, () => sfx.corne()); if (f.id === 'zephyrin') after(0.95, () => { tourT = 0.001; sfx.roulement(); after(0.5, () => sfx.cymbale()); }); for (const m of [hero, foe]) { m.stand = 1; m.rest0(); } saluteT = 0; $('#verdict').dataset.who = '';
@@ -396,7 +402,7 @@ function salute() {
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 function finish(won) {
-  mode = 'end'; hush(); $('#board').hidden = true; const f = rival, st = duel.stats, s = store.get(), { o } = bout;
+  mode = 'end'; effacer(); hush(); $('#board').hidden = true; const f = rival, st = duel.stats, s = store.get(), { o } = bout;
   store.set({ forme: forme(s.forme, ...duel.score), lost: { ...s.lost, [f.id]: won ? 0 : (s.lost?.[f.id] || 0) + 1 } }); if (won) sfx.crowd(1.4 * world.loud);
   const r = bout.tournoi ? career.encaisse(career.resultat(won, { parades: st.parades, echange: st.echange, recu: duel.score[1], bag: bout.bag })) : o.legende ? career.legende(won, f.id) : career.rapide(won); r.bottes = bout.bottes;
   $('#etitle').textContent = r.titre ? 'Titre !' : r.legende ? 'Légendaire' : won ? 'Victoire' : r.repechage ? 'Repêchage' : 'Défaite';
@@ -411,17 +417,21 @@ function finish(won) {
 /** Le hall : ton escrimeur, ou l'adversaire que tu regardes, et les menus par-dessus. */
 let shown = 'hero', view = 'corps', spin = 0;
 function lobby(tab, page) {
-  going++; forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.eclipse(1); world.teinte(); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
+  going++; effacer(); forge.rest(false); hush(); info(''); timers.clear(); paused(false); $('#fade').classList.remove('on', 'long'); $('#verdict').classList.remove('on'); star = null; mode = 'menu'; duel = null; reel = null; slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); world.dark(false, true); world.eclipse(1); world.teinte(); world.gold(false); world.lamp(false, false); $('#board').hidden = true; cut = true; show('menu');
   ui.go({ tab: tab || ui.S.tab, page: page || ui.S.page }); if (sync) settle();
 }
 const face = (n) => { if (shown === n) return; shown = n; slide = n === 'foe' ? (posted ? 0 : 1) : -1; spin = 0; }, frameAs = (v) => { if (view !== v) spin = v === 'epee' || v === 'masque' || v === 'coiffe' ? 0.35 : 0; view = v; };
 let sewing = '', moving = '', posted = false, bercer = 0;
 // Les photos des Légendes, nettes, prises exactement sous l'angle du menu : quand le vrai monde arrive dessous, rien ne bouge
-const PHOTOS = import.meta.glob('./affiches/*.webp', { eager: true, query: '?inline', import: 'default' }), tirages = new Map();
+// Elles voyagent à part, une par une, pendant que le jeu tourne déjà ; en mémoire, on ne garde ouvertes que les dernières regardées
+const tirages = new Map(), pellicule = new Map(), adresse = (f) => `./affiches/${f.id}.webp`;
+const negatif = (f) => { let p = pellicule.get(f.id); if (!p) pellicule.set(f.id, p = fetch(adresse(f)).then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b)).catch(() => { pellicule.delete(f.id); return adresse(f); })); return p; };
 function tirage(f) {
-  let p = tirages.get(f.id); if (!p) { const im = new Image(); im.alt = ''; im.src = PHOTOS[`./affiches/${f.id}.webp`]; tirages.set(f.id, p = im.decode().catch(() => {}).then(() => im)); }
-  return p;
+  let p = tirages.get(f.id); if (p) { tirages.delete(f.id); tirages.set(f.id, p); return p; }
+  const im = new Image(); im.alt = ''; tirages.set(f.id, p = negatif(f).then((u) => { im.src = u; return im.decode(); }).catch(() => { tirages.delete(f.id); }).then(() => im));
+  if (tirages.size > 6) tirages.delete(tirages.keys().next().value); return p;
 }
+async function provision() { for (const f of BOSS) { while (duel || document.hidden) await new Promise((r) => setTimeout(r, 1500)); await negatif(f); } }
 const CLICHE = { w: 3.2, h: 3.76, bas: -0.86 };      // ce que couvre une photo, en mètres
 function placer(f) {
   const tall = innerHeight > innerWidth, { cy, V0, ly } = cadrer(TAILLES[f.id]?.[0] || 1.6, 'foe', tall), m = innerHeight / V0, s = $('#affiche').style, x = innerWidth / 2 + (tall ? 0 : V0 * decale() * m), haut = innerHeight / 2 - (CLICHE.bas + CLICHE.h - ly) * m, cle = [m, x, haut].map(Math.round).join();
@@ -455,7 +465,7 @@ function settle() {
 { let px = null; $('#c').addEventListener('pointerdown', (e) => { px = mode === 'menu' ? e.clientX : null; }); $('#c').addEventListener('pointermove', (e) => { if (px !== null && mode === 'menu') { spin += (e.clientX - px) * 0.011; px = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) $('#c').addEventListener(n, () => { px = null; }); }
 // La pause : reprendre, ou partir
 let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
-$('#stop').onclick = () => { sfx.tap(); $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
+const pauser = () => { $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#stop').onclick = () => { sfx.tap(); pauser(); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
 $('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel) { duel.lecon = lecon(); } paused(false); };
 $('#quit').onclick = () => { sfx.tap(); paused(false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.legende ? 'legendes' : 'rapide'); };
 
@@ -486,7 +496,7 @@ addEventListener('keyup', (e) => { keys.delete(e.code); if (duel && e.code.start
 addEventListener('blur', () => { keys.clear(); if (duel) duel.input.walk = 0; });
 for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, unlock, true);
 const son = () => { setMuted(!muted); store.set({ muted }); $('#son2').setAttribute('aria-checked', !muted); return muted; }; $('#son2').onclick = () => { son(); sfx.tap(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && duel && ['fight', 'ready', 'salute'].includes(mode) && !duel.over) paused(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && duel && ['fight', 'ready', 'salute'].includes(mode) && !duel.over) pauser(); });
 
 // --- Mise en scène ---------------------------------------------------------
 const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -762,6 +772,9 @@ resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a');
 if (import.meta.env.DEV || location.hash === '#test') window.__game = { CLICHE, sfx, unlock, plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   pas(dt) { manual = true; if (sync && mode === 'menu') settle(); advance(dt, last += dt * 1000); },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
-await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
+await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) reprendre(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
 // Tout le monde prend une avance pendant que tu regardes les menus
 for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false)); { const f = BOSS.find((x) => !career.c.legendes[x.id]) || BOSS[0]; forge.ask(f.look, false); setTimeout(() => forge.monde(f.monde), 1500); }
+setTimeout(provision, 2500);
+// La carte graphique a tout oublié (trop longtemps en arrière-plan) : on rouvre la page, et le duel reprend où il en était
+$('#c').addEventListener('webglcontextlost', () => { const go = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', go); let n = 0; try { n = +sessionStorage.getItem('perdu') || 0; sessionStorage.setItem('perdu', Date.now()); } catch { /* sans mémoire, une seule fois */ } if (Date.now() - n > 2e4) location.reload(); }; document.addEventListener('visibilitychange', go); setTimeout(go, 400); });

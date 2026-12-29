@@ -1,6 +1,7 @@
 import { GESTES, jouer } from './gestes.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { ombrer, silhouette, grossir } from './affine.js';
 import { V, vinyl, cloth, mesh, lathe } from './shapes.js';
 import { BLADE } from './steel.js';
 import { aspis } from './armes2.js';
@@ -28,11 +29,11 @@ export function gather(look) { const l = list = []; try { new Fencer(look); } fi
 export function pack(g) {
   const a = {}, n = g.attributes.position.count, four = (src, T, k, last) => { const t = new T(n * 4); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) t[i * 4 + c] = Math.round(Math.max(-1, Math.min(1, src[i * 3 + c])) * k); t[i * 4 + 3] = last; } return t; };
   for (const [name, q] of Object.entries(g.attributes)) a[name] = name === 'normal' ? [four(q.array, Int16Array, 32767, 0), 4, true] : name === 'color' ? [four(q.array, Uint8Array, 255, 255), 4, true] : name === 'skinWeight' ? [Uint16Array.from(q.array, (v) => Math.round(v * 65535)), 4, true] : name === 'skinIndex' ? [Uint8Array.from(q.array), 4, false] : [q.array, q.itemSize, false];
-  g.computeBoundingSphere(); const { center: c, radius } = g.boundingSphere; return { a, i: g.index.array, s: [c.x, c.y, c.z, radius] };
+  g.computeBoundingSphere(); const { center: c, radius } = g.boundingSphere; const [i, n0] = ombrer(g.index.array, g.attributes.position.array); return { a, i, n: n0, s: [c.x, c.y, c.z, radius] };
 }
 /** Une forme arrive : elle rejoint la réserve. */
-export function adopt(key, { a, i, s }) {
-  if (SHAPES.has(key)) return SHAPES.get(key); const g = new THREE.BufferGeometry(); for (const n in a) g.setAttribute(n, new THREE.BufferAttribute(...a[n])); g.setIndex(new THREE.BufferAttribute(i, 1)); g.boundingSphere = new THREE.Sphere(V(s[0], s[1], s[2]), s[3]); g.userData.shared = true;
+export function adopt(key, { a, i, s, n: n0 }) {
+  if (SHAPES.has(key)) return SHAPES.get(key); const g = new THREE.BufferGeometry(); for (const n in a) g.setAttribute(n, new THREE.BufferAttribute(...a[n])); g.setIndex(new THREE.BufferAttribute(i, 1)); g.boundingSphere = new THREE.Sphere(V(s[0], s[1], s[2]), s[3]); g.userData.shared = true; silhouette(g, n0 ?? i.length);
   SHAPES.set(key, g); if (SHAPES.size > (small ? 130 : 280)) { const [k, o] = SHAPES.entries().next().value; SHAPES.delete(k); o.dispose(); }      // encore à l'écran ? three.js le renverra de lui-même à la carte graphique
   return g;
 }
@@ -434,7 +435,7 @@ export class Fencer {
     mesh(new THREE.TorusGeometry(f * 1.5, 0.0075, 10, 40), cloth(o.trim), this.cuff, V(0, -0.148, 0), [Math.PI / 2, 0, 0]);
     root.add(this.handR, this.handL, this.cuff); if (this.canne || this.bouclier) root.add(this.outil); else if (this.outil) { this.outil.scale.setScalar(1 / hs); this.handL.add(this.outil); } this.etoffes = []; if (list || bare) return; if (o.dress?.patin) { this.lames = { R: lameDePatin(), L: lameDePatin() }; root.add(this.lames.R, this.lames.L); } if (o.tient) root.add(this.lampe = fanal());
     // Ce qui fait un personnage : sa coiffe, ses parures, ses étoffes
-    if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
+    if (o.hat?.k) this.head.add(this.coiffe = coiffe(o.hat)); this.osses = BONES; for (const q of o.plus || []) PARURES[q.k](this, q); root.traverse((m) => { if (m.isMesh && m.castShadow && m.frustumCulled) grossir(m.geometry); }); for (const q of o.etoffes || []) this.etoffes.push(new Etoffe(this, q));
   }
   /** Fixe des volumes taillés dans la pose de repos sur un os. */
   accroche(bone, l) { const inv = this.rest[bone].clone().invert(), b = this.bones[BONES.indexOf(bone)], done = new Set(); for (const [g, m] of l) { if (!done.has(g)) { g.applyMatrix4(inv); done.add(g); } mesh(g, m, b); } }

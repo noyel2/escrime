@@ -49,7 +49,7 @@ Au clavier : flèches et Espace.
 npm install
 npm run dev     # développement
 npm test        # règles et équilibrage
-npm run build   # dist/index.html, un seul fichier
+npm run build   # dist/index.html, et les affiches des Légendes à côté (dist/affiches)
 
 # après avoir changé une épée, une tenue ou un masque (Playwright requis)
 npx vite build --mode vignettes --outDir /tmp/v && node tools/vignettes.cjs /tmp/v
@@ -62,6 +62,7 @@ npx vite build --mode vignettes --outDir /tmp/v && node tools/vignettes.cjs /tmp
 - `src/gear.js` : qualités, épées, tenues, masques
 - `src/ui.js` : menus. Ils disent ce qu'ils veulent voir ; la 3D suit quand elle est prête, un clic n'attend jamais
 - `src/forge.js`, `src/atelier.js` : les corps sont sculptés sur d'autres cœurs, puis gardés sur le téléphone
+- `src/affine.js` : l'allègement. Faces de décor jamais visibles retirées, ombres en silhouettes simplifiées, public sans détails plus fins qu'un pixel. Si la caméra va ailleurs, élargir `VUES`
 - `src/thumbs.js`, `tools/vignettes.cjs` : photographient les articles de la boutique dans `src/vignettes.webp`
 - `src/halls.js`, `src/arena.js` : les cinq salles
 - `src/audio.js` : sons, entièrement synthétisés

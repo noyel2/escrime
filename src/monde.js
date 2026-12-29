@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { devant } from './affine.js';
 import { V, mesh } from './shapes.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { eclat, ECLAT } from './eclat.js';
@@ -15,7 +16,7 @@ import { etendards, chantier, plusTard } from './batisse.js';
 const { PI, sin, cos, max, min } = Math, C = (c) => { const q = new THREE.Color(c); return `vec3(${q.r.toFixed(4)},${q.g.toFixed(4)},${q.b.toFixed(4)})`; };
 const ready = new Map();
 /** La maquette d'un monde, lumière comprise. Lourde : l'atelier s'en charge pendant que l'écran vit. */
-export const maquette = (id) => { const U = UNIVERS[id], k = kit(U.graine || 11, U.tourne ?? 20), sol = [].concat(U.sol)[0].y ?? -0.1; Object.assign(k.mats, MATIERES[id]); U.batir(k); DETAILS[id]?.(k); const { eclaire, ...d } = k.bake(U.lum, sol);
+export const maquette = (id) => { const U = UNIVERS[id], k = kit(U.graine || 11, U.tourne ?? 20), sol = [].concat(U.sol)[0].y ?? -0.1; Object.assign(k.mats, MATIERES[id]); U.batir(k); DETAILS[id]?.(k); const { eclaire, ...tout } = k.bake(U.lum, sol), d = devant(tout);
   // Les gens ont leur place, leur lumière et leur ombre à leurs pieds
   const gens = ranger(U.places(rng(23)), U.tourne ?? 20); for (const p of gens) { p.L = eclaire(p.x, p.y, p.z).map((v) => Math.round(v * 1e3) / 1e3); if (Math.abs(p.y - sol) < 0.4) tache(d.sol, p.x, p.z, 0.42, 0.62); } return { ...d, parts: quartiers(d), places: gens, gens: plier(U.gens) }; };
 export const matieres = () => pile.value ? null : peindre();

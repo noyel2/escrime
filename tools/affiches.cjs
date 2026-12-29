@@ -1,5 +1,5 @@
 // Photographie les Légendes chez elles, sous l'angle exact du menu : npx vite build && node tools/affiches.cjs && npx vite build
-const { chromium } = require('playwright'), fs = require('fs'), N = 37, dir = __dirname + '/../src/affiches/';
+const { chromium } = require('playwright'), fs = require('fs'), N = 37, dir = __dirname + '/../public/affiches/';
 const PX = 285;      // pixels par mètre : net sur un téléphone, même à la loupe
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), ids = process.argv.slice(2).map(Number), L = ids.length ? ids : [...Array(N).keys()], p = await b.newPage({ viewport: { width: 390, height: 844 } }); p.on('pageerror', (e) => console.log(e.stack));
@@ -20,7 +20,7 @@ const PX = 285;      // pixels par mètre : net sur un téléphone, même à la 
   const all = [...Array(N).keys()].map((i) => { try { return JSON.parse(fs.readFileSync((process.env.TMP || '/tmp') + `/carte-${i}.json`)); } catch { return null; } });
   if (all.every(Boolean)) {
     all.sort((a, b) => a[4] - b[4]);
-    fs.writeFileSync(dir + 'tailles.json', JSON.stringify(Object.fromEntries(all.map(([id, hy, , sol]) => [id, [+hy.toFixed(3), sol]]))) + '\n');
+    fs.writeFileSync(__dirname + '/../src/affiches/tailles.json', JSON.stringify(Object.fromEntries(all.map(([id, hy, , sol]) => [id, [+hy.toFixed(3), sol]]))) + '\n');
     const u = await p.evaluate(async (l) => { const c = document.createElement('canvas'); c.width = 288 * l.length; c.height = 336; const x = c.getContext('2d'); for (let i = 0; i < l.length; i++) { const m = new Image(); m.src = l[i]; await m.decode(); x.drawImage(m, i * 288, 0); } return c.toDataURL('image/webp', 0.8); }, all.map((a) => a[2]));
     fs.writeFileSync(__dirname + '/../src/cartes.webp', Buffer.from(u.split(',')[1], 'base64'));
   }
