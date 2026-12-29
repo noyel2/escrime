@@ -187,6 +187,8 @@ bruit.sur = (n, k) => { if (document.hidden || mode === 'menu') return; if (n ==
 let croiseT = 0, braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
+/** Le temps se retient : sa pointe arrive, ou la tienne cherche le passage. */
+const lent = () => !!duel && (duel.slowT > 0 || !!duel.lis?.on);
 const tipOf = (f) => f.fouet && !f.dagS ? f.fouet.point(1).applyMatrix4(f.root.matrixWorld) : f.dagS ? V(0, 0, f.outil.L).applyMatrix4(f.outil.matrixWorld) : V(0, 0, f.weapon.L - 0.005 - (f.bow?.[1] || 0)).applyMatrix4(f.handR.matrixWorld);
 const spot = (p) => V(-p[0], p[1] + FLOOR, p[2]);         // un point de la simulation, dans la scène
 /** Le choc des lames, à l'endroit et à la force où il a vraiment lieu. */
@@ -197,6 +199,8 @@ function clang({ p, k, line, la, lb }) {
   shake = Math.max(shake, 0.75 * f); kickX = line * 0.12 * f * (la > lb ? 1 : -1); punch = Math.max(punch, 0.4 * f);
   hero.springs.yaw.v -= line * k * la * 1.1; foe.springs.yaw.v -= line * k * lb * 1.1; foe.springs.lean.v -= k * lb * 0.35;
 }
+/** Un conseil, jamais deux fois de suite, et trois fois au plus par partie. */
+const dits = {}; function conseil(k, t) { const d = dits[k] ||= { n: 0, t: -99 }, m = performance.now() / 1000; if (d.n > 2 || m - d.t < 8) return; d.n++; d.t = m; info(t); after(1.8, () => { if ($('#info').textContent === t) info(''); }); }
 function events(type, x = {}) {
   if (type === 'clash') clang(x);
   else if (type === 'scrape') { const f = clamp(x.k / 8, 0.15, 1); sfx.scrape(f); if (Math.random() < 0.6) burst(spot(x.p), 1, 0.0025, 1.4, 0.16); }
@@ -217,11 +221,13 @@ function events(type, x = {}) {
   else if (type === 'baisse') { sfx.open(); buzz(8); foe.springs.sink.v += 0.7; foe.springs.lean.v -= 0.8; }
   else if (type === 'ferme') { if (!['fouet', 'massue', 'baton'].includes(sfx.arme)) sfx.garde(1, 0); }
   else if (type === 'pique') { sfx.whoosh(0.35); punch = Math.max(punch, 0.6); hero.springs.lean.v += 4; }
-  else if (type === 'repris') call('Un peu tard', 0.5);
+  else if (type === 'repris') call(duel.him.tard ? 'Un peu tard' : 'Il se referme', 0.5);
+  else if (type === 'martele') conseil('tape', 'Une tape à la fois : attends ton moment.');
+  else if (type === 'agite') conseil('main', 'Ta lame s’agite : un seul geste, le bon.');
   else if (type === 'missed') { if (!x.parried) call('Trop court', 0.5); }
   else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'change') { glint.userData.t = -0.1; foe.springs.yaw.v += x.line * 1.5; } if (type === 'degage') { buzz(12); punch = 0.4; hero.springs.yaw.v -= x.line * 3; } }
   else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.07; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
-  else if (type === 'parried') { if (x?.dague) return; call('Paré', 0.5); const n = store.get().fermee || 0; if (n < 3) { store.set({ fermee: n + 1 }); info('Garde fermée. Attends que sa lame baisse.'); after(1.6, () => info('')); } }
+  else if (type === 'parried') { if (x?.dague) return; call('Paré', 0.5); shake = Math.max(shake, 0.7); buzz([22, 18, 34]); punch = Math.max(punch, 0.5); hero.springs.lean.v -= 3.4; hero.springs.yaw.v -= x.line * 6; foe.springs.lean.v += 1.8; foe.springs.yaw.v += x.line * 2; const n = store.get().fermee || 0; if (n < 3) { store.set({ fermee: n + 1 }); info('Il a paré. Regarde où va sa lame, passe de l’autre côté.'); after(1.8, () => info('')); } }
   else if (type === 'foeShort') { call('Esquivé !', 0.6); sfx.open(); slowmo([0.12, 0.12]); }
   else if (type === 'don') don(x);
   else if (type === 'touch') touched(x);
@@ -371,10 +377,10 @@ function enGarde(smooth) {
   call(mot || (Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde'), mot ? 0.95 : 0.7); mot = ''; after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (!store.get().vu) store.set({ vu: true }); });
 }
 /** Les trois gestes s'apprennent en les faisant : la première fois, le temps attend ton doigt. */
-const LECON = { pare: 'Sa lame arrive : glisse vers elle', riposte: 'Sa garde est ouverte : tape', baisse: 'Sa lame baisse : à toi, tape', esquive: 'Il charge : tire vers le bas pour esquiver', dedans: 'Elle fauche : tire vers le haut pour entrer dans sa garde' }, lecon = () => { const su = store.get().su || {}; return Object.fromEntries(Object.keys(LECON).map((k) => [k, !su[k]])); };
+const LECON = { passe: 'Il pare : glisse du côté libre', pare: 'Sa lame arrive : glisse vers elle', riposte: 'Sa garde est ouverte : tape', baisse: 'Sa lame baisse : à toi, tape', esquive: 'Il charge : tire vers le bas pour esquiver', dedans: 'Elle fauche : tire vers le haut pour entrer dans sa garde' }, lecon = () => { const su = store.get().su || {}; return Object.fromEntries(Object.keys(LECON).map((k) => [k, !su[k]])); };
 let dit = '';
 function apprend() {
-  const l = duel.lecon, n = duel.over || mode !== 'fight' ? '' : duel.slowT > 0 ? duel.leconDe : { riposte: 'riposte', faille: 'baisse' }[duel.atoi] || '', k = l[n] ? n : ''; if (k === dit) return;
+  const l = duel.lecon, n = duel.over || mode !== 'fight' ? '' : duel.lis?.on ? 'passe' : duel.slowT > 0 ? duel.leconDe : { riposte: 'riposte', faille: 'baisse' }[duel.atoi] || '', k = l[n] ? n : ''; if (k === dit) return;
   if (dit && !l[dit]) store.set({ su: { ...store.get().su, [dit]: true } }); if (k) info(LECON[k]); else if ($('#info').textContent === LECON[dit]) info(''); dit = k;
 }
 /** `o` : { tournoi, salle, moi (un autre escrimeur que le tien), round }. */
@@ -479,9 +485,9 @@ const steer = (x, held = true) => { if (!duel) return; const i = duel.input; i.h
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 thumb($('#c'), {
-  stick(walk, hand, p) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; steer(hand, !!p); },
-  keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || duel.slowT > 0), open: () => fighting() && !!duel.atoi,
-  moment: () => fighting() && duel.slowT > 0, sens: () => duel?.sens ?? -1,
+  stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },
+  keen: () => !!duel && (duel.threat || duel.him.state === 'prep' || lent()), open: () => fighting() && !!duel.atoi,
+  moment: () => fighting() && lent(), sens: () => duel?.sens ?? -1,
   dash, tap: strike, press(on) { coiled = on && mode === 'fight'; },
 });
 $('#c').addEventListener('pointerdown', () => { if (mode === 'replay') next(); else if (mode === 'fight' && duel?.over && overT > 0.45 && !lastTouch.end) next(); else if (mode === 'salute' && saluteT > 0.4) begin(); });
@@ -586,6 +592,7 @@ const CADRES = [
 ];
 const plan = { n: 0, t: 0, fin: -9, cadre: CADRES[0], roll: 0 };
 function choisir() { const l = [0, 1, 2].filter((n) => n !== plan.n); plan.n = plan.force ?? l[Math.floor(Math.random() * l.length)]; plan.t = 0; plan.cadre = CADRES[plan.n]; plan.roll = plan.cadre.roll * duel.him.line; }
+const TETE = new THREE.Vector3();
 function shoot(dt, time) {
   const tall = innerHeight > innerWidth, e = V(), l = V(); let fov = tall ? 50 : 40, k = 7;
   if (reel) {
@@ -608,21 +615,22 @@ function shoot(dt, time) {
     // Par-dessus la main armée : le croisement des lames est au centre de l'image
     lean += (Math.max(0, -duel.me.b) - lean) * Math.min(1, dt * 5); e.set((tall ? -1.3 : -1.5) - 0.42 * lean, 2 - 0.08 * p, hz - (tall ? 1.7 : 1.95) + 0.25 * p); l.set(tall ? 0.02 + 0.2 * clamp(fz - hz - 2.5, 0, 1.2) : -0.1, tall ? 1.08 : 1, m); fov = (tall ? 54 : 42) + clamp(hero.vz, -2.8, 2.5) * 1.3 - 3 * p; k = 11;
     // Le moment de vérité : l'œil vient se placer derrière ta garde. Les deux lames, en grand, et le côté d'où vient la sienne
-    near = ease(near, duel.slowT > 0 ? 1 : duel.him.lu && duel.threat || nearT > 0 ? 0.8 : 0, duel.slowT > 0 ? 8 : 5, dt); nearT = duel.slowT > 0 ? 0.32 : nearT - dt;
+    near = ease(near, lent() ? 1 : duel.him.lu && duel.threat || nearT > 0 ? 0.94 : 0, lent() || duel.me.state === 'parried' ? 9 : 5, dt); nearT = lent() ? 0.32 : duel.me.state === 'parried' && !duel.over ? Math.max(nearT, 0.4) : nearT - dt;
     tight = ease(tight, duel.bind ? 1 : mode === 'fight' && !duel.over && duel.him.state === 'parried' ? 0.6 : duel.face && mode === 'fight' ? 0.55 : 0, 7, dt); fov -= 8 * tight; if (duel.bind) e.x += duel.bind.s * duel.bind.k * 0.12;
     // À toi : l'œil s'avance vers lui, son buste au centre. Le même mouvement à chaque fois : on apprend à le reconnaître
     tour = ease(tour, mode === 'fight' && duel.atoi ? 1 : 0, duel.atoi ? 7 : 5, dt); if (tour > 0.01) { e.lerp(V(tall ? -0.62 : -0.85, 1.72, hz - 0.5), 0.4 * tour); l.lerp(V(0, tall ? 0.92 : 1, fz), tour);  }
-    const cle = duel.slowT > 0 ? 'pare' : ''; if (cle && cle !== filme && time - plan.fin > 0.9) choisir(); if (cle) { filme = cle; plan.fin = time; plan.t += dt; } else if (time - plan.fin > 0.9) filme = '';      // un échange, un seul cadre
+    const cle = lent() ? 'pare' : ''; if (cle && cle !== filme && time - plan.fin > 0.9) choisir(); if (cle) { filme = cle; plan.fin = time; plan.t += dt; } else if (time - plan.fin > 0.9) filme = '';      // un échange, un seul cadre
     if (near > 0.01) {
       // Droit devant, sans suivre sa lame : à gauche de l'image elle vient de gauche, à droite elle vient de droite
-      const c = plan.cadre, q = 1 - Math.exp(-1.6 * plan.t); e.lerp(V((c.x || 0) * duel.him.line, c.y + c.dy * q, hz + c.z + c.dz * q), near); l.lerp(V(0, c.ly, hz + c.lz), near); fov += (c.fov + (c.df || 0) * q - (tall ? 0 : 26) - fov) * near; k = 9 + 5 * near;
+      const c = plan.cadre, q = 1 - Math.exp(-1.6 * plan.t), av = 0.1 + 0.72 * hero.lunge;      // fendu, le corps s'avance : l'œil aussi
+       e.lerp(V((c.x || 0) * duel.him.line, c.y + c.dy * q, hz + c.z + c.dz * q + av), near); l.lerp(V(0, c.ly, hz + c.lz + av * 0.8), near); fov += (c.fov + (c.df || 0) * q - (tall ? 0 : 26) - fov) * near; k = 11 + 15 * near;
     }
     // La touche, vue de trois quarts, sans couper ni s'arrêter : les deux tireurs, la piste, et la salle qui s'allume
     if (duel.over && lastTouch && mode === 'fight') { const q = smooth(0, 0.7, overT), m = (hz + fz) / 2; e.lerp(V(tall ? -2.5 : -3, 1.75, m - (tall ? 3.5 : 3)), q); l.lerp(V(0, tall ? 1.05 : 1, m + 0.25), q); fov += ((tall ? 60 : 44) - fov) * q; k = 6; }
   }
   const cut0 = cut;
   if (cut) { eye.copy(e); look.copy(l); camera.fov = fov; cut = false; } else { const q = 1 - Math.exp(-k * dt); eye.lerp(e, q); look.lerp(l, q); }
-  hero.head.visible = !(near > 0.12 && eye.z > hero.root.position.z - 0.75) || mode !== 'fight';      // on regarde par son masque : il s'efface
+  hero.head.visible = !(near > 0.12 && eye.z > hero.head.getWorldPosition(TETE).z - 0.42) || mode !== 'fight';      // on regarde par son masque : il s'efface
   camera.position.copy(eye); kickX = ease(kickX, 0, 11, dt); punch = ease(punch, 0, 6, dt); if (!still && !reel) camera.position.x -= kickX; shake = ease(shake, 0, 9, dt);
   if (!still && shake > 0.02) camera.position.add(V((Math.random() - 0.5) * 0.04 * shake, (Math.random() - 0.5) * 0.04 * shake, 0));
   camera.lookAt(look); if (duel?.theta && !reel && mode !== 'menu' && mode !== 'end') { const a = duel.theta * 0.42 * (1 - 0.75 * near), p = camera.position, z = hero.root.position.z; p.z -= z; p.applyAxisAngle(HAUT, a); p.z += z; camera.quaternion.premultiply(QA.setFromAxisAngle(HAUT, a)); }
@@ -634,6 +642,7 @@ const ghost = { t: 0, k: 0, key: '', side: 0 };
 /** Le geste attendu maintenant : un côté vers lequel glisser (-1, +1), « tape », ou rien. */
 function gesture() {
   if (duel.bind) return duel.bind.heave > 0 ? -duel.bind.s : duel.bind.s;
+  if (duel.lis) return duel.lis.on ? -duel.lis.c : 0;
   const h = duel.him; if (h.state === 'lunge' && (h.vide || h.lu) || h.coupe === 'croc' && h.state === 'prep') return 0; if (duel.slowT > 0 || duel.threat && h.t < h.dur * 0.7 || h.state === 'prep' && !h.fake && !duel.flou && h.t > h.dur * 0.25) return duel.dedans ? 'haut' : duel.charge ? 'bas' : h.line;
   return duel.atoi ? 'tape' : 0;
 }
@@ -648,7 +657,7 @@ function helper(dt, u) {
   if (tape) { g.beginPath(); g.arc(bx, by, (8 + 20 * q) * u, 0, 7); g.globalAlpha = (1 - q) * 0.9 * ghost.k; glow('rgba(190,215,255,.9)', 8); stroke('#fff', 2 * u); ball(bx, (still ? 7 : 6.5 + Math.cos(q * 6.283)) * u, 1, by); g.beginPath(); g.arc(bx, by, 9.5 * u, 0, 7); g.globalAlpha = 0.45 * ghost.k; stroke('#0a0c1c', 2 * u); }
   else {
     // Le geste se lit là où sont les yeux : un trait de lumière part de ta lame et file jusqu'à la sienne. S'il charge, il descend vers toi
-    const haut = ghost.side === 'haut', bas = haut || ghost.side === 'bas', s = bas ? 1 : ghost.side, W = innerWidth, H = innerHeight, pt = (f, k) => toScreen(V(0, 0, f.weapon.L * k).applyMatrix4(f.handR.matrixWorld)), gros = duel.slowT > 0 ? 1 : 0.55;
+    const haut = ghost.side === 'haut', bas = haut || ghost.side === 'bas', s = bas ? 1 : ghost.side, W = innerWidth, H = innerHeight, pt = (f, k) => toScreen(V(0, 0, f.weapon.L * k).applyMatrix4(f.handR.matrixWorld)), gros = lent() ? 1 : 0.55;
     let ax, ay, bx2, by2; if (bas) { ax = bx2 = W / 2; ay = H * (haut ? 0.7 : 0.42); by2 = H * (haut ? 0.42 : 0.7); } else { const a = pt(hero, 0.45)[0], c = W / 2; ax = clamp(a, 40 * u, W - 40 * u); if ((c - ax) * s < 20 * u) ax = c - s * 70 * u; bx2 = c + s * Math.min(W * 0.38, 190 * u); ay = by2 = H * 0.5; }
     const p = still ? 1 : 1 - (1 - Math.min(1, q * 1.5)) ** 3, fin = Math.min(1, (1 - q) * 6), vu = !bas && duel.me.gx === s ? 0.5 : 1, X = ax + (bx2 - ax) * p, Y = ay + (by2 - ay) * p, L = (c, w, a, x1, y1) => { g.globalAlpha = a * ghost.k * vu; g.beginPath(); g.moveTo(ax, ay); g.lineTo(x1, y1); stroke(c, w); };
     g.lineCap = 'round'; glow('rgba(6,8,20,.9)', 8); L('rgba(255,255,255,.35)', 2 * u, gros, bx2, by2);      // le chemin, toujours visible
@@ -685,14 +694,14 @@ function overlay(dt, now) {
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.mine && plaie ? saignee() : flash.p), u);
-  veil = ease(veil, !fight ? 0 : duel.slowT > 0 ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
+  veil = ease(veil, !fight ? 0 : lent() ? 1 : duel.him.lu && duel.threat && !duel.him.met ? 0.7 : 0, 22, dt);
   if (veil > 0.02) {                                        // le ralenti se voit : deux bandes noires, l'image se vide de ses couleurs
     const W = innerWidth, H = innerHeight, h = H * 0.075 * veil; g.fillStyle = '#0c0f26'; g.fillRect(0, 0, W, h); g.fillRect(0, H - h, W, h);
-    if (duel.slowT > 0) { const k = duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
+    if (lent()) { const k = duel.lis?.on ? duel.lis.t / duel.lis.full : duel.slowT / duel.slowFull; g.fillStyle = '#fff'; g.fillRect(W / 2 - W * 0.3 * k, H - h - 3, W * 0.6 * k, 3); }
   }
   { const h = duel.him; alerte = ease(alerte, !fight || h.lu || h.vide ? 0 : duel.slowT > 0 ? 1 : h.state === 'prep' && !h.fake && !duel.flou ? 0.6 : 0, 14, dt); if (alerte > 0.02) danger(alerte); }
   if (braise > 0.05 && fight) { const v = veil, k = Math.min(1, braise / 3); veil = Math.min(1, 0.45 + 0.55 * k) * Math.min(1, braise); lueur(foe, k > 0.9 ? '255,176,70' : `255,${Math.round(70 + 90 * k)},20`, k > 0.9 ? '255,252,240' : k > 0.6 ? '255,214,130' : '255,140,70', 1.1 + 0.8 * k, u, 1.15 + 0.75 * k); veil = v; }      // le fer rouge éclaire
-  if (veil > 0.02 && fight && duel.him.state === 'lunge') { lueur(hero, '50,225,130', '220,255,235', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
+  if (veil > 0.02 && fight && (duel.him.state === 'lunge' || duel.lis?.on)) { lueur(hero, '50,225,130', '220,255,235', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
   if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u); veil = v; }      // la lame qui a touché reste allumée
   if (mode === 'fight') apprend();
   helper(dt, u);
@@ -765,7 +774,7 @@ function advance(real, now) {
   { const u = star2.userData; u.t += real; const q = u.t / 0.16; star2.visible = q < 1; if (star2.visible) { if (plaie && duel?.over && overT < 0.32) star2.position.copy(saignee()); star2.scale.setScalar(1.15 * u.k * (0.35 + 0.65 * Math.sqrt(q)) * (0.1 + 0.9 * pres(star2.position, 0.3, 2))); star2.material.opacity = (1 - q) ** 1.5; } }
   shoot(real, time); overlay(real, now);
   { const seul = star || (!duel || mode === 'menu' ? (foe.root.visible && !hero.root.visible ? foe : hero) : null), a = (seul || hero).root.position, b = (seul || foe).root.position; world.vise(a.x, a.z, b.z, Math.max(dt, real * 0.5)); }
-  world.update(time, mode === 'fight' && duel?.slowT > 0 ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (duel?.slowT > 0 ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
+  world.update(time, mode === 'fight' && lent() ? dt : Math.max(dt, real * 0.5), (foe.root.position.z + (hero.root.visible ? hero.root.position.z : foe.root.position.z)) / 2, mode === 'fight' ? (lent() ? 'slow' : duel?.bind ? 'bind' : 'fight') : mode, mode === 'fight' && duel?.open ? foe.root.position.z : null);
   for (const t of trails) t.update(dt);
 }
 resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a'); trails.push(foeTrail); calmBody(hero);

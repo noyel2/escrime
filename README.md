@@ -2,20 +2,21 @@
 
 Jeu d'escrime mobile en 3D, jouable au pouce, Premier à cinq touches.
 
-Deux gestes, une seule règle :
+Une règle : lire les lames. Glisser au hasard et taper en boucle ne gagne contre personne (`test/duel.test.js` le vérifie).
 
 - **Sa lame arrive : glisse vers elle.** Le temps ralentit : ta lame est verte, la sienne est rouge, un trait va de l'une à l'autre.
+- **Tu tapes de loin : il pare.** Le temps ralentit, sa lame ferme un côté : glisse de l'autre, et tu passes. Vers sa lame, il te chasse et riposte.
 - **Il charge de loin : tire vers le bas.** Tu recules, il finit dans le vide. Parer marche aussi.
 - **Un petit point s'allume sur lui : tape,** n'importe où. Après ta parade, ton esquive, ou quand il baisse sa lame. La touche part d'un seul élan.
 
 Quand tu marques, les lampes du lieu et les bords de la piste passent au vert ; quand c'est lui, au rouge. La lumière est dans le décor : rien n'est peint sur l'écran.
 
-Plus il est fort, moins il laisse de temps : une parade vive l'ouvre, une parade tardive te sauve sans plus, et il change de côté si tu te couvres trop tôt. Les maîtres enchaînent : seule la dernière parade les ouvre. Mené au score, il se réveille. Le jeu suit ta forme (de -5 à 12) : gagner largement le durcit, perdre le détend.
+Plus il est fort, moins il laisse de temps : une parade vive l'ouvre, une parade tardive te sauve sans plus, et il change de côté si tu te couvres trop tôt. Les maîtres enchaînent : seule la dernière parade les ouvre. Un seul geste compte par attaque : le mauvais côté t'engage. Une lame tenue au même endroit couvre, sans rien ouvrir. À ne faire que parer, il te lit : il feinte ta parade et se referme plus vite ; attaque, et il doit de nouveau se garder. Mené au score, il se réveille. Le jeu suit ta forme (de -5 à 12) : gagner largement le durcit, perdre le détend.
 
-On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Garde fermée, il pare et riposte ; lame baissée, l'attaque passe. Taper sans regarder ne mène à rien.
+On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Lame baissée, l'attaque passe droit ; sinon il se défend, une à trois fois selon son niveau. Marteler ne lance rien : une seule attaque part.
 
 En plus, pour qui veut : tirer vers soi pendant le ralenti esquive ; partir du doigt vers le haut ou le bas fait avancer ou
-reculer ; glisser juste après avoir tapé change de côté en pleine attaque.
+reculer.
 Quelques adversaires, et eux seuls, cherchent le fer : pousse sa lame, et file de l'autre côté quand il pousse de tout son poids.
 
 Ces gestes s'apprennent en jouant : la première fois, le temps attend ton doigt. « Revoir les gestes », dans la pause, les remontre.
