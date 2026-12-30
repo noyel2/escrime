@@ -33,7 +33,7 @@ export class Assaut extends Duel {
     super.enGarde(); const { me, him } = this;
     Object.assign(me, { x: 0.35, y: 0.2, ex: 0, ey: 0, px: 0.35, py: 0.2, vx: 0, vy: 0, b: 0.2, hi: 0 });
     Object.assign(him, { x: 0.1, y: 0.3, ex: 0, ey: 0, qx: 0.1, qy: 0.3, bat: null, o: [1, 0], tours: 0, vuT: 0, presse: 0, sous: 0, hi: 0, b: 0, want: 0 });
-    Object.assign(this, { vus: [], fer1: -9, gel: 0, battus: this.battus || 0, battuT: this.battuT || 0, agit: 0, prevu: false, moodX: 0, moodY: 0.2, suiteN: 0, ouvT: 0 });
+    Object.assign(this, { vus: [], fer1: -9, gel: 0, battus: this.battus || 0, battuT: this.battuT || 0, agit: 0, appui: 0, appuiC: 0, prevu: false, moodX: 0, moodY: 0.2, suiteN: 0, ouvT: 0 });
     this.input.x = me.x; this.input.y = me.y; this.input.held = false; this.next = this.pause() * 0.5 + (this.lecon.pare ? 1.6 : 0.7);
     for (const [p, i] of [[me, 0], [him, 1]]) p.sword.set(...this.intent(p, i));
     // Quand le temps se retient, il se retient pour lui : ta lame garde la vitesse de ton pouce
@@ -263,6 +263,12 @@ export class Assaut extends Duel {
     const { me, him } = this; if (this.over || this.hits.length) return;
     if (this.pris) { const s = this.pris; this.pris = 0; me.sword.grip = 0.2; add(me.sword.vt, [s * 7, 1.5, 0]); this.go(me, 'parried', 0.42, { cause: 'bat' }); me.x = s; me.ex = 0; this.gel = GEL; this.reason = 'bat'; this.emit('parried', { line: s, bat: true }); him.bat = null; if (!this.calm) this.attack('riposte', 0.75, 0, 0); return; }
     if (this.aBattre) { const [x, y, f] = this.aBattre; this.aBattre = null; if (him.state === 'guard') { const n = this.battus++; this.battuT = 7; if (n >= (this.rude > 0.4 ? 1 : 2) && !this.calm) { him.sous = 0.28; this.next = 0.12; this.emit('derobe', {}); } else { this.chasse1('battement', clamp(0.66 - 0.05 * this.rude, 0.48, 0.66) * (0.85 + 0.3 * f), [x, y], f); this.emit('ecarte', { line: Math.sign(x) || 1, fort: f }); } } return; }
+    // Lame contre lame en garde : tant que tu pousses, sa main cède, et sa lame finit par partir
+    if (him.state === 'guard' && me.state === 'guard' && !him.bat && !this.lecon.pare && this.battuT <= 5.6) {
+      const colle = this.time - this.fer1 < 0.09 || this.frole < 0.07, c = this.appuiC || (colle ? Math.sign(him.sword.t[0] - me.sword.t[0]) || 1 : 0), dt = this.dtS || 1 / 60;
+      if (colle && c && me.vx * c > 0.7 && !this.folle) { this.appuiC = c; this.appui = (this.appui || 0) + dt * clamp(0.6 + me.vx * c * 0.45, 0, 3) / this.force; him.ex = 0.5 * c * Math.min(this.appui, 0.3); } else { this.appui = Math.max(0, (this.appui || 0) - dt * 1.5); if (!this.appui) this.appuiC = 0; }
+      if (this.appui > 0.16) { const f = clamp(me.vx * c / 8, 0.15, 1); this.appui = this.appuiC = 0; this.aBattre = [c, 0.1, f]; }
+    }
     // Il chasse ta pointe : tu résistes en poussant contre sa lame, ou tu passes de l'autre côté
     if (me.state === 'lunge' && !me.sur && !me.perce && him.state === 'guard' && (this.time - this.fer1 < 0.05 || this.frole < 0.14 && me.t > 0.12 || this.axe && me.t > me.dur * 0.36)) {
       const l = Math.hypot(me.x, me.y) || 1, o = this.axe || [me.x / l, me.y / l], pris = this.couvre(him, o); if (pris) { const contre = clamp(-(me.vx * o[0] + me.vy * o[1]) / 5, 0, 1), v = 4.2 * this.force * (1 - 0.75 * contre) * (this.dtS || 1 / 60); me.ex += o[0] * v; me.ey += o[1] * v; }

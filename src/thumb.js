@@ -67,7 +67,7 @@ export function poignet(el, on) {
       let u = (x - o[0]) / R, v = (o[1] - y) / R; const garde = m === 'jambes' && on.presse(), pied = m === 'jambes' && !garde ? 0.95 : 0;      // il attaque : tout le pouce est à la lame, tirer vers le bas la baisse et ne fait plus reculer
       if (garde !== serre) { serre = garde; if (Math.abs(v) > 1) { o[1] = y + Math.sign(v) * R; v = Math.sign(v); } }
       if (Math.abs(u) > 1) { o[0] = x - Math.sign(u) * R; u = Math.sign(u); } if (Math.abs(v) > 1 + pied) { o[1] = y + Math.sign(v) * (1 + pied) * R; v = Math.sign(v) * (1 + pied); }
-      const plus = Math.abs(v) - 1; I.walk = pied && plus > 0.12 ? Math.sign(v) * Math.min(1, (plus - (v < 0 ? 0.3 : 0.12)) / 0.5 + 0.2) : 0; if (v < 0 && plus < 0.3) I.walk = 0; v = Math.max(-1, Math.min(1, v)); const n = Math.max(1, Math.hypot(u, v)); I.x = u / n; I.y = v / n;
+      const plus = Math.abs(v) - 1; I.walk = pied && plus > 0.12 ? Math.sign(v) * Math.min(1, (plus - 0.3) / 0.5 + 0.2) : 0; if (plus < 0.3) I.walk = 0; v = Math.max(-1, Math.min(1, v)); const n = Math.max(1, Math.hypot(u, v)); I.x = u / n; I.y = v / n;
     }
     I.held = true; on.doigt([x, y]);
   };

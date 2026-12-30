@@ -727,8 +727,8 @@ function lueur(f, halo, coeur, k, u, gros = 1) {
 /** Les essais : rien ne dit où aller. Les deux lames luisent, plus fort quand le temps se retient ; sous le pouce, la main et la résistance qu'elle rencontre. */
 const traces2 = [];
 function acier(dt, fight, u) {
-  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); if (veil > 0.02 && fight) { lueur(hero, '50,225,130', '220,255,235', 0.7, u, 0.5); lueur(foe, '255,70,40', '255,226,205', 0.85, u, 0.55); }
-  if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u, 0.7); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u, 0.7); veil = v; }
+  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
+  for (const [f, c, m] of [[hero, '#35ff9a', lastTouch?.me], [foe, '#ff3b24', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil : 0, m ? fin * 1.3 : 0), c);
   if (!fight) { traces2.length = 0; return; }
   const p = PISTES[bout.o.essai].pouce;
   if (p === 'trait') { if (stick && !traces2.length) traces2.push({ p: [], t: 0 }); if (stick) traces2.at(-1).p.push([...stick, 0]); for (const T of traces2) { for (const q of T.p) q[2] += dt; T.p = T.p.filter((q) => q[2] < 0.28); g.shadowColor = 'rgba(190,215,255,.9)'; g.shadowBlur = 10 * u * fxr; for (let i = 1; i < T.p.length; i++) { const a = T.p[i - 1], b = T.p[i], k = 1 - b[2] / 0.28; g.globalAlpha = k * 0.9; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); stroke('#fff', (1 + 4 * k) * u); } g.shadowBlur = 0; g.globalAlpha = 1; } while (traces2.length > 1 && !traces2[0].p.length) traces2.shift(); return; }

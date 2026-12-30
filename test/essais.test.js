@@ -34,3 +34,7 @@ test('une attaque basse se pare en tirant simplement le pouce vers le bas', () =
   const P = PISTES.find((p) => p.id === 'jambes'), l = Math.hypot(0.8, 0.6);
   for (const c of [-1, 1]) { const d = new P.C(lui, () => {}); let pare = false; d.think = () => {}; d.me.z = d.him.z - 2.6; for (let i = 0; i < 20; i++) d.tick(DT); d.attack('fente'); Object.assign(d.him, { o: [c * 0.8 / l, -0.6 / l], line: c, lx: c, tours: 0, fake: false, chain: 0 }); for (let t = 0; t < 4 && !d.over && !pare; t += DT) { if (d.threat) { d.input.x = 0; d.input.y = -1; } d.tick(DT); pare = d.him.state === 'parried'; } assert.ok(pare, c < 0 ? 'bas gauche' : 'bas droite'); }
 });
+test('lever sa lame ne colle pas à lui, et un appui tenu en garde chasse la sienne', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C(lui, () => {}); let pire = 9; d.think = () => {}; for (let t = 0; t < 4; t += DT) { d.input.y = 0.9; d.input.walk = 1; d.tick(DT); pire = Math.min(pire, d.gap); } assert.ok(pire > 2.2, `écart ${pire}`);
+  let n = 0; for (let i = 0; i < 12; i++) { let ok = 0, c = 0; const e = new P.C(lui, (k) => { if (k === 'ecarte') ok = 1; }); e.attack = () => {}; e.me.z = e.him.z - 2.75; for (let t = 0; t < 2.5 && !ok; t += DT) { if (t > 0.3) { c ||= Math.sign(e.him.sword.t[0] - e.me.sword.t[0]) || 1; e.input.x = Math.max(-1, Math.min(1, e.input.x + c * 0.05)); e.input.y = e.him.y * 0.8; } e.tick(DT); } n += ok; } assert.ok(n >= 6, `chassée ${n} sur 12`);
+});
