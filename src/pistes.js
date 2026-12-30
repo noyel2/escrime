@@ -34,16 +34,17 @@ class Jambes extends Assaut {
   get cran() { const r = this.foe.react; return this.foe.cran ?? (this.maitre > 0.7 ? 4 : r < 0.175 ? 3 : r < 0.23 ? 2 : r < 0.43 ? 1 : 0); }
   get secours() { return [1, 0.9, 0.75, 0.6, 0.55][this.cran]; }
   /** Il montre un côté, attend que ta lame y aille, et passe de l'autre. Se jeter trop tôt se paie ; suivre sa pointe jusqu'au bout, non. */
-  ruse(kind) { return [0, 0.65, 0.8, 0.85, 0.9][this.cran] * (kind === 'riposte' ? 0.8 : 1); }
-  get fil() { return [0.3, 0.17, 0.16, 0.13, 0.13][this.cran]; }
-  get encore() { return [0, 0, 0.35, 0.6, 0.5][this.cran]; }
-  get mord() { return [0.16, 0.09, 0.06, 0.04, 0.03][this.cran]; }
-  get tard() { return [0.5, 0.65, 0.75, 0.8, 0.85][this.cran]; }
+  ruse(kind) { return [0, 0.75, 0.9, 0.85, 0.9][this.cran] * (kind === 'riposte' ? 0.8 : 1); }
+  get vive() { return [9, 0.5, 0.43, 0.48, 0.48][this.cran]; }
+  get fil() { return [0.3, 0.145, 0.135, 0.13, 0.13][this.cran]; }
+  get encore() { return [0, 0.1, 0.5, 0.5, 0.35][this.cran]; }
+  get mord() { return [0.16, 0.06, 0.045, 0.04, 0.03][this.cran]; }
+  get tard() { return [0.5, 0.75, 0.8, 0.8, 0.85][this.cran]; }
   get elance() { const { me, him } = this; return me.state === 'guard' && me.vx * him.o[0] + me.vy * him.o[1] > 3; }
   /** Ce qu'il te reste pour le suivre après son changement : le temps de le voir et d'y aller, jamais moins. */
-  get relance() { return [0.62, 0.42, 0.39, 0.38, 0.38][this.cran]; }
-  get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.2][this.cran]; }
-  get patient() { return this.cran > 1; }
+  get relance() { return [0.62, 0.39, 0.38, 0.38, 0.38][this.cran]; }
+  get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.2][this.cran] * (this.him.deux ? [1, 0.6, 0.68, 0.75, 1][this.cran] : 1); }
+  get patient() { return this.cran > 0; }
   get beant() { return super.beant * [1, 0.95, 0.88, 0.8, 0.78][this.cran]; }
   get couvert() { return [0, 0.15, 0.45, 0.75, 1][this.cran]; }
   get contre() { return [0.75, 0.65, 0.6, 0.55, 0.5][this.cran]; }

@@ -101,3 +101,10 @@ test('sa feinte prend celui qui se jette ; qui la voit et la suit en 0,3 s la pa
   for (const cran of [1, 2, 3, 4]) { for (const r of [0, 0.3]) { const [f, p] = va(cran, r); assert.ok(f > 14 && p === f, `niveau ${cran}, réaction ${r} : ${p} parées sur ${f}`); } assert.ok(va(cran, 9)[1] < 0, `niveau ${cran} : rester de l'autre côté ne pare pas`); }
   const facile = new P.C({ ...lui, cran: 0 }, () => {}); for (let i = 0; i < 60; i++) { facile.attack('fente'); assert.equal(facile.him.tours, 0); }
 });
+test('il ne reste jamais figé en fente : lame prise puis lâchée, l’attaque se finit toujours', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'); let n = 7; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (const cran of [0, 1, 2, 3, 4]) for (let k = 0; k < 12; k++) {
+    const d = new P.C({ ...lui, cran }, () => {}); d.lecon = {}; let c = 0, X = 0, Y = 0, nx = 0;
+    for (let t = 0; t < 40; t += DT) { if (d.over) { d.enGarde(); c = d.clock; } if (t > nx) { nx = t + 0.1 + rnd() * 0.5; const a = rnd() * 6.28; X = Math.cos(a); Y = Math.sin(a); } Object.assign(d.input, { held: true, x: d.input.x + (X - d.input.x) * 0.4, y: d.input.y + (Y - d.input.y) * 0.4 }); d.tick(DT); if (d.him.state !== 'lunge') c = d.clock; assert.ok(d.clock - c < 3.2, `niveau ${cran} : figé`); }
+  }
+});

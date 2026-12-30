@@ -407,17 +407,18 @@ export class Fencer {
       const h = R['hp' + k], n = R['kn' + k], a = R['an' + k], q = low[k] = n.clone().lerp(a, 0.26);
       br.push([limb(A(h), A(n), b.thigh * 1.02, b.calf * 1.24), 0.045], [limb(A(n), [q.x, q.y, q.z - b.calf * 0.1], b.calf * 1.24, b.calf * 1.2), 0.02]);
       so.push([limb(A(n), A(a), b.calf * 1.02, b.calf * 0.66), 0.004], [limb([lerp(n.x, a.x, 0.3), lerp(n.y, a.y, 0.3), -b.calf * 0.2], [lerp(n.x, a.x, 0.55), lerp(n.y, a.y, 0.55), -b.calf * 0.1], b.calf * 0.84, b.calf * 0.62), 0.05]);
-      up.push([limb([a.x, 0.062, -0.05], [a.x + s * 0.01, 0.05, 0.118], 0.05, 0.047), 0.02], [limb([a.x, 0.07, -0.022], [a.x, 0.125, -0.016], 0.05, b.calf * 0.66 + 0.012), 0.03], [limb([a.x, 0.1, 0.012], [a.x + s * 0.006, 0.062, 0.09], 0.036, 0.036), 0.03]);
+      up.push([limb([a.x, 0.062, -0.05], [a.x + s * 0.01, 0.05, 0.118], 0.05, 0.047), 0.02], [limb([a.x, 0.066, -0.02], [lerp(n.x, a.x, 0.8), 0.15, 0], 0.05, b.calf * 0.78 + 0.011), 0.03], [limb([a.x, 0.1, 0.012], [a.x + s * 0.006, 0.062, 0.09], 0.036, 0.036), 0.03]);
       const f = limb([a.x, 0.016, -0.05], [a.x + s * 0.012, 0.016, 0.122], 0.055, 0.054); sole.push([(x, yy, z) => smax(f(x, 0.016, z), Math.abs(yy - 0.014) - 0.015, 0.008), 0.004]);
     }
     // Deux jambes, pas une jupe : sous l'entrejambe, un jour les sépare jusqu'en bas
     const fourche = y(-0.27), jambes = melt(br), legs = (x, yy, z) => smax(jambes(x, yy, z), 0.007 - Math.abs(x) - Math.max(0, yy - fourche) * 0.9, 0.022);
-    const kn = R.knR.y, cuffY = low.R.y - b.calf * 0.55, over = (x) => (dress.gilet ? y(-0.05) : hem(x)), breech = (x, yy, z) => smax(smax(legs(x, yy, z) + 0.05 * Math.max(0, Math.min(1, (yy - over(x) + 0.004) / 0.045)) - 0.0035 * crease(yy + z * 0.3, cuffY + 0.07, 0.04, 90), yy - over(x) - 0.04, 0.014), cuffY - yy, 0.015);
-    const sock = melt(so), upper = melt(up), slab = melt(sole), shoe = (x, yy, z) => smin(smax(upper(x, yy, z), 0.02 - yy, 0.006), slab(x, yy, z), 0.004);
+    const kn = R.knR.y, cuffY = low.R.y - b.calf * 0.55, over = (x) => (dress.gilet ? y(dress.gilet.lowK < -0.2 ? -0.12 : -0.05) : hem(x)), breech = (x, yy, z) => smax(smax(legs(x, yy, z) + 0.05 * Math.max(0, Math.min(1, (yy - over(x) + 0.004) / 0.045)) - 0.0035 * crease(yy + z * 0.3, cuffY + 0.07, 0.04, 90), yy - over(x) - 0.04, 0.014), cuffY - yy, 0.015);
+    const bas0 = melt(so), sock = (x, yy, z) => smax(bas0(x, yy, z), 0.1 - yy, 0.006), upper = melt(up), slab = melt(sole), shoe = (x, yy, z) => smin(smax(smax(upper(x, yy, z), 0.02 - yy, 0.006), yy - 0.152, 0.012), slab(x, yy, z), 0.004);
     // Gilet ou plastron : une épaisseur de plus, avec ses vraies emmanchures
     const V0 = dress.gilet && { t: 0.02, neck: y(0.76), slope: 1.3, low: y(-0.06), tip: 0.45, ...dress.gilet }; if (V0) V0.low = y(V0.lowK ?? -0.06);
     const vest = V0 && ((x, yy, z) => {
-      const ax = Math.abs(x), hole = Math.hypot((ax - b.sw * 1.12) * 1.05, (yy - y(0.8)) * 0.72) - b.arm * 1.42; let d = smax(trunkCut(x, yy, z) - V0.t, yy - y(0.985), 0.01); d = smin(d, smax(jacketBody(x, yy, z) - V0.t * 0.8, ax - b.sw * 0.8, 0.02), 0.02);
+      const ax = Math.abs(x), hole = Math.hypot((ax - b.sw * 1.12) * 1.05, (yy - y(0.8)) * 0.72) - b.arm * 1.42; const pan = V0.lowK < -0.2 ? 0.014 * Math.max(0, Math.min(1, (y(0.02) - yy) / 0.07)) : 0;      // longue tunique : le bas s'évase, la cuisse passe dessous
+      let d = smax(trunkCut(x, yy, z) - V0.t - pan, yy - y(0.985), 0.01); d = smin(d, smax(jacketBody(x, yy, z) - V0.t * 0.8, ax - b.sw * 0.8, 0.02), 0.02);
       d = smax(d, -hole, 0.016); if (z > 0) d = smax(d, (yy - V0.neck - ax * V0.slope) * 0.55, 0.016);
       return smax(d, V0.low - 0.035 * Math.exp(-((ax / 0.1) ** 2)) * Math.max(0, Math.min(1, z * 12)) - yy, 0.036);
     });
@@ -447,10 +448,11 @@ export class Fencer {
         gHgt -= .004*fold(cu-.03,.004); c *= 1.-.22*line(cu-.03,.0013); ${dress.leg || ''}`, { ...U, uK: { value: cuffY } }, { ...trunk, ...shins });
     garb(sock, [-W - 0.04, 0.05, -0.18], [W + 0.04, cuffY + 0.05, 0.15], 0.011, dress.sock || o.color, `
         float u = p.y-uK; ${dress.band ?? 'c = mix(c, uB, line(u+.035,.011)); c = mix(c, uW, line(u+.062,.006));'}`, { ...U, uK: { value: cuffY } }, shins);
+    const tige = (k) => { const n = R['kn' + k], a = R['an' + k]; return [A(n), A(n.clone().lerp(a, 1 - (0.125 - a.y) / (n.y - a.y)))]; };
     garb(shoe, [-W - 0.07, -0.02, -0.14], [W + 0.07, 0.2, 0.21], 0.0085, dress.shoe || '#fbf8f1', `
         float ax = abs(abs(p.x)-uE.y), t = p.z-p.y*.55; c = mix(c, uS, 1.-edge(p.y-.029)); float u = edge(p.y-.03);
         ${dress.boot ? 'c *= 1.-.3*line(p.y-.036,.003); float st = p.z-.045-p.y*.5; c *= 1.-.3*line(st,.006)*u; gHgt -= .003*fold(st,.005)*u;' : `c = mix(c, uA, u*(1.-edge(p.z+.055))); gHgt -= .003*fold(p.z+.055,.004)*u; float toe = p.z-.092-p.y*.4; gHgt -= .003*fold(toe,.004)*u; c *= 1.-.22*line(toe,.0014)*u;
-        c = mix(c, uA, u*line(t-.035,.0075)); c = mix(c, uA, u*line(t-.005,.0075)); c = mix(c, uA, edge(p.y-.128));`}`, { ...U, uE: { value: new THREE.Vector4(0, Math.abs(R.anR.x), 0, 0) }, uS: col(dress.sole || o.trim) }, { footR: [[[R.anR.x, 0.03, -0.05], [R.anR.x, 0.03, 0.13]]], footL: [[[R.anL.x, 0.03, -0.05], [R.anL.x, 0.03, 0.13]]] });
+        c = mix(c, uA, u*line(t-.035,.0075)); c = mix(c, uA, u*line(t-.005,.0075)); c = mix(c, uA, edge(p.y-.128));`}`, { ...U, uE: { value: new THREE.Vector4(0, Math.abs(R.anR.x), 0, 0) }, uS: col(dress.sole || o.trim) }, { footR: [[[R.anR.x, 0.03, -0.05], [R.anR.x, 0.03, 0.13]]], footL: [[[R.anL.x, 0.03, -0.05], [R.anL.x, 0.03, 0.13]]], shinR: [tige('R')], shinL: [tige('L')] });      // le col de la chaussure suit le tibia : la cheville reste toujours dans l'ouverture
 
     this.head = makeHead(o); root.add(this.head);
     // La bavette retombe sur la poitrine : son bas suit le buste, pas le menton
@@ -584,6 +586,9 @@ export class Fencer {
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
     const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ec = (w.ecart || 0) * (1 - 0.6 * L), ar = V(lerp(-0.07 - ec, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 + ec - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls); { const k = this.leve1 = Math.max(this.shiko || 0, (J.shiko || 0) * jw); if (k > 0.001) { const e = this.cote1 = (J.shiko || 0) * jw > 0.001 ? J.shikoS || 1 : this.shikoS || 1, g = e < 0 ? ar : al, o = e < 0 ? al : ar; g.x += e * 0.44 * k; g.y += 0.62 * k; g.z += (0.08 - g.z) * 0.6 * k; o.x += e * 0.1 * k; } }
 
+    // La semelle touche vraiment le parquet : la cheville se lève juste de ce que demande la pointe ou le talon
+    if (!this.lames) for (const [f, a, plus] of [[fr, ar, tip0], [fl, al, tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F)]]) { const p = clamp(f.pli || 0, -0.9, 0.9); a.y += R.anR.y + 0.002 - an - plus + (p > 0 ? 0.172 : -0.1) * Math.sin(p) - R.anR.y * (1 - Math.cos(p)); }
+
     // Bassin : le poids passe d'un pied à l'autre, se tasse avant de partir, traîne au freinage
     const mid = (rs + ls) / 2, low = lerp(lerp(R.H * (0.835 - w.low), R.H * 0.645, L) - 0.035 * go * (1 - L) - 0.045 * W - 0.05 * X - 0.075 * Q - 0.03 * S - 0.042 * Y - 0.03 * N - 0.05 * E - 0.07 * roar - 0.05 * pump, R.H * 0.985, up) - Math.max(0, spread - (0.61 + w.wide + 0.78 * L) * this.foulee) * 0.16;
     const hipGoal = V(0.045 * gl.c * gl.A + 0.02 + 0.02 * T * Math.sin(time * 0.9 + this.seed) + 0.055 * sd * Q + 0.012 * sway * free + 0.02 * (swingR - swingL) * rest,
@@ -618,7 +623,8 @@ export class Fencer {
       this.put('thigh' + k, hp, kn, ref); this.put('shin' + k, kn, end, ref);
       const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe0 = k === 'R' ? (f.heel ? -0.6 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) - 0.4 * back * clamp(L * 3, 0, 1) + tip0 * 9 : 0.5 * sw + tip0 * 7 + 0.3 * poise * (1 - gl.A), pousse = (f.p || 0) * 0.3 + (this.patins ? f.y * 2.2 : 0);
       const toe = f.toe = f.toe === undefined ? toe0 : lerp(f.toe, toe0, 1 - Math.exp(-26 * dt));      // une attaque arrêtée net repose la pointe, elle ne la claque pas
-      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(toe + pousse + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0), turn, (k === 'L' ? -0.22 * L * (1 - F) : 0) + 0.2 * gl.c * gl.A, 'YXZ')).setPosition(end); if (this.lames) this.lames[k].matrix.copy(this.bones[BONES.indexOf('foot' + k)].matrix);
+      f.pli = toe + pousse + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0);
+      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(f.pli, turn, (k === 'L' ? -0.22 * L * (1 - F) : 0) + 0.2 * gl.c * gl.A, 'YXZ')).setPosition(end); if (this.lames) this.lames[k].matrix.copy(this.bones[BONES.indexOf('foot' + k)].matrix);
     }
 
     // Tête : le regard reste sur l'autre pendant que le corps travaille
