@@ -21,7 +21,7 @@ test('la double tape : un pas de loin, la touche de près, un bond en bas', () =
 });
 test('parer puis esquiver gagne ; ne faire que reculer perd', () => {
   const P = PISTES[0], joue = (alterne) => { let k = 0, w = false; return (d) => { if (d.threat && !w) k++; w = d.threat; if (d.threat) { if (!alterne || k % 2) { if (d.him.t > 0.15) d.double(true); } else { d.input.x = d.him.o[0] * 0.95; d.input.y = d.him.o[1] * 0.95; } } else if (d.atoi) d.double(false); }; };
-  let a = 0, b = 0; for (let i = 0; i < 6; i++) { const u = jouer(P, joue(true)), v = jouer(P, joue(false)); a += u.score[0] > u.score[1]; b += v.score[0] > v.score[1]; } assert.ok(a > b, `alterné ${a}, recul seul ${b}`); assert.ok(b <= 2, `recul seul : ${b}`);
+  let a = 0, b = 0; for (let i = 0; i < 15; i++) { const u = jouer(P, joue(true)), v = jouer(P, joue(false)); a += u.score[0] > u.score[1]; b += v.score[0] > v.score[1]; } assert.ok(a > b, `alterné ${a}, recul seul ${b}`); assert.ok(b <= 5, `recul seul : ${b}`);
 });
 test('le ralenti accompagne chaque attaque, et repart au contact', () => {
   const P = PISTES[0], d = new P.C(lui, () => {}); let bas = 1, apres = 0; for (let t = 0; t < 20; t += DT) { if (d.over) d.enGarde(); if (d.threat && !d.him.lu) bas = Math.min(bas, d.cours); if (d.threat && d.him.t > 0.2) { d.input.x = d.him.o[0] * 0.95; d.input.y = d.him.o[1] * 0.95; } if (d.him.state === 'parried') apres = Math.max(apres, d.cours); d.tick(DT); }
