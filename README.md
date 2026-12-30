@@ -84,4 +84,5 @@ npx vite build --mode vignettes --outDir /tmp/v && node tools/vignettes.cjs /tmp
 - `src/thumb.js` : gestes du pouce
 - `src/pistes.js`, `src/fer.js`, `src/socle.js` : les essais, leur moteur (la lame suit la main, les fers se poussent) et sa base
 - `src/carnet.js` : le rapport des essais, à copier ou rangé dans la base privée de la page.
+- `src/tuto.js` : le mini tuto du premier essai, quatre gestes appris en les faisant
 - `src/main.js` : caméra, ralenti, déroulé

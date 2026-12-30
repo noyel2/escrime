@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PISTES } from '../src/pistes.js';
+import { Tuto } from '../src/tuto.js';
 import { CAST } from '../src/foes.js';
 const lui = CAST.find((f) => f.id === 'anselme'), DT = 1 / 60;
 const jouer = (P, f, max = 60) => { const d = new P.C(lui, () => {}); for (let t = 0; t < max && Math.max(...d.score) < 5; t += DT) { if (d.over) d.enGarde(); f(d, t); d.tick(DT); } return d; };
@@ -23,9 +24,15 @@ test('parer puis esquiver gagne ; ne faire que reculer perd', () => {
   const P = PISTES[0], joue = (alterne) => { let k = 0, w = false; return (d) => { if (d.threat && !w) k++; w = d.threat; if (d.threat) { if (!alterne || k % 2) { if (d.him.t > 0.15) d.double(true); } else { d.input.x = d.him.o[0] * 0.95; d.input.y = d.him.o[1] * 0.95; } } else if (d.atoi) d.double(false); }; };
   let a = 0, b = 0; for (let i = 0; i < 15; i++) { const u = jouer(P, joue(true)), v = jouer(P, joue(false)); a += u.score[0] > u.score[1]; b += v.score[0] > v.score[1]; } assert.ok(a > b, `alterné ${a}, recul seul ${b}`); assert.ok(b <= 5, `recul seul : ${b}`);
 });
-test('le ralenti accompagne chaque attaque, et repart au contact', () => {
-  const P = PISTES[0], d = new P.C(lui, () => {}); let bas = 1, apres = 0; for (let t = 0; t < 20; t += DT) { if (d.over) d.enGarde(); if (d.threat && !d.him.lu) bas = Math.min(bas, d.cours); if (d.threat && d.him.t > 0.2) { d.input.x = d.him.o[0] * 0.95; d.input.y = d.him.o[1] * 0.95; } if (d.him.state === 'parried') apres = Math.max(apres, d.cours); d.tick(DT); }
-  assert.ok(bas < 0.6 && bas > 0.3, `ralenti ${bas}`); assert.ok(apres > 0.95);
+test('le temps ne se fige que lorsque sa pointe va toucher, d’un coup, et jamais longtemps', () => {
+  const essai = (pare) => { const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C(lui, () => {}); let lent = 0, n = 0, was = false, fond = 1, tot = 0, long = 0, l = 0;
+    for (let t = 0; t < 30; t += DT) { if (d.over) d.enGarde(); if (pare && d.threat && d.him.t > 0.12) { d.input.x = d.him.o[0] * 0.95; d.input.y = d.him.o[1] * 0.95; } d.tick(DT); if (d.bulle && !d.gel && !d.over) { lent += DT; l += DT; long = Math.max(long, l); fond = Math.min(fond, d.cours); if (!was) { n++; if (d.pointe > 0.46 || !d.threat) tot++; } was = true; } else { was = false; l = 0; } } return { lent, n, fond, tot, long }; };
+  const passif = essai(false), actif = essai(true); assert.ok(passif.n > 0 && passif.fond < 0.32, `fond ${passif.fond}`); assert.equal(passif.tot, 0, 'trop tôt'); assert.ok(passif.long < 0.85, `durée ${passif.long}`); assert.ok(actif.lent < 1.5, `bien pare, le temps court : ${actif.lent}`);
+});
+test('le mini tuto se finit en quelques secondes, et montre une phrase par geste', () => {
+  for (const id of ['double', 'lame', 'jambes']) { const P = PISTES.find((p) => p.id === id), d = new P.C(lui, () => {}); let fini = 0, dits = []; const T = new Tuto(d, id, { dit: (t) => dits.push(t), bravo() {}, encore: () => d.enGarde(), fini: () => { fini = 1; } });
+    let t = 0; for (; t < 40 && !fini; t += DT) { const k = T.k, i = d.input; i.held = true; if (k === 'lame') { i.x = Math.cos(t * 3); i.y = Math.sin(t * 3); } else if (k === 'pas') { if (id === 'double') { if (chaque(t, 2)) d.double(false); } else i.walk = 1; } else { i.walk = 0; if (k === 'pare' && d.threat && d.him.t > 0.3) { i.x = d.him.o[0] * 0.95; i.y = 0.1; } if (k === 'tape' && T.t > 0.4 && chaque(t, 3)) d.double ? d.double(false) : d.lunge(); } T.tick(DT); d.tick(DT); }
+    assert.ok(fini && t < 16, `${id} : ${t.toFixed(1)} s, resté sur ${T.k}, ${dits.length} phrases`); assert.equal(new Set(dits).size, id === 'lame' ? 3 : 4); }
 });
 test('balancer sa lame gauche-droite en tapotant ne gagne pas', () => {
   for (const id of ['double', 'lame', 'jambes']) { const P = PISTES.find((p) => p.id === id); let n = 0, w = 0; for (const v of [6, 7, 8, 14]) { const d = jouer(P, (d, t) => { d.input.x = Math.sin(t * v); d.input.y = 0.2; if (chaque(t, 4)) d.double ? d.double(false) : d.lunge(); }); w += d.score[0] > d.score[1]; n++; } assert.ok(w <= 1, `${id} : ${w} sur ${n}`); }

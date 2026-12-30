@@ -104,6 +104,12 @@ export const sfx = {
     if (!ctx) return; const n = ctx.currentTime, f = veil.frequency; f.cancelScheduledValues(n); f.setValueAtTime(Math.max(300, f.value), n); f.exponentialRampToValueAtTime(on ? 420 : 18000, n + (on ? 0.07 : 0.03)); if (quiet) return;
     if (on) { tone(150, 0.6, 0.004, 0.5, 'sine', 42); for (const t of [0.24, 0.42, 0.78]) tone(62, 0.55, 0.004, 0.13, 'sine', 40, t); } else hiss(900, 0.28, 0.02, 0.12, 5200, 0.9);
   },
+  /** Le temps se fige : un « brrr » grave qui ralentit et s'enfonce, tout le reste s'étouffe. Il repart d'un claquement d'air. */
+  fige(on) {
+    if (!ctx) return; const n = ctx.currentTime, f = veil.frequency; f.cancelScheduledValues(n); f.setValueAtTime(Math.max(300, f.value), n); f.exponentialRampToValueAtTime(on ? 900 : 18000, n + 0.03);
+    if (!on) return hiss(900, 0.22, 0.006, 0.09, 5200, 0.9); tone(130, 0.42, 0.003, 0.55, 'sine', 38);
+    for (let i = 0, t = 0; i < 11; i++) { const q = i / 11; tone(185 - 95 * q, 0.2 * (1 - 0.75 * q), 0.003, 0.03 + 0.02 * q, 'triangle', 90 - 40 * q, t); t += 0.026 + 0.034 * q; }
+  },
   /** Un projecteur qui s'allume : un claquement sourd. */
   spot() { tone(95, 0.7, 0.001, 0.35, 'sine', 36); hiss(2400, 0.25, 0.001, 0.03, 900); },
   bell() { [1568, 2349, 3136].forEach((f, i) => tone(f, 0.12, 0.002, 0.9 - i * 0.2, 'sine', f, i * 0.045)); },

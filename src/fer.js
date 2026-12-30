@@ -37,15 +37,19 @@ export class Assaut extends Duel {
     this.input.x = me.x; this.input.y = me.y; this.input.held = false; this.next = this.pause() * 0.5 + (this.lecon.pare ? 1.6 : 0.7);
     for (const [p, i] of [[me, 0], [him, 1]]) p.sword.set(...this.intent(p, i));
     // Quand le temps se retient, il se retient pour lui : ta lame garde la vitesse de ton pouce
-    const s = me.sword, d = s.drive; s.drive = (a, b, v, h, f) => { const k = me.state === 'lunge' ? 1 : 1 / Math.max(0.25, this.cours); for (let i = 0, n = Math.ceil(k); i < n; i++) d.call(s, a, b, v, h * k / n, f); };
+    const s = me.sword, d = s.drive; s.drive = (a, b, v, h, f) => { const k = me.state === 'lunge' ? 1 : Math.max(this.threat ? 2 : 1, 1 / Math.max(0.2, this.cours)); for (let i = 0, n = Math.ceil(k); i < n; i++) d.call(s, a, b, v, h * k / n, f); };
   }
-  /** Le ralenti a un seul sens : une pointe est en route, tu as le temps de lire. Léger contre un maître, profond contre un débutant. */
+  /** Tout se joue à vitesse réelle. Un seul instant se retient : sa pointe va te toucher et rien ne l'arrête.
+   *  D'un coup, le temps se fige presque ; ta lame, elle, garde la vitesse de ton pouce. Il repart au contact, et ne dure jamais. */
   get retenu() {
-    const { him, me } = this; if (this.over || this.calm) return 1; const fond = clamp(0.38 + 0.07 * this.rude + (him.kind === 'suite' ? 0.06 : 0), 0.38, 0.62);
-    if (this.threat && !him.vide) return him.t < him.dur * 0.2 ? 1 : him.lu ? 0.8 : fond;
-    if (me.state === 'lunge' && !me.sur && !me.perce && him.state === 'guard' && (this.tenuT = this.time - this.fer1 < 0.05 ? this.clock + 0.22 : this.tenuT || 0) > this.clock) return Math.min(0.7, fond + 0.15);      // sa lame prend la tienne : le temps de résister, ou de passer dessous
-    return 1;
+    const { him, me } = this, b = this.bulle, dure = b ? this.clock - b.t : 9, fond = 0.2 + 0.03 * this.rude; if (this.over || this.calm || !this.threat || him.vide || him.lu) { if (dure < 0.2 && !this.over) return fond; this.bulle = null; return 1; }
+    if (!this.bulle && this.pointe < this.sursis && !this.place && !this.devant && me.vx * him.o[0] + me.vy * him.o[1] < 2.5) this.bulle = { t: this.clock };
+    return this.bulle && this.clock - this.bulle.t < 0.7 ? fond : 1;
   }
+  /** À combien de mètres de toi sa pointe fige le temps : plus tôt contre un débutant, au dernier moment contre un maître. */
+  get sursis() { return clamp(0.44 - 0.03 * this.rude, 0.28, 0.44); }
+  /** Ce qui sépare sa pointe de ta poitrine. */
+  get pointe() { return this.him.sword.t[2] - this.bodies[0].parts[0][2][2]; }
   // --- Ce que l'écran demande -------------------------------------------------------
   /** Le coup de main, de 0 à 1. Il ne choisit jamais le côté : il finit le geste que le pouce a commencé, là où on aurait frôlé la lame sans la prendre. */
   get secours() { return 0; }
@@ -197,8 +201,9 @@ export class Assaut extends Duel {
         const elan = clamp((me.vx * ox + me.vy * oy) / 7, 0, 1), appui = clamp(Math.hypot(me.x, me.y), 0, 1), v = (him.lu ? (0.95 + 1.1 * appui + 3.2 * elan) * (this.folle ? 0.3 : 1 + 0.6 * this.secours) : 0.35) / this.force; this.vif = Math.max(this.vif || 0, elan); him.ex += ox * v * dt; him.ey += oy * v * dt;
       }
       if (Math.hypot(him.ex, him.ey) > SORTI) return this.parried();
+      him.la = this.pointe < 0.03 ? (him.la || 0) + dt : 0;
       const loin = this.bodies[0].parts[0][2][2] - him.sword.t[2] < -0.4;
-      if (!him.vide && !this.hits.length && him.t > him.dur && !loin && !(him.lu && colle)) { const [zone, a, b, r] = this.bodies[0].parts[0], c = mix(a, b, 0.6), n = unit([him.sword.t[0] - c[0], 0, 1]); this.hits.push({ who: 1, t: this.time, zone, p: add([...c], n, r), n, into: 3 }); return; }
+      if (!him.vide && !this.hits.length && (him.t > him.dur || him.la > 0.07 && !him.lu) && !loin && !(him.lu && colle)) { const [zone, a, b, r] = this.bodies[0].parts[0], c = mix(a, b, 0.6), n = unit([him.sword.t[0] - c[0], 0, 1]); this.hits.push({ who: 1, t: this.time, zone, p: add([...c], n, r), n, into: 3 }); return; }
       if (him.t >= him.dur + 0.14) { if (him.lu) return this.parried(); this.go(him, 'recover', this.beant, { cause: 'esquive', jx: him.o[0], jy: -0.5 }); Object.assign(me, { hot: 1.4, bonus: 'esquive' }); this.emit('foeShort', {}); }
     } else {
       if (him.t > him.dur * 0.6) him.z = Math.min(him.z + 1.4 * dt, Math.max(him.z, me.z + foe.reach + 0.3));
@@ -225,7 +230,7 @@ export class Assaut extends Duel {
     for (let r = real; r > 1e-6; r -= 1 / 120) {
       const d = Math.min(r, 1 / 120), { me } = this; this.clock += d; this.gel = Math.max(0, this.gel - d);
       if (this.avalider && !this.folle && !me.sword.pin && me.t > me.dur * 0.35 && Math.hypot(me.ex, me.ey) < SORTI * 0.8 && !(this.axe && !me.sur && me.t < me.dur * 0.55) && (me.sur || this.time - this.fer1 > 0.05 || me.t > me.dur)) { const [q, , z] = this.reste; if (this.contactZ || q < 0.13 || me.sur && q < 0.8 && me.t > me.dur * 0.8) this.enfonce(this.contactZ || z); } else if (me.state !== 'lunge') this.contactZ = null;
-      const veut = this.attend ? 0.004 : this.gel ? 0.4 : this.retenu; const lent = !this.gel && veut > 0.1 && veut < 0.7 || !!this.gel && !!this.ralenti; if (lent !== !!this.ralenti) { this.ralenti = lent; this.emit('temps', { on: lent }); } this.cours += (veut - this.cours) * (1 - Math.exp(-d / (veut < this.cours ? 0.055 : 0.045))); if (veut === 1 && this.cours > 0.995) this.cours = 1;
+      const veut = this.attend ? 0.004 : this.gel ? 0.4 : this.retenu; const lent = !this.gel && veut > 0.005 && veut < 0.7 || !!this.gel && !!this.ralenti; if (lent !== !!this.ralenti) { this.ralenti = lent; this.emit('temps', { on: lent }); } this.cours += (veut - this.cours) * (1 - Math.exp(-d / (veut < this.cours ? 0.014 : 0.022))); if (veut === 1 && this.cours > 0.995) this.cours = 1;
       const s = d * this.cours; this.step(s); sum += s; this.montre = !!this.atoi;
     }
     if (!this.rendered) this.steel(sum, this.corps()); return sum;
