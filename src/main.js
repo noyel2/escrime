@@ -188,7 +188,7 @@ const timers = new Set(), after = (s, f) => { timers.add({ t: s, f }); };
 let plaie = null;
 const accroche = (p, zone) => { const b = foe.bones[zone === 'main' || zone === 'bras' ? 3 : 1]; plaie = { b, l: b.worldToLocal(p.clone()) }; }, saignee = () => { const q = plaie.b.localToWorld(plaie.l.clone()), t = tipOf(hero); return t.distanceTo(q) < 0.22 ? t : q; };
 bruit.sur = (n, k) => { if (document.hidden || mode === 'menu') return; if (n === 'rail') sfx.rail(k); else if (n === 'bambou') sfx.bambou(); else if (n === 'tonnerre') sfx.tonnerre(); else if (n === 'croise') { sfx.croise(); world.secoue(0.6); shake = Math.max(shake, 0.35); } else { sfx.stomp(); shake = Math.max(shake, 0.25); } };
-let croiseT = 0, braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
+let figeT = 0, eclair = 0, croiseT = 0, braise = 0, ooh = 0, kickX = 0, punch = 0, flash = null, veil = 0, alerte = 0, overT = 0;
 const contact = V(); let duel = null, mode = 'menu', shake = 0, tape = [], reel = null, lastTouch = null, saluteT = 0, star = null;
 
 /** Le temps se retient : sa pointe arrive, ou la tienne cherche le passage. */
@@ -210,7 +210,7 @@ let presseT = 0;
 const carnet = new Carnet();
 function essais(type, x) {
   carnet.fait(type, ...(type === 'touch' ? [x.me ? 1 : 0, x.him ? 1 : 0, duel.reason || ''] : type === 'missed' ? [duel.reason || ''] : []));
-  if (type === 'temps') { sfx.fige(x.on); if (x.on) buzz([14, 22, 10, 26, 8]); if (!x.on) punch = Math.max(punch, 0.55); }
+  if (type === 'temps') { sfx.fige(x.on); if (x.on) buzz([14, 22, 10, 26, 8]); if (!x.on) { punch = Math.max(punch, 1); shake = Math.max(shake, 0.7); eclair = 1; } }
   else if (type === 'scrape') { const f = clamp(0.2 + x.k / 8, 0.2, 1); sfx.scrape(f); burst(spot(x.p), 1, 0.0025, 1.5, 0.18); shake = Math.max(shake, 0.1); if (time - presseT > 0.09) { presseT = time; buzz(4); } }
   else if (type === 'ecarte') { sfx.clash(x.line, 1.2, 3); sfx.whoosh(0.3); punch = Math.max(punch, 0.7); shake = Math.max(shake, 0.6); buzz([18, 14, 34]); foe.springs.yaw.v -= x.line * 8; foe.springs.lean.v -= 3; hero.springs.yaw.v -= x.line * 3; }
   else if (type === 'arme') { sfx.whoosh(0.12); sfx.step(1.3); foe.springs.yaw.v += x.line * 5; glint.userData.t = 0; }
@@ -418,10 +418,17 @@ function start(f, o = {}) {
   });
 }
 /** Le premier essai commence par quelques secondes de gestes ; puis le vrai duel, à zéro. */
-const finTuto = () => { tuto = null; $('#tuto').hidden = true; };
+const finTuto = () => { tuto = null; $('#tuto').hidden = true; $('#doigt').className = ''; };
 function apprendre(f, o, id) {
-  const e = $('#tuto'), p = e.querySelector('p'), i = e.querySelector('i'), fini = () => { store.set({ tuto: { ...store.get().tuto, [id]: true } }); finTuto(); launch(f, o); }; dire = []; e.hidden = false;
-  tuto = new Tuto(duel, id, { dit(t, n, k) { p.textContent = nb(t); i.innerHTML = Array.from({ length: k }, (_, j) => `<u class="${j < n ? 'ok' : j === n ? 'la' : ''}"></u>`).join(''); }, bravo() { i.children[tuto?.n]?.classList.add('ok'); sfx.tap(); buzz(12); }, encore() { enGarde(true); }, fini });
+  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = () => { store.set({ gestes: { ...store.get().gestes, [id]: true } }); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
+  tuto = new Tuto(duel, id, {
+    montre([, titre, geste, oui, demo], n, k, phase) {
+      clearTimeout(mot1); const ok = phase === 'bravo'; h.textContent = nb(ok ? oui : titre); p.textContent = ok ? '' : nb(geste); e.classList.toggle('oui', ok); if (phase !== 'faire' || i.childElementCount !== k) i.innerHTML = Array.from({ length: k }, (_, j) => `<u style="--p:${j < n || ok && j === n ? 1 : 0}"></u>`).join('');
+      doigt.className = ok ? '' : demo; if (ok) { sfx.gain?.(); sfx.tap(); buzz([12, 40, 20]); }
+    },
+    jauge(q) { i.children[tuto?.n ?? 0]?.style.setProperty('--p', q); },
+    encore(m) { enGarde(true); if (m) { clearTimeout(mot1); mot1 = setTimeout(() => { if (tuto) h.textContent = nb(m); }, 0); } }, fini,
+  });
   e.querySelector('button').onclick = () => { sfx.tap(); fini(); };
 }
 function launch(f, o) {
@@ -430,7 +437,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().tuto?.[piste.id]) apprendre(f, o, piste.id); else carnet.debut(piste.id, f.id); return enGarde(); }
+  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else carnet.debut(piste.id, f.id); return enGarde(); }
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
@@ -517,7 +524,7 @@ function settle() {
 // La pause : reprendre, ou partir
 let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
 const pauser = () => { $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#stop').onclick = () => { sfx.tap(); pauser(); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
-$('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel?.aLaMain) { const { [PISTES[bout.o.essai].id]: _, ...t } = store.get().tuto || {}; store.set({ tuto: t }); carnet.fin([...duel.score], false); paused(false); return launch(rival, bout.o); } if (duel) duel.lecon = lecon(); paused(false); };
+$('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel?.aLaMain) { const { [PISTES[bout.o.essai].id]: _, ...t } = store.get().gestes || {}; store.set({ gestes: t }); carnet.fin([...duel.score], false); paused(false); return launch(rival, bout.o); } if (duel) duel.lecon = lecon(); paused(false); };
 $('#quit').onclick = () => { sfx.tap(); paused(false); if (duel?.aLaMain) carnet.fin([...duel.score], false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
 
 // --- Commandes : la lame suit le pouce ------------------------------------------
@@ -747,14 +754,16 @@ function lueur(f, halo, coeur, k, u, gros = 1) {
 const traces2 = []; let allumees = null;
 function acier(dt, fight, u) {
   veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, duel.ralenti ? 34 : 16, dt);   allumees = [hero, foe]; if (mode === 'fight' && !duel.over) carnet.image(dt, duel, stick); const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
-  for (const [f, c, m] of [[hero, '#35ff9a', lastTouch?.me], [foe, '#ff3b24', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil : 0, m ? fin * 1.3 : 0), c);
+  // Le temps se fige : la salle s'éteint d'un coup, les deux lames restent allumées. Il repart : tout se rallume plus fort, puis se pose
+  figeT = duel.ralenti ? ease(figeT, 1, 40, dt) : ease(figeT, 0, 30, dt); eclair = ease(eclair, 0, 7, dt); renderer.toneMappingExposure = 1 - 0.62 * figeT + 0.3 * eclair * (1 - figeT);
+  for (const [f, c, m] of [[hero, '#2bff94', lastTouch?.me], [foe, '#ff2a18', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil + 1.9 * figeT : 0, m ? fin * 1.3 : 0), c);
   if (!fight) { traces2.length = 0; return; }
   const p = PISTES[bout.o.essai].pouce;
   if (p === 'trait') { if (stick && !traces2.length) traces2.push({ p: [], t: 0 }); if (stick) traces2.at(-1).p.push([...stick, 0]); for (const T of traces2) { for (const q of T.p) q[2] += dt; T.p = T.p.filter((q) => q[2] < 0.28); g.shadowColor = 'rgba(190,215,255,.9)'; g.shadowBlur = 10 * u * fxr; for (let i = 1; i < T.p.length; i++) { const a = T.p[i - 1], b = T.p[i], k = 1 - b[2] / 0.28; g.globalAlpha = k * 0.9; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); stroke('#fff', (1 + 4 * k) * u); } g.shadowBlur = 0; g.globalAlpha = 1; } while (traces2.length > 1 && !traces2[0].p.length) traces2.shift(); return; }
   if (!stick) return; const [x, y] = stick; g.beginPath(); g.arc(x, y, 26 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); stroke('rgba(255,255,255,.5)', 1.5 * u);
 }
 function overlay(dt, now) {
-  if (allumees && !duel?.aLaMain) { for (const f of allumees) f.weapon?.luire?.(0, '#000'); allumees = null; } if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
+  if (allumees && !duel?.aLaMain) { figeT = eclair = 0; renderer.toneMappingExposure = 1; for (const f of allumees) f.weapon?.luire?.(0, '#000'); allumees = null; } if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.mine && plaie ? saignee() : flash.p), u);
@@ -826,7 +835,7 @@ function graver(dt) {
 function tendre() { const on = fils.visible = foe.o.jeu === 'lucrece' && foe.root.visible && !reel && !(duel?.over && lastTouch?.end && lastTouch.me); if (!on) return; const p = fils.geometry.attributes.position, h = foe.root.position; [[foe.handR, -0.2 * foe.mx], [foe.handL, 0.2 * foe.mx], [foe.head, 0]].forEach(([o, x], i) => { const v = o.getWorldPosition(at0); if (o === foe.head) v.y += 0.36; p.setXYZ(i * 2, v.x, v.y, v.z); p.setXYZ(i * 2 + 1, h.x + x, 4.2, h.z); }); p.needsUpdate = true; }
 function advance(real, now) {
   let slow = 1; if (slows.length) { slow = slows[0][0]; if ((slows[0][1] -= real) <= 0) slows.shift(); }
-  if (tuto && duel && mode === 'fight') tuto.tick(real);
+  if (tuto && duel && mode === 'fight') { tuto.doigt = !!stick; $('#doigt').classList.toggle('pose', !!stick); tuto.tick(real); }
   const dt = duel && mode === 'fight' ? duel.tick(real * slow) : real * slow; time += dt; if (reel) reel.t += real;
   for (const t of [...timers]) if ((t.t -= real) <= 0 && timers.delete(t)) t.f();
   if (duel && mode === 'fight') {

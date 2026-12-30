@@ -75,8 +75,9 @@ function arme(g, K, o) {
 }
 /** Une vraie lame d'épée : trois arêtes, une gorge sur le dessus, un talon large qui s'affine vite puis file jusqu'au bouton. `gras` : l'épaisseur du liseré. */
 const FINES = new Set(['coupe', 'ajouree', 'quillons', 'branches']);
+const TEINTE = new THREE.Color();
 function lameFine(gras = 0) {
-  const T = [[-1, 0.62], [-0.3, 0.2], [0.3, 0.2], [1, 0.62], [0, -1]], pos = [], nor = [], idx = [], M = 40, r = (t) => 0.0027 + 0.0051 * (1 - t) ** 2, at = ([x, y], t) => [x * (r(t) + gras), y * (r(t) * 0.86 + gras), t];
+  const T = [[-1, 0.62], [-0.3, 0.2], [0.3, 0.2], [1, 0.62], [0, -1]], pos = [], nor = [], idx = [], M = 40, r = (t) => 0.0024 + 0.0084 * (1 - t) ** 1.5, at = ([x, y], t) => [x * (r(t) + gras), y * (r(t) * 0.86 + gras), t];
   for (let s = 0; s < 5; s++) { const a = T[s], b = T[(s + 1) % 5], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], base = pos.length / 3; for (let i = 0; i <= M; i++) { pos.push(...at(a, i / M), ...at(b, i / M)); nor.push(...n, 0, ...n, 0); if (i < M) { const k = base + i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
 }
@@ -117,10 +118,10 @@ export function epee(color, o = {}) {
   const fine = FINES.has(K), geo = fine ? lameFine() : new THREE.CylinderGeometry(0.0032, 0.0078, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), rest = geo.attributes.position.clone();
   const blade = mesh(geo, steel, g); blade.frustumCulled = false;
   // Un liseré sombre : la lame se lit sur une veste blanche comme sur la piste
-  const halo = mesh(fine ? lameFine(0.0026) : new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(K === 'plasma' ? { color: o.blade, transparent: true, opacity: 0.35, side: THREE.BackSide } : { color: '#1b2140', side: THREE.BackSide }), g), edge = halo.geometry.attributes.position.clone(); halo.frustumCulled = halo.castShadow = false;
+  const halo = mesh(fine ? lameFine(0.0062) : new THREE.CylinderGeometry(0.0066, 0.0112, 1, 10, N).translate(0, 0.5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(K === 'plasma' ? { color: o.blade, transparent: true, opacity: 0.35, side: THREE.BackSide } : { color: fine ? '#070a16' : '#1b2140', side: THREE.BackSide }), g), edge = halo.geometry.attributes.position.clone(); halo.frustumCulled = halo.castShadow = false;
   // Sa lumière est dans la scène, pas par-dessus : une lame, un bras ou un corps qui passe devant la cache
-  const aura = fine && mesh(lameFine(0.0065), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), g); if (aura) { aura.frustumCulled = aura.castShadow = aura.receiveShadow = aura.visible = false; aura.renderOrder = 3; }
-  g.luire = (k, c) => { if (!steel.emissive) return; steel.emissive.set(c); steel.emissiveIntensity = 0.95 * k; if (aura) { aura.visible = k > 0.02; aura.material.color.set(c); aura.material.opacity = 0.3 * k; } };
+  const aura = fine && mesh(lameFine(0.011), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), g); if (aura) { aura.frustumCulled = aura.castShadow = aura.receiveShadow = aura.visible = false; aura.renderOrder = 3; }
+  g.luire = (k, c) => { if (!steel.emissive) return; steel.emissive.set(c); steel.emissiveIntensity = 0.95 * k; if (fine) steel.color.set(o.blade || '#eef3f7').lerp(TEINTE.set(c), Math.min(0.8, 1.1 * k)); if (aura) { aura.visible = k > 0.02; aura.material.color.set(c); aura.material.opacity = 0.13 * Math.min(1.6, k); } };
   const tip = fine ? new THREE.Group() : mesh(new THREE.SphereGeometry(0.0125, 14, 10), vinyl(color), g);
   if (fine) {      // la pointe d'arrêt : le ruban, le barillet d'acier, et le bouton plat qui rentre quand on touche
     g.add(tip); const cyl = (a, b, l, z, m) => mesh(new THREE.CylinderGeometry(a, b, l, 16).rotateX(Math.PI / 2), m, tip, V(0, 0, z)); cyl(0.0036, 0.0032, 0.07, -0.055, vinyl(color)); cyl(0.0041, 0.0041, 0.018, -0.011, cup); cyl(0.0024, 0.0024, 0.004, 0, steel); cyl(0.004, 0.004, 0.0035, 0.0032, steel);
