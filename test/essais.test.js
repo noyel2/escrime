@@ -32,8 +32,8 @@ test('le temps ne se fige que lorsque sa pointe va toucher, d’un coup, et jama
 const lecon = (id, geste, max = 60) => { const P = PISTES.find((p) => p.id === id), d = new P.C(lui, () => {}), vu = []; let fini = 0; const T = new Tuto(d, id, { montre: (e, n, k, ph) => vu.push([e[0], ph]), jauge() {}, encore: () => d.enGarde(), fini: () => { fini = 1; } }); let t = 0; for (; t < max && !fini; t += DT) { geste(d, T, t); T.tick(DT); d.tick(DT); } return { d, T, vu, fini, t }; };
 test('le mini tuto : le vrai geste valide chaque étape, on a le temps de lire', () => {
   for (const id of ['double', 'lame', 'jambes']) {
-    const r = lecon(id, (d, T, t) => { const { k } = T, i = d.input; i.walk = 0; if (k === 'lame') { i.x = Math.cos(t * 4); i.y = Math.sin(t * 4); } else if (k === 'avant' || k === 'arriere') { const s = k === 'avant' ? 1 : -1; if (id === 'double') { if (chaque(t, 2)) d.double(s < 0); } else i.walk = s; } else if (d.threat && d.him.t > 0.25) { i.x = d.him.o[0] * 0.95; i.y = 0.1; } else if (k !== 'pare' && d.atoi && chaque(t, 4)) d.double ? d.double(false) : d.lunge(); });
-    assert.ok(r.fini && r.t < 45, `${id} : ${r.t.toFixed(1)} s, resté sur ${r.T.k} ${r.T.phase}`); assert.equal(r.vu.filter(([, p]) => p === 'bravo').length, id === 'lame' ? 4 : 6); assert.ok(r.t > 16, 'trop vite pour lire');
+    const r = lecon(id, (d, T, t) => { const { k } = T, i = d.input; i.walk = 0; if (k === 'lame') { i.x = Math.cos(t * 4); i.y = Math.sin(t * 4); } else if (k === 'avant' || k === 'arriere') { const s = k === 'avant' ? 1 : -1; if (id === 'double') { if (chaque(t, 2)) d.double(s < 0); } else i.walk = s; } else if (k === 'bond') { if (d.him.state === 'prep') d.rompre(); } else if (d.threat && d.him.t > 0.25) { i.x = d.him.o[0] * 0.95; i.y = 0.1; } else if (k !== 'pare' && d.atoi && chaque(t, 4)) d.double ? d.double(false) : d.lunge(); });
+    assert.ok(r.fini && r.t < 52, `${id} : ${r.t.toFixed(1)} s, resté sur ${r.T.k} ${r.T.phase}`); assert.equal(r.vu.filter(([, p]) => p === 'bravo').length, { lame: 4, double: 6, jambes: 7 }[id]); assert.ok(r.t > 16, 'trop vite pour lire');
   }
 });
 test('le mini tuto ne valide rien pour un doigt posé sans rien faire, ni pour des tapes au hasard', () => {
@@ -121,4 +121,22 @@ test('sa lame basse se soulève : passer dessous et lever l’emporte, doucement
   const P = PISTES.find((p) => p.id === 'jambes');
   for (const v of [4, 9, 18]) { let ok = false; const d = new P.C({ ...lui, cran: 2 }, (e) => { if (e === 'ecarte') ok = true; }), m0 = d.main1; d.lecon = {}; d.input.held = true; d.think = () => {}; d.main1 = function (dt) { const h = this.him; if (h.state === 'guard') Object.assign(h, { x: 0, y: -0.7, b: 0, hi: -0.56 }); else m0.call(this, dt); };
     for (let t = 0; t < 0.6; t += DT) d.tick(DT); d.input.x = 0; d.input.y = -1; d.croise = d.contact = () => {}; for (let t = 0; t < 0.5; t += DT) { d.him.z = d.me.z + 2.7; d.tick(DT); } delete d.croise; delete d.contact; const y0 = d.him.sword.t[1]; let haut = 0; for (let t = 0; t < 0.6; t += DT) { d.input.y = Math.min(0.9, d.input.y + v * DT); d.tick(DT); haut = Math.max(haut, d.him.sword.t[1] - y0); } assert.ok(ok && haut > 0.4, `pouce ${v} : ${haut.toFixed(2)} m`); }
+});
+test('un vrai coup dans sa lame arrête toujours l’attaque, même pendant une feinte', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'); let n = 5, coups = 0, passe = 0; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (const cran of [2, 3, 4]) for (let g = 0; g < 8; g++) {
+    let franc = false, see = 0, k = '', X = 0, Y = 0; const d = new P.C({ ...lui, cran }, (e, x) => { if (e === 'foeLunge') franc = false; if (e === 'touch' && x.him && franc && !d.folle) passe++; }); d.lecon = {};
+    for (const f of ['contact', 'effleure']) { const f0 = d[f].bind(d); d[f] = (c, h) => { if (c && d.him.state === 'lunge' && d.me.state === 'guard') { const l = Math.hypot(c.n[0], c.n[1]); if (l > 0.3 && (d.me.vx * -c.n[0] + d.me.vy * -c.n[1]) / l > 2.7) { franc || coups++; franc = true; } } f0(c, h); }; }
+    for (let t = 0; t < 45; t += DT) { if (d.over) d.enGarde(); const m = d.him, at = m.state === 'lunge' || m.state === 'prep', s = at ? 'a' + m.o : m.state; if (s !== k) { k = s; see = t + 0.3 + rnd() * 0.15; } if (at && t > see) [X, Y] = m.o; const u = X - d.input.x, w = Y - d.input.y, l = Math.hypot(u, w) || 1, q = Math.min(1, 0.27 / l); Object.assign(d.input, { held: true, x: d.input.x + u * q, y: d.input.y + w * q }); d.tick(DT); }
+  }
+  assert.ok(coups > 60, `trop peu de coups : ${coups}`); assert.ok(passe <= coups * 0.02, `${passe} touches malgré ${coups} vrais coups`);
+});
+test('le bond arrière demandé pendant qu’il arme part avec son bras, et l’attaque fend l’air ; deux de suite, il suit', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'); let bonds = 0, esq = 0; const d = new P.C({ ...lui, cran: 3 }, (e, x) => { if (e === 'dash') { bonds++; if (x.esquive) esq++; } }); d.lecon = {}; d.think = () => {};
+  const va = () => { d.me.z = d.him.z - 2.6; d.attack('fente'); Object.assign(d.him, { fake: false, tours: 0 }); d.rompre(); for (let t = 0; t < 1.2 && !d.over; t += DT) { if (d.him.state === 'prep') d.rompre(); d.tick(DT); } };
+  for (let i = 0; i < 20; i++) d.tick(DT); va(); assert.deepEqual([bonds, esq, d.over || false], [1, 1, false]); assert.equal(d.him.state, 'recover'); for (let t = 0; t < 2; t += DT) d.tick(DT); va(); assert.equal(esq, 1, 'le deuxième de suite est suivi');
+});
+test('une tape un peu trop tôt n’est pas perdue : elle part dès que sa lame est écartée', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C({ ...lui, cran: 1 }, () => {}); d.lecon = {}; d.think = () => {}; d.me.z = d.him.z - 2.6; for (let i = 0; i < 20; i++) d.tick(DT); d.attack('fente'); Object.assign(d.him, { fake: false, tours: 0 }); let tap = false, part = false;
+  for (let t = 0; t < 4 && !d.over; t += DT) { if (d.threat) { [d.input.x, d.input.y] = d.him.o; if (d.him.lu && !tap) { tap = true; d.lunge(); } } d.tick(DT); if (d.me.state === 'lunge') { part = true; break; } } assert.ok(tap && part);
 });

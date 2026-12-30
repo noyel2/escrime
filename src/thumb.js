@@ -59,7 +59,7 @@ export function thumb(el, on) {
 /** Le pouce tient l'épée. `on.mode()` : 'double', 'lame', 'jambes', 'pas', 'trait', ou rien quand un autre s'en occupe. Il se lit en continu et en relatif :
  *  poser le doigt ne déplace jamais la lame, et un demi-tour répond au premier millimètre. */
 export function poignet(el, on) {
-  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false; const unit = () => Math.min(innerWidth, 460) / 390;
+  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, sousT = [], pretR = true; const unit = () => Math.min(innerWidth, 460) / 390;
   const lire = (x, y, t, m) => {
     const R = 46 * unit(), I = on.input();
     if (m === 'pas') { const d = (first[1] - y) / (34 * unit()), k = Math.abs(d); I.walk = k < 0.3 ? 0 : Math.sign(d) * Math.min(1, (k - 0.3) / 0.7 + 0.25); if (k > 1.5) first[1] = y + Math.sign(d) * 51 * unit(); }
@@ -85,6 +85,9 @@ export function poignet(el, on) {
       // Descendre la lame n'est pas bondir : le bond veut un geste à lui, un grand coup sec, doigt tout juste posé
       const voulu = m !== 'jambes' || !on.basse?.() && t - first[2] < 240;
       const a = tr[0], dx = x - a[0], dy = y - a[1];
+      if (m === 'jambes' && on.rompre) {      // il attaque : descendre baisse la lame ; continuer d'un coup, bien plus bas, fait bondir en arrière
+        if (dy < -6 * u) pretR = true; if (!on.presse() || on.input().y > -0.8) sousT = []; else { sousT.push([x, y, t]); while (sousT.length > 2 && t - sousT[0][2] > 130) sousT.shift(); const b = sousT[0], by = y - b[1]; if (pretR && t - sauteT > 700 && by > (on.basse?.() ? 74 : 56) * u && by > 2.6 * Math.abs(x - b[0])) { sauteT = t; pretR = false; sousT = []; on.rompre(); } }
+      }
       if (voulu && m !== 'trait' && m !== 'double' && t - sauteT > 380 && Math.abs(dy) > (m === 'jambes' ? 88 : m === 'lame' ? 66 : 44) * u && Math.abs(dy) > (m === 'pas' ? 2.2 : 3) * Math.abs(dx) && (dy > 0 || m === 'pas') && (m !== 'lame' || on.presse())) { sauteT = t; on.dash(dy > 0 ? -1 : 1); }
       if (m === 'trait') {
         const vx = x - a[0], vy = y - a[1], v = Math.hypot(vx, vy); if (v < 9 * u && t - a[2] > 50) { debut = [x, y, t]; sens = null; }      // le doigt s'est posé : un nouveau trait peut naître

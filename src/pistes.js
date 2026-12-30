@@ -24,8 +24,10 @@ class Jambes extends Assaut {
   get seules() { return false; }
   get marche() { return [2.7, 1.55]; }
   /** Lever sa lame ne doit pas coller à lui : à portée, le pas s'arrête de lui-même. Trop près, les jambes redonnent du champ. */
+  /** Tirer franchement vers soi pendant qu'il attaque : un bond arrière, un seul. S'il arme encore, le geste attend que son bras parte. */
+  rompre() { this.rompT = this.clock; }
   stepMe(dt) {
-    const { input, me, him } = this, w = input.walk, g = this.gap; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
+    const { input, me, him } = this, w = input.walk, g = this.gap; if (this.clock - (this.rompT ?? -9) < 0.45) { if (this.threat && !him.vide && !him.lu && him.t > 0.03) { this.rompT = -9; this.dash(-1); } } else if (him.state === 'guard') this.rompT = -9; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
     if (w > 0) input.walk = w * clamp((g - 2.62) / 0.45, 0, 1); if (w >= 0 && g < 2.5 && me.state === 'guard' && him.state === 'guard' && !this.atoi && me.z > -5) input.walk = -clamp((2.5 - g) * 3, 0, 0.7);
     super.stepMe(dt); input.walk = w;
   }
@@ -37,17 +39,19 @@ class Jambes extends Assaut {
   ruse(kind) { return [0, 0.75, 0.9, 0.85, 0.9][this.cran] * (kind === 'riposte' ? 0.8 : 1); }
   get vive() { return [9, 0.5, 0.43, 0.48, 0.48][this.cran]; }
   get fil() { return [0.3, 0.145, 0.135, 0.13, 0.13][this.cran]; }
-  get encore() { return [0, 0.1, 0.5, 0.5, 0.35][this.cran]; }
+  get encore() { return [0, 0, 0.08, 0.12, 0.25][this.cran]; }
+  get recul1() { return 0.86; }
+  get garde1T() { return 0.55; }
   get mord() { return [0.16, 0.06, 0.045, 0.04, 0.03][this.cran]; }
   get tard() { return [0.5, 0.75, 0.8, 0.8, 0.85][this.cran]; }
   get elance() { const { me, him } = this; return me.state === 'guard' && me.vx * him.o[0] + me.vy * him.o[1] > 3; }
   /** Ce qu'il te reste pour le suivre après son changement : le temps de le voir et d'y aller, jamais moins. */
-  get relance() { return [0.62, 0.39, 0.38, 0.38, 0.38][this.cran]; }
-  get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.2][this.cran] * (this.him.deux ? [1, 0.6, 0.68, 0.75, 1][this.cran] : 1); }
+  get relance() { return [0.62, 0.39, 0.38, 0.38, 0.35][this.cran]; }
+  get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.24][this.cran] * (this.him.deux ? [1, 0.6, 0.68, 0.75, 1][this.cran] : 1); }
   get patient() { return this.cran > 0; }
-  get beant() { return super.beant * [1, 0.95, 0.88, 0.8, 0.78][this.cran]; }
+  get beant() { return super.beant * [1, 0.95, 0.88, 0.8, 0.7][this.cran]; }
   get couvert() { return [0, 0.15, 0.45, 0.75, 1][this.cran]; }
-  get contre() { return [0.75, 0.65, 0.6, 0.55, 0.5][this.cran]; }
+  get contre() { return [0.75, 0.65, 0.6, 0.55, 0.45][this.cran]; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
   /** Le débutant n'apprend rien ; le moyen comprend à la quatrième, le fort à la troisième, le maître dès la deuxième. */

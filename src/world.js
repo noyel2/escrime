@@ -35,7 +35,7 @@ export function buildWorld(scene, small, first = 'arene') {
       c = mix(c, ink, Ln(vP.z,.02)); c = mix(c, ink, Ln(az-2.,.02)); c = mix(c, uA, Ln(az-5.,.03)); c = mix(c, ink*.8, Ln(abs(vP.x)-.93,.006));
       c *= mix(1., .3, smoothstep(4.5,7.4,az))*(.3+.7*uOn); { float f = max(0.,abs(vP.z-uFoyer.x)-uFoyer.y)/2.4; c *= mix(vec3(.2,.21,.28), vec3(1.05,1.02,.97), exp(-f*f)); }
       diffuseColor.rgb = c;`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uStripL*exp(-(vP.x+1.)*7.)*.14 + uStripR*exp(-(1.-vP.x)*7.)*.14 + uWaveC*uWave.z*exp(-pow((length(vec2(vP.x,vP.z-uWave.x))-uWave.y)*1.5,2.))*.8 + vec3(1.,.88,.66)*uSpot.y*.3*smoothstep(1.,.55,length(vec2(vP.x,vP.z-uSpot.x)));');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uStripL*exp(-(vP.x+1.)*7.)*.14 + uStripR*exp(-(1.-vP.x)*7.)*.14 + uWaveC*uWave.z*exp(-pow((length(vec2(vP.x,vP.z-uWave.x))-uWave.y)*1.5,2.))*.8;');
   };
   mesh(new RoundedBoxGeometry(W, 0.06, 14.6, 4, 0.028), top, piste, V(0, 0.07, 0)).castShadow = false;
   const strips = [-1, 1].map((s) => { const m = new THREE.MeshBasicMaterial({ color: '#fff', fog: false }); const b = mesh(new THREE.CapsuleGeometry(0.016, 14.4, 6, 12), m, scene, V(s * (W / 2 + 0.085), 0.075, 0), [Math.PI / 2, 0, 0]); b.castShadow = b.receiveShadow = false; return m; });

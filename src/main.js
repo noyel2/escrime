@@ -426,8 +426,8 @@ function start(f, o = {}) {
 }
 /** Le premier essai commence par quelques secondes de gestes ; puis le vrai duel, à zéro. */
 const finTuto = () => { tuto = null; $('#tuto').hidden = true; $('#doigt').className = ''; };
-function apprendre(f, o, id) {
-  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = () => { store.set({ gestes: { ...store.get().gestes, [id]: true } }); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
+function apprendre(f, o, id, seul = false) {
+  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = () => { store.set({ gestes: { ...store.get().gestes, [id]: true, bond: true } }); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
   tuto = new Tuto(duel, id, {
     montre([, titre, geste, oui, demo], n, k, phase) {
       clearTimeout(mot1); const ok = phase === 'bravo'; h.textContent = nb(ok ? oui : titre); p.textContent = ok ? '' : nb(geste); e.classList.toggle('oui', ok); if (phase !== 'faire' || i.childElementCount !== k) i.innerHTML = Array.from({ length: k }, (_, j) => `<u style="--p:${j < n || ok && j === n ? 1 : 0}"></u>`).join('');
@@ -435,7 +435,7 @@ function apprendre(f, o, id) {
     },
     jauge(q) { i.children[tuto?.n ?? 0]?.style.setProperty('--p', q); },
     encore(m) { enGarde(true); if (m) { clearTimeout(mot1); mot1 = setTimeout(() => { if (tuto) h.textContent = nb(m); }, 0); } }, fini,
-  });
+  }, seul);
   e.querySelector('button').onclick = () => { sfx.tap(); fini(); };
 }
 function launch(f, o) {
@@ -444,7 +444,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C({ ...f, ...(o.maitre && { maitre: o.maitre }), ...(o.cran !== undefined && { cran: o.cran }) }, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else carnet.debut(piste.id, f.id); return enGarde(); }
+  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C({ ...f, ...(o.maitre && { maitre: o.maitre }), ...(o.cran !== undefined && { cran: o.cran }) }, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else if (piste.id === 'jambes' && !store.get().gestes?.bond) apprendre(f, o, piste.id, true); else carnet.debut(piste.id, f.id); return enGarde(); }
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
@@ -564,7 +564,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, rompre() { if (fighting() && duel.rompre) { carnet.fait('coup-sec', -1); duel.rompre(); } }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },
