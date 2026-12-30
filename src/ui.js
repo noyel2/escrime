@@ -66,8 +66,8 @@ export function hub(h) {
         <button class="big" data-a="defier" id="go" ${ok ? '' : 'disabled'}>${ok ? 'Défier' : `${PIC.cadenas} Bats ${SECRET} légendes`}</button>`;
     },
     essais() {
-      h.view('foe'); h.foe(qui('anselme')); h.hall('club');
-      return `${back('Essais', `Le même adversaire, ${PISTES.length} façons de jouer`)}<div class="liste">${PISTES.map((p, i) => `<button class="tournoi essai" data-a="essai:${i}"><b>${i + 1}. ${p.n}</b><span>${nb(p.s)}</span></button>`).join('')}</div>`;
+      const r = h.rivalEssai(); h.view('foe'); h.foe(qui(r)); h.hall('club');
+      return `${back('Essais', `Choisis ton adversaire, puis ta façon de jouer`)}<div class="trio">${[['gaston', 'Facile'], ['anselme', 'Fort'], ['corbeau', 'Très fort']].map(([id, n]) => `<button aria-pressed="${id === r}" data-a="contre:${id}"><b>${n}</b><span>${qui(id).name}</span></button>`).join('')}</div><div class="liste">${PISTES.map((p, i) => `<button class="tournoi essai" data-a="essai:${i}"><b>${i + 1}. ${p.n}</b><span>${nb(p.s)}</span></button>`).join('')}</div>`;
     },
     rapide() {
       const d = S.duel, moi = d.moi === 'moi' ? null : qui(d.moi), f = qui(d.lui); h.hall(d.salle); if (S.vise === 'moi') { h.view('corps'); h.hero(moi ? moi.look : null); } else { h.view('foe'); h.foe(f); }
@@ -111,7 +111,7 @@ export function hub(h) {
   }
   const go = (o) => { Object.assign(S, o); draw(); };
   const ACT = {
-    tab: (t) => go({ tab: t, page: 'accueil', vu: null, vise: null }), accueil: () => go({ page: 'accueil' }), semaine: () => go({ page: 'semaine' }), essais: () => go({ page: 'essais' }), essai: (i) => h.essai(i), tableau: () => go({ page: 'tableau' }), rapide: () => go({ page: 'rapide', vise: null }), legendes: () => go({ page: 'legendes', leg: null }), legende: (id) => { S.leg = id; draw(true); }, defier: () => h.legende(S.leg),
+    tab: (t) => go({ tab: t, page: 'accueil', vu: null, vise: null }), accueil: () => go({ page: 'accueil' }), semaine: () => go({ page: 'semaine' }), essais: () => go({ page: 'essais' }), essai: (i) => h.essai(i), contre: (id) => { h.choixEssai(id); draw(true); }, tableau: () => go({ page: 'tableau' }), rapide: () => go({ page: 'rapide', vise: null }), legendes: () => go({ page: 'legendes', leg: null }), legende: (id) => { S.leg = id; draw(true); }, defier: () => h.legende(S.leg),
     entrer: (i) => { if (k.entrer(+i)) go({ page: 'tableau' }); }, assaut: () => h.assaut(), lancer: () => h.rapide(S.duel), aide: () => { h.aide(true); draw(true); }, son: () => { h.son(true); draw(true); }, bilan: () => { c().bilan = null; k.save(); draw(true); },
     pas(id, d) { const B = BOSS.filter((f) => c().legendes[f.id]), L = { lui: [...[...CAST].reverse(), ...B].map((f) => f.id), moi: ['moi', ...[...CAST].reverse().filter((f) => c().battus[f.id]).map((f) => f.id), ...B.map((f) => f.id)], salle: [...Object.keys(HALLS), ...B.map((f) => f.monde)] }[id], i = L.indexOf(S.duel[id]); S.duel[id] = L[(i + +d + L.length) % L.length]; if (id !== 'salle') S.vise = id; draw(true); },
     rayon: (r) => go({ rayon: r, vu: null }), voir: (id) => { S.vu = id; draw(true); }, porter: (id) => { k.porter(S.rayon, id); h.gain(); draw(true); }, acheter: (id) => { if (k.acheter(S.rayon, id)) h.gain(true); draw(true); },

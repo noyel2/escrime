@@ -25,11 +25,12 @@ class Jambes extends Assaut {
   get marche() { return [2.7, 1.55]; }
   /** Lever sa lame ne doit pas coller à lui : à portée, le pas s'arrête de lui-même. Trop près, les jambes redonnent du champ. */
   stepMe(dt) {
-    const { input, me, him } = this, w = input.walk, g = this.gap; if (w > 0) input.walk = w * clamp((g - 2.62) / 0.45, 0, 1); if (w >= 0 && g < 2.5 && me.state === 'guard' && him.state === 'guard' && !this.atoi && me.z > -5) input.walk = -clamp((2.5 - g) * 3, 0, 0.7);
+    const { input, me, him } = this, w = input.walk, g = this.gap; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
+    if (w > 0) input.walk = w * clamp((g - 2.62) / 0.45, 0, 1); if (w >= 0 && g < 2.5 && me.state === 'guard' && him.state === 'guard' && !this.atoi && me.z > -5) input.walk = -clamp((2.5 - g) * 3, 0, 0.7);
     super.stepMe(dt); input.walk = w;
   }
   get saut() { return 0.85; }
-  get secours() { return 1; }
+  get secours() { return 1 - 0.5 * this.maitre; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
   get egard() { return clamp((-this.me.z - 2.4) * 0.3, 0, 0.6); }

@@ -2,7 +2,7 @@
 // Rien ne se valide tout seul : un doigt posé au hasard ne suffit pas, et rien ne compte tant que la phrase n'a pas pu être lue.
 // clé, titre, geste à faire, ce que le jeu répond, démonstration du doigt
 const LAME = ['lame', 'Ton pouce tient l’épée', 'Pose-le et dessine un grand rond', 'Oui : ta lame suit ton pouce', 'rond'];
-const PARE = ['pare', 'Il attaque !', 'Glisse ton pouce vers sa lame pour l’écarter', 'Paré : sa lame est écartée', 'cote'], TAPE = ['tape', 'Il est ouvert', 'Lève ton pouce, puis tape l’écran', 'Touché !', 'tape'], TOUT = ['tout', 'Maintenant, tout seul', 'Écarte sa lame, puis tape', 'Parfait. Le match commence', ''];
+const PARE = ['pare', 'Il attaque !', 'Glisse ton pouce vers sa lame pour l’écarter', 'Paré : sa lame est écartée', 'cote'], TAPE = ['tape', 'Il est ouvert', 'Tape l’écran, d’un petit coup bref', 'Touché !', 'tape'], TOUT = ['tout', 'Maintenant, tout seul', 'Écarte sa lame, puis tape', 'Parfait. Le match commence', ''];
 const PAS = {
   jambes: [['avant', 'Pour avancer', 'Pousse ton pouce tout en haut et garde-le', 'Oui : tu avances', 'haut'], ['arriere', 'Pour reculer', 'Tire ton pouce tout en bas et garde-le', 'Oui : tu recules', 'bas']],
   double: [['avant', 'Pour avancer', 'Tape deux fois au milieu de l’écran', 'Oui : tu avances', 'tape'], ['arriere', 'Pour reculer', 'Tape deux fois en bas de l’écran', 'Oui : tu recules', 'tapebas']],
@@ -26,7 +26,7 @@ export class Tuto {
       if (e === 'touch') { this.d.score[0] = this.d.score[1] = 0; if (x.me && !x.him && (this.k === 'tape' || this.k === 'tout' && this.pares)) { emit('clash', { p: x.hits?.[0]?.p || d.me.sword.t, n: [0, 0, 1], k: 6, la: 0.5, lb: 0.5, line: 1 }); this.bravo(); } else this.rate = x.him ? 'Raté : place ta lame devant la sienne' : 'D’abord, écarte sa lame'; return; }
       emit(e, x);
     };
-    this.suivante();
+    d.facile = true; this.suivante();
   }
   get k() { return this.etapes[this.n]?.[0] || ''; }
   va(phase) { this.phase = phase; this.t = 0; this.on.montre(this.etapes[this.n], this.n, this.etapes.length, phase); }

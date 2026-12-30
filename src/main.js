@@ -46,7 +46,8 @@ const ui = hub({
   aide(flip) { if (flip) store.set({ aide: aided = !aided }); return aided; },
   assaut() { const u = career.cup; when(() => start(fencer(u.foe), { tournoi: true, salle: u.salle, round: u.tour })); },
   rapide(d) { when(() => start(qui(d.lui), { salle: d.salle, moi: d.moi === 'moi' ? null : qui(d.moi), round: 'Assaut amical' })); },
-  essai(i) { when(() => start(qui('anselme'), { essai: +i, salle: 'club', round: PISTES[i].n })); },
+  rivalEssai: () => store.get().rivalEssai || 'anselme', choixEssai(id) { store.set({ rivalEssai: id }); },
+  essai(i) { when(() => start(qui(store.get().rivalEssai || 'anselme'), { essai: +i, salle: 'club', round: PISTES[i].n })); },
   legende(id) { const f = bossOf(id); when(() => start(f, { salle: f.monde, legende: true, round: 'Légende' })); }, approche(l) { if (live) for (const f of l) { forge.ask(f.look, false); forge.monde(f.monde); tirage(f); } },
 });
 if (store.get().muted) { setMuted(true); $('#son2').setAttribute('aria-checked', false); }
@@ -537,7 +538,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3,
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },

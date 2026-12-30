@@ -72,3 +72,14 @@ test('une lame prise ne touche plus jamais, et il ne change pas de côté pendan
   }
   assert.ok(prises > 30, `${prises} prises`);
 });
+test('tirer un instant vers le bas baisse la lame sans faire reculer ; tenir en bas fait reculer', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C(lui, () => {}); d.think = () => {}; d.enGarde(); d.me.z = d.him.z - 3.2; const z = d.me.z; d.input.held = true; d.input.y = -1; d.input.walk = -1; for (let i = 0; i < 10; i++) d.tick(DT); assert.ok(z - d.me.z < 0.03, `reculé de ${(z - d.me.z).toFixed(2)}`); for (let i = 0; i < 50; i++) d.tick(DT); assert.ok(z - d.me.z > 0.5);
+});
+test('après ta parade : riposte vive, elle touche ; molle du côté qu’il a refermé, il la pare ; molle de l’autre côté, elle touche', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), joue = (attend, cote) => { let n = 0; for (let k = 0; k < 20; k++) {
+    let ref = 0; const d = new P.C(lui, (e) => { if (e === 'referme') ref++; }); d.think = () => {}; d.enGarde(); d.me.z = d.him.z - 2.4; d.input.held = true;
+    d.attack('fente'); Object.assign(d.him, { o: [0.9, 0.2], line: 1, lx: 1, tours: 0, fake: false, chain: 0 }); for (let i = 0; i < 400 && d.him.state !== 'lunge'; i++) d.tick(DT);
+    d.go(d.him, 'recover', 1); d.him.o = [0.9, 0.2]; d.chasse1('riposte', d.beant, [1, 0], 1); for (let i = 0; i < 600 && d.him.t < attend; i++) { d.input.x = cote * 0.9; d.input.y = 0.3; d.tick(DT); }
+    d.lunge(); for (let i = 0; i < 300 && !d.over && !['parried', 'recover'].includes(d.me.state); i++) d.tick(DT); if (d.over && d.score[0]) n++; } return n; };
+  assert.ok(joue(0.2, 1) >= 18, 'vive'); assert.ok(joue(0.68, 1) <= 2, 'molle, côté refermé'); assert.ok(joue(0.68, -1) >= 18, 'molle, côté ouvert');
+});
