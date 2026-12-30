@@ -2,28 +2,22 @@
 
 Jeu d'escrime mobile en 3D, jouable au pouce, Premier à cinq touches.
 
-Une règle : lire les lames. Glisser au hasard et taper en boucle ne gagne contre personne (`test/duel.test.js` le vérifie).
+Une seule règle, la même pour les deux tireurs : **lame devant lame, c'est paré ; lame ailleurs, ça touche.** Rien n'est tiré au sort.
 
-- **Sa lame arrive : glisse vers elle.** Le temps ralentit : ta lame est verte, la sienne est rouge, un trait va de l'une à l'autre.
-- **Tu tapes de loin : il pare.** Le temps ralentit, sa lame ferme un côté : glisse de l'autre, et tu passes. Vers sa lame, il te chasse et riposte.
-- **Il charge de loin : tire vers le bas.** Tu recules, il finit dans le vide. Parer marche aussi.
-- **Un petit point s'allume sur lui : tape,** n'importe où. Après ta parade, ton esquive, ou quand il baisse sa lame. La touche part d'un seul élan.
+- **Glisser à gauche ou à droite** pose ta lame de ce côté, et elle y reste. Devant la sienne quand il attaque : parade, et il est ouvert.
+- **Taper** n'importe où attaque droit devant ta lame. Si la sienne n'y est pas, tu touches.
+- **Glisser pendant ton attaque**, une fois sa parade partie : ta lame passe sous la sienne et ressort de l'autre côté (le dégagement).
+- **Tirer vers le bas** quand il attaque : tu recules, il finit dans le vide, il est ouvert.
 
-Quand tu marques, les lampes du lieu et les bords de la piste passent au vert ; quand c'est lui, au rouge. La lumière est dans le décor : rien n'est peint sur l'écran.
+Lui aussi suit cette règle. Il attaque le côté que ta lame ne garde pas. Sa garde suit la tienne, avec le retard de ses réflexes : c'est ce retard qu'on exploite. S'il voit ta lame l'attendre trop tôt, il peut changer de côté ; au dernier moment, il ne peut plus. Un bon tireur retient tes derniers coups (« Il attend… », sous son nom) : il faut varier. Attaquer dans son attaque se paie. Agiter la lame la fait trembler : elle ne tient plus rien, le temps de se poser.
 
-Plus il est fort, moins il laisse de temps : une parade vive l'ouvre, une parade tardive te sauve sans plus, et il change de côté si tu te couvres trop tôt. Les maîtres enchaînent : seule la dernière parade les ouvre. Un seul geste compte par attaque : le mauvais côté t'engage. Une lame tenue au même endroit couvre, sans rien ouvrir. À ne faire que parer, il te lit : il feinte ta parade et se referme plus vite ; attaque, et il doit de nouveau se garder. Mené au score, il se réveille. Le jeu suit ta forme (de -5 à 12) : gagner largement le durcit, perdre le détend.
+Tout va à vitesse réelle, dans un seul cadre : ta lame est verte, la sienne rouge. Un trait blanc montre où aller, un petit point s'allume quand taper touche : il ne ment jamais. Les deux s'enlèvent dans les réglages. La première fois, le temps attend ton doigt ; « Revoir les gestes », dans la pause, les remontre. Partir du doigt vers le haut ou le bas fait marcher.
 
-On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout. Lame baissée, l'attaque passe droit ; sinon il se défend, une à trois fois selon son niveau. Marteler ne lance rien : une seule attaque part.
+Quand tu marques, les lampes du lieu et les bords de la piste passent au vert ; quand c'est lui, au rouge. La lumière est dans le décor : rien n'est peint sur l'écran. On ne vise pas : ton tireur choisit lui-même où piquer, au corps surtout.
 
-En plus, pour qui veut : tirer vers soi pendant le ralenti esquive ; partir du doigt vers le haut ou le bas fait avancer ou
-reculer.
-Quelques adversaires, et eux seuls, cherchent le fer : pousse sa lame, et file de l'autre côté quand il pousse de tout son poids.
+Le jeu suit ta forme (de -5 à 20) : gagner largement le durcit, perdre le détend. Glisser au hasard et taper en boucle ne gagne pas (`test/duel.test.js` le vérifie avec des joueurs simulés).
 
-Ces gestes s'apprennent en jouant : la première fois, le temps attend ton doigt. « Revoir les gestes », dans la pause, les remontre.
-
-Rien n'est joué d'avance. Les deux épées sont simulées 540 fois par seconde : elles se heurtent, glissent, s'écartent
-selon la vitesse, le bras de levier et la poigne, et ne se traversent jamais. Une touche n'existe que si la pointe
-arrive sur le corps, droite et appuyée. La lame affichée est la lame simulée.
+Les deux épées sont simulées 540 fois par seconde : elles se heurtent, glissent, s'écartent selon la vitesse et le bras de levier, et ne se traversent jamais.
 
 ## Autour du duel
 
@@ -70,4 +64,4 @@ npx vite build --mode vignettes --outDir /tmp/v && node tools/vignettes.cjs /tmp
 - `src/sculpt.js` : sculpture des corps (volumes fondus) et attache au squelette
 - `src/fencer.js`, `src/world.js` : personnages animés, piste et lumière
 - `src/thumb.js` : gestes du pouce
-- `src/main.js` : caméra, ralenti, déroulé
+- `src/main.js` : caméra, aides, déroulé
