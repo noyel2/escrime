@@ -224,25 +224,25 @@ const PAINT = {
 };
 /** Un vrai masque : treillis d'acier bombé et opaque, jonc, coque matelassée, large bavette souple, languette et sangle. */
 function makeMask(o) {
-  const m = new THREE.Group(), egg = (k) => { const f = ball([0, 0.012, 0.006], 0.142 + k, 0.166 + k, 0.176 + k); return (x, y, z) => f(x * (1 + Math.max(0, -y) * 0.9), y, z + Math.abs(x) * 0.2 * Math.max(0, Math.min(1, z * 8))); };
+  const m = new THREE.Group(), egg = (k) => { const f = ball([0, 0.012, 0.006], 0.138 + k, 0.166 + k, 0.176 + k); return (x, y, z) => f(x * (1 + Math.max(0, -y) * 1.15), y < 0 ? y / 1.42 : y, z + Math.abs(x) * 0.2 * Math.max(0, Math.min(1, z * 8))); };
   const slant = (y, z) => z + y * 0.16 - 0.012, cage = egg(0), pad = egg(0.017), M = o.mask || {};
-  const zb = Math.max(0, o.build.cd - 0.125) * 0.75, bibBall = tailor([[-0.345, 0.02, 0.05, 0.062 + zb], [-0.3, 0.062, 0.086, 0.054 + zb], [-0.24, 0.096, 0.11, 0.042 + zb * 0.8], [-0.17, 0.114, 0.126, 0.03 + zb * 0.4], [-0.1, 0.112, 0.134, 0.02], [-0.05, 0.1, 0.125, 0.014]], 2), rise = (x, z) => -0.17 - 0.13 * Math.max(0, Math.min(1, (z + 0.02) / 0.13)) + x * x * 3, bib = (x, y, z) => smax(smax(smax(bibBall(x, y, z), y + 0.082 + z * 0.1, 0.02), rise(x, z) - y, 0.014), -0.03 - z, 0.014);
+  const zb = Math.max(0, o.build.cd - 0.125) * 0.75, bibBall = tailor([[-0.345, 0.06, 0.05, 0.058 + zb], [-0.31, 0.088, 0.078, 0.052 + zb], [-0.26, 0.106, 0.1, 0.042 + zb * 0.8], [-0.21, 0.108, 0.108, 0.032 + zb * 0.5], [-0.16, 0.106, 0.114, 0.02 + zb * 0.15], [-0.1, 0.118, 0.132, 0.014], [-0.05, 0.126, 0.132, 0.01]], 2.15), rise = (x, z) => -0.17 - 0.105 * Math.max(0, Math.min(1, (z + 0.02) / 0.13)) + x * x * 4.5, bib = (x, y, z) => smax(smax(smax(bibBall(x, y, z), y + 0.15 - 0.066 * (1 - Math.exp(-x * x * 95)), 0.02), rise(x, z) - y, 0.014), -0.03 - z, 0.014);
   const shell = (x, y, z) => smax(smax(pad(x, y, z), slant(y, z) - 0.02, 0.01), -0.088 - slant(y, z), 0.012);
   const all = (x, y, z) => Math.min(cage(x, y, z), shell(x, y, z), bib(x, y, z));
   // Treillis : acier sombre, mailles fines, arête centrale, motif peint
-  mesh(memo('cage' + zb, () => shade(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.13 - y, 0.01), [-0.17, -0.16, -0.08], [0.17, 0.2, 0.2], 0.0085), all, 0.8)), painted(M.mesh || '#7d8594', `
+  mesh(memo('cage' + zb, () => shade(skin((x, y, z) => smax(smax(cage(x, y, z), -0.012 - slant(y, z), 0.008), -0.172 - y, 0.01), [-0.17, -0.2, -0.08], [0.17, 0.2, 0.2], 0.0085), all, 0.8)), painted(M.mesh || '#7d8594', `
       float ax = abs(p.x), t = 0.; ${PAINT[M.motif || 'nu']} c = mix(c, uP, t*.92);
       vec2 q = vec2(atan(p.x, p.z+.06)*23., (p.y-abs(p.x)*.1)*165.), w = fwidth(q); float far = 1.-smoothstep(.2,.7,max(w.x,w.y));
       vec2 g = abs(fract(q)-.5)*2.; float hole = smoothstep(.25,.55,1.-g.x)*smoothstep(.25,.55,1.-g.y);
       c = mix(c*.72, mix(c*1.25, c*.2, hole), far);`, { uP: col(M.color || o.trim) }, { roughness: 0.5, metalness: 0.25, sheen: 0, vertexColors: true, lisse: true }), m);
   // Coque matelassée et jonc de couleur autour du treillis
-  mesh(memo('shell' + zb, () => shade(skin(shell, [-0.19, -0.2, -0.12], [0.19, 0.22, 0.1], 0.0085), all, 0.7)), painted(M.shell || CREAM, `
+  mesh(memo('shell' + zb, () => shade(skin(shell, [-0.19, -0.27, -0.12], [0.19, 0.22, 0.1], 0.0085), all, 0.7)), painted(M.shell || CREAM, `
       float s = p.z + p.y*.16 - .012; c = mix(c, uA, edge(s-.001)); gHgt -= .004*fold(s-.001,.004); gHgt -= .003*fold(s+.045,.004); c *= 1.-.2*line(s+.045,.0014);`, { uA: col(o.color) }, { vertexColors: true }), m);
   // Bavette : épaisse, arrondie, bordée d'un galon
-  mesh(memo('bib' + zb, () => shade(skin(bib, [-0.18, -0.37, -0.12], [0.18, -0.05, 0.2], 0.009), all, 0.8)), painted(M.bib || CREAM, `
-      float e = p.y+.17+.13*clamp((p.z+.02)/.13,0.,1.)-p.x*p.x*3.-.018;
+  mesh(memo('bib' + zb, () => shade(skin(bib, [-0.18, -0.37, -0.12], [0.18, -0.05, 0.2], 0.0075), all, 0.8)), painted(M.bib || CREAM, `
+      float e = p.y+.17+.105*clamp((p.z+.02)/.13,0.,1.)-p.x*p.x*4.5-.013;
       c = mix(c, uA, 1.-edge(e)); gHgt -= .004*fold(e,.004); c *= 1.-.22*line(e-.012,.0012);
-      if (p.z>0.) { float w = length(vec2(p.x/.07,(p.y+.1)/.135))-1.; c *= 1.-.16*line(w,.012); gHgt -= .003*fold(w*.09,.004); }
+      float ht = p.y+.15-.066*(1.-exp(-p.x*p.x*95.)); gHgt -= .003*fold(ht+.017,.004); c *= 1.-.2*line(ht+.017,.0012);      // la piqûre sous la grille
       float ax = abs(p.x), av = smoothstep(.0,.04,p.z); ${M.brode || ''}`, { uA: col(o.color), uB: col(o.trim) }, { vertexColors: true }), m);
   // Languette souple qui tient la nuque, sangle
   const dark = cloth('#2b2f3a'), tongue = melt([[limb([0, 0.18, -0.04], [0, 0.14, -0.125], 0.008), 0.005], [limb([0, 0.14, -0.125], [0, 0.062, -0.162], 0.008), 0.005], [limb([0, 0.062, -0.162], [0, -0.012, -0.16], 0.008), 0.005]]);
@@ -313,6 +313,8 @@ function rig(b) {
 /** Les coupes de veste : de grands aplats nets, comme de vrais panneaux de tissu. */
 const CUTS = {
   uni: '',
+  // L'équipe de France, sans en faire trop : deux filets le long des flancs, un drapeau sur le cœur, un brassard, un liseré à la basque
+  france: 'vec3 bF = vec3(.018,.06,.36), rF = vec3(.56,.018,.035); float fl = ax-uE.z*.7-(k-.42)*(k-.42)*.1; float in1 = (1.-arm)*step(.03,p.z)*(1.-edge(k-.97))*edge(k-.17); c = mix(c, bF, line(fl-.007,.0032)*in1); c = mix(c, rF, line(fl+.007,.0032)*in1); vec2 dr = vec2(p.x-uE.z*.44,(k-.7)*uE.y); float dd = max(abs(dr.x)-.024,abs(dr.y)-.0155); vec3 dq = mix(mix(bF, vec3(.8,.79,.76), edge(dr.x+.008)), rF, edge(dr.x-.008)); c = mix(c, dq, (1.-edge(dd))*front*(1.-arm)); c *= 1.-.25*line(dd-.0015,.0012)*front*(1.-arm); float ab = al-uD.z*.56; float av2 = arm*step(0.,p.x); c = mix(c, bF, av2*line(ab+.017,.0075)); c = mix(c, rF, av2*line(ab-.017,.0075)); c = mix(c, bF, line(hem-.034,.0034)*(1.-arm)); c = mix(c, rF, line(hem-.046,.0034)*(1.-arm));',
   // Les bras tatoués du lutteur : des vagues en écailles, deux fleurs, un bord franc sous le coude
   irezumi: 'float zi = step(al,uD.z+uD.w*.42+.008*sin(atan(p.z,p.y-uD.y)*5.)); vec2 si = vec2(atan(p.z,p.y-uD.y)*2.2,al*21.); si.x += .5*mod(floor(si.y),2.); float ei = length((fract(si)-vec2(.5,1.))*vec2(1.,.62)); float oi = min(min(abs(ei-.6),abs(ei-.42)),abs(ei-.24)); vec3 ti = mix(vec3(.016,.034,.12), vec3(.5,.52,.5), 1.-smoothstep(.022,.05,oi)); ti = mix(ti, vec3(.5,.03,.05), line(al-uD.z*.62,.02)); ti = mix(ti, vec3(.7,.42,.1), line(abs(al-uD.z*.62)-.024,.0032)); c = mix(c, ti, arm*zi*.92);',
   // Le blanc du haut niveau : un liseré, trois couleurs à l'épaule, une étoile d'or sur le cœur
@@ -380,6 +382,7 @@ export class Fencer {
     // --- La tenue : des vêtements taillés, posés les uns sur les autres -----------------
     const L = R.up + R.fore, dress = o.dress || {}, X = b.sw + L * 0.72 + 0.1;
     const cut = [[-0.42, b.hw * 1.24 + 0.018, b.hd * 1.24 + 0.018, -0.008], [-0.2, b.hw * 1.14 + 0.018, b.hd * 1.17 + 0.018, -0.008], [0.02, b.hw * 1.0, b.hd * 1.05, -0.002], [0.26, b.ww, b.wd * 1.06, b.belly || 0.004], [0.6, b.cw, b.cd, (b.belly || 0) * 0.35], [0.84, b.cw * 0.86, b.cd * 0.86, -0.008], [0.98, b.neck * 1.75, b.neck * 1.6, -0.014], [1.2, b.neck * 1.35, b.neck * 1.35, -0.01]].map(([k, ...r]) => [y(k), ...r]);
+    { const large = b.hw * 0.56 + b.thigh * 1.02 + 0.03, fond = b.thigh * 1.02 + 0.03; cut[0][1] = Math.max(cut[0][1], large * 1.03); cut[1][1] = Math.max(cut[1][1], large); cut[1][2] = Math.max(cut[1][2], fond); cut[0][2] = Math.max(cut[0][2], fond * 1.03); }      // la basque recouvre les cuisses : le pantalon ne déborde jamais de la veste
     const trunkCut = tailor(cut, 2.35), arms = [];
     for (const k of ['R', 'L']) {
       const s = k === 'R' ? -1 : 1, sh = R['sh' + k], e = R['el' + k], w = R['wr' + k];
@@ -396,7 +399,7 @@ export class Fencer {
       return smax(smax(d, yy - y(1.13), 0.014), hem(x) - yy, 0.016);
     };
     // Culotte : bassin et jambes droites, resserrées sous le genou
-    const seat = tailor([[-0.36, b.hw * 0.34, b.hd * 0.42, -0.012], [-0.29, b.hw * 0.74, b.hd * 0.8, -0.012], [-0.17, b.hw * 0.99, b.hd * 1.03, -0.01], [-0.04, b.hw * 1.01, b.hd * 1.04, -0.008], [0.2, b.ww * 0.92, b.wd * 0.9, 0]].map(([k, ...r]) => [y(k), ...r]), 2.3), br = [[seat, 0.02]], so = [], up = [], sole = [], low = {};
+    const seat = tailor([[-0.46, b.hw * 0.3, b.hd * 0.4, -0.012], [-0.38, b.hw * 0.62, b.hd * 0.74, -0.012], [-0.28, b.hw * 0.88, b.hd * 0.95, -0.011], [-0.17, b.hw * 0.99, b.hd * 1.03, -0.01], [-0.04, b.hw * 1.01, b.hd * 1.04, -0.008], [0.2, b.ww * 0.92, b.wd * 0.9, 0]].map(([k, ...r]) => [y(k), ...r]), 2.3), br = [[seat, 0.02]], so = [], up = [], sole = [], low = {};
     for (const [k, s] of [['R', -1], ['L', 1]]) {
       const h = R['hp' + k], n = R['kn' + k], a = R['an' + k], q = low[k] = n.clone().lerp(a, 0.26);
       br.push([limb(A(h), A(n), b.thigh * 1.02, b.calf * 1.24), 0.075], [limb(A(n), [q.x, q.y, q.z - b.calf * 0.1], b.calf * 1.24, b.calf * 1.2), 0.02]);
@@ -447,7 +450,7 @@ export class Fencer {
     this.head = makeHead(o); root.add(this.head);
     const hs = 0.92 + b.fore * 3;
     this.handR = new THREE.Group(); const gl = glove(cloth(dress.glove || CREAM), -1), wp = this.weapon = epee(o.color, o.sword); gl.scale.setScalar(hs); this.handR.add(gl, wp); gl.castShadow = gl.receiveShadow = true;
-    this.handL = new THREE.Group(); const nue = () => (wp.prise ? cloth(dress.glove || CREAM) : vinyl(o.skin)); this.palm = openHand(nue(), 1); this.fist = fist(nue(), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); this.palm.castShadow = this.fist.castShadow = true; this.deux = 0; this.outil = wp.prise || bare ? null : o.sword?.aspis ? aspis(o.sword.aspis) : o.sword?.dague ? (o.sword.kind === 'fouet' ? khanjar : dague)(o.sword.dague) : o.sword?.kind === 'canne' ? fourreau(wp.L, o.sword) : null; if (this.outil) { this.canne = !o.sword.dague && !o.sword.aspis; this.bouclier = !!o.sword.aspis; } if (o.sword?.kind === 'fouet' && !bare) { this.fouet = new Fouet(); root.add(this.fouet.mesh); } if (wp.prise || this.outil) { this.prise = glove(cloth(dress.glove || CREAM), 1); this.prise.castShadow = true; this.prise.visible = false; this.handL.add(this.prise); }
+    this.handL = new THREE.Group(); const nue = () => (wp.prise ? cloth(dress.glove || CREAM) : vinyl(o.skin)); this.palm = openHand(nue(), 1); this.fist = fist(nue(), 1); this.handL.add(this.palm, this.fist); this.fist.visible = false; this.handL.scale.setScalar(hs); { const k = (0.96 + b.fore * 4.6) / hs; this.palm.scale.setScalar(k); this.fist.scale.setScalar(k); } this.palm.castShadow = this.fist.castShadow = true; this.deux = 0; this.outil = wp.prise || bare ? null : o.sword?.aspis ? aspis(o.sword.aspis) : o.sword?.dague ? (o.sword.kind === 'fouet' ? khanjar : dague)(o.sword.dague) : o.sword?.kind === 'canne' ? fourreau(wp.L, o.sword) : null; if (this.outil) { this.canne = !o.sword.dague && !o.sword.aspis; this.bouclier = !!o.sword.aspis; } if (o.sword?.kind === 'fouet' && !bare) { this.fouet = new Fouet(); root.add(this.fouet.mesh); } if (wp.prise || this.outil) { this.prise = glove(cloth(dress.glove || CREAM), 1); this.prise.castShadow = true; this.prise.visible = false; this.handL.add(this.prise); }
     // Crispin du gant, aligné sur l'avant-bras
     this.cuff = new THREE.Group(); this.cuff.matrixAutoUpdate = false; const f = b.fore;
     mesh(lathe([[f * 1.5, -0.15], [f * 1.46, -0.13], [f * 1.2, -0.05], [f * 0.86, 0.012]]), cloth(dress.gaunt || o.color, { side: THREE.DoubleSide }), this.cuff);

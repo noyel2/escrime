@@ -6,7 +6,7 @@ const PX = 285;      // pixels par mètre : net sur un téléphone, même à la 
   await p.goto('file://' + __dirname + '/../dist/index.html#test'); await p.waitForFunction(() => document.body.classList.contains('prete'), null, { timeout: 60000 });
   for (const i of L) {
     const r = await p.evaluate(async ([i, PX]) => {
-      const G = __game, f = G.cast[13 + i], { w, h, bas } = G.CLICHE; G.sync = true; G.ui.go({ tab: 'jouer', page: 'legendes', leg: f.id }); G.tick(2.5);
+      const G = __game, f = G.cast.filter((x) => x.boss)[i], { w, h, bas } = G.CLICHE; G.sync = true; G.ui.go({ tab: 'jouer', page: 'legendes', leg: f.id }); G.tick(2.5);
       const hy = G.foe.head.position.y, cy = (hy + 0.42) / 2, c = G.camera.clone(), a = -0.33, S = 2, W = Math.round(w * PX), H = Math.round(h * PX), R = G.renderer;
       c.aspect = w / h; c.fov = Math.atan(h / 10) * 114.592; c.position.set(Math.sin(a) * 5, cy + 0.3, 1 - Math.cos(a) * 5); c.up.set(0, 1, 0); c.lookAt(0, bas + h / 2, 1); c.updateProjectionMatrix(); c.updateMatrixWorld();
       R.setPixelRatio(1); R.setSize(W * S, H * S, false); R.shadowMap.needsUpdate = true; R.render(G.scene, c);
