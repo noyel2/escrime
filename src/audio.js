@@ -107,6 +107,8 @@ export const sfx = {
   /** Un projecteur qui s'allume : un claquement sourd. */
   spot() { tone(95, 0.7, 0.001, 0.35, 'sine', 36); hiss(2400, 0.25, 0.001, 0.03, 900); },
   bell() { [1568, 2349, 3136].forEach((f, i) => tone(f, 0.12, 0.002, 0.9 - i * 0.2, 'sine', f, i * 0.045)); },
+  /** Une parade franche : l'acier qui file le long de l'acier, bref et mat. */
+  tranche() { hiss(4600, 0.075, 0.003, 0.09, 1900, 1.8); tone(170, 0.16, 0.002, 0.07, 'sine', 90); },
   /** Il est découvert : une note claire, tenue. */
   open() { tone(1175, 0.06, 0.004, 0.5); tone(1760, 0.035, 0.004, 0.4, 'sine', 1760, 0.05); },
   /** La phrase s'allonge : la salle tape du pied, deux coups sourds. */

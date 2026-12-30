@@ -217,8 +217,8 @@ function essais(type, x) {
   else if (type === 'bond') { sfx.stomp(); sfx.whoosh(0.4); buzz([10, 8, 20]); punch = Math.max(punch, 0.5); hero.springs.lean.v += 3; }
   else if (type === 'trait') { sfx.whoosh(0.45); hero.springs.yaw.v -= x.x * 7; hero.springs.tilt.v += x.x * 4; }
   else if (type === 'tot') { sfx.whoosh(0.2); hero.springs.yaw.v += 3; }
-  else if (type === 'foeShort') { sfx.whoosh(0.3); if (!x.bat) sfx.open(); foe.springs.lean.v += 4; }
-  else if (type === 'parade') { if (x.late) sfx.bell(); flare(contact, x.late ? 1.5 : 1.05); foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; foe.springs.yaw.v -= x.line * 9; hero.springs.yaw.v += x.line * 3; kickX = x.line * 0.07; punch = 0.8; shake = Math.max(shake, 0.6); buzz(x.late ? [24, 12, 44] : [18, 12, 30]); }
+  else if (type === 'foeShort') { sfx.whoosh(0.3); foe.springs.lean.v += 4; }
+  else if (type === 'parade') { if (x.late) sfx.tranche(); flare(contact, x.late ? 1.5 : 1.05); foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; foe.springs.yaw.v -= x.line * 9; hero.springs.yaw.v += x.line * 3; kickX = x.line * 0.07; punch = 0.8; shake = Math.max(shake, 0.6); buzz(x.late ? [24, 12, 44] : [18, 12, 30]); }
   else if (type === 'parried') { shake = Math.max(shake, 0.7); buzz([22, 18, 34]); hero.springs.lean.v -= 3; hero.springs.yaw.v -= x.line * 6; foe.springs.yaw.v += x.line * 2; if (x.bat) { sfx.clash(x.line, 1.2, 3); } }
   else return false; return true;
 }
@@ -248,7 +248,7 @@ function events(type, x = {}) {
   else if (type === 'agite') conseil('main', 'Ta lame s’agite : un seul geste, le bon.');
   else if (type === 'missed') { if (!x.parried) call('Trop court', 0.5); }
   else if (type === 'change' || type === 'degage' || type === 'evade') { sfx.whoosh(0.25); if (type === 'change') { glint.userData.t = -0.1; foe.springs.yaw.v += x.line * 1.5; } if (type === 'degage') { buzz(12); punch = 0.4; hero.springs.yaw.v -= x.line * 3; } }
-  else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.bell(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.07; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
+  else if (type === 'parade') { call(x.late ? 'Parade éclair !' : 'Parade !', 0.6); if (x.late) sfx.tranche(); else sfx.open(); slowmo([0.075, 0.04]); flare(contact, x.late ? 1.5 : 1.1); hero.springs.sink.v -= 1.1; foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; kickX = x.line * 0.07; punch = Math.max(punch, x.late ? 0.9 : 0.6); foe.springs.lean.v += 2.4; foe.springs.yaw.v -= x.line * 5; hero.springs.yaw.v -= x.line * 3.2; hero.springs.lean.v -= 1.6; }
   else if (type === 'parried') { if (x?.dague) return; call('Paré', 0.5); shake = Math.max(shake, 0.7); buzz([22, 18, 34]); punch = Math.max(punch, 0.5); hero.springs.lean.v -= 3.4; hero.springs.yaw.v -= x.line * 6; foe.springs.lean.v += 1.8; foe.springs.yaw.v += x.line * 2; const n = store.get().fermee || 0; if (n < 3) { store.set({ fermee: n + 1 }); info('Il a paré. Regarde où va sa lame, passe de l’autre côté.'); after(1.8, () => info('')); } }
   else if (type === 'foeShort') { call('Esquivé !', 0.6); sfx.open(); slowmo([0.12, 0.12]); }
   else if (type === 'don') don(x);
