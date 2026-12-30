@@ -3,7 +3,7 @@
 // clé, titre, geste à faire, ce que le jeu répond, démonstration du doigt
 const LAME = ['lame', 'Ton pouce tient l’épée', 'Pose-le et dessine un grand rond', 'Oui : ta lame suit ton pouce', 'rond'];
 const PARE = ['pare', 'Il attaque !', 'Glisse ton pouce vers sa lame pour l’écarter', 'Paré : sa lame est écartée', 'cote'], TAPE = ['tape', 'Il est ouvert', 'Tape l’écran, d’un petit coup bref', 'Touché !', 'tape'], TOUT = ['tout', 'Maintenant, tout seul', 'Écarte sa lame, puis tape', 'Parfait. Le match commence', ''];
-const BOND = ['bond', 'Esquive d’un bond', 'Il attaque : tape deux fois tout en bas de l’écran', 'Esquivé : il est ouvert, à toi', 'deuxbas'];
+const BOND = ['bond', 'Esquive d’un bond', 'Il attaque : tape deux fois en bas de l’écran', 'Esquivé : il est ouvert, à toi', 'deuxbas'];
 const PAS = {
   jambes: [['avant', 'Pour avancer', 'Pousse ton pouce tout en haut et garde-le', 'Oui : tu avances', 'haut'], ['arriere', 'Pour reculer', 'Tire ton pouce tout en bas et garde-le', 'Oui : tu recules', 'bas']],
   double: [['avant', 'Pour avancer', 'Tape deux fois au milieu de l’écran', 'Oui : tu avances', 'tape'], ['arriere', 'Pour reculer', 'Tape deux fois en bas de l’écran', 'Oui : tu recules', 'tapebas']],
@@ -12,7 +12,7 @@ export const tutoPour = (id) => ['double', 'lame', 'jambes'].includes(id);
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Tuto {
-  /** `montre(étape, n, total, phase)` : phase 'lire', 'faire' ou 'bravo' ; `jauge(0..1)` ; `encore(message)` : raté, on remet en garde ; `fini()`. */
+  /** `montre(étape, n, total, phase)` : phase 'lire', 'faire' ou 'bravo' ; `jauge(0..1)` ; `touche(x)` : une vraie touche, avec toute sa fête ; `encore(message)` : raté, on remet en garde ; `fini()`. */
   constructor(d, id, on, seul = false) {
     Object.assign(this, { d, on, n: -1, t: 0, phase: '', doigt: true, vu: new Set(), pares: 0, cote: 1, clos: false, rate: false, attente: 0 });
     this.etapes = seul ? [BOND] : [LAME, ...(PAS[id] || []), PARE, TAPE, ...(id === 'jambes' ? [BOND] : []), TOUT]; const moi = this, emit = d.emit, vrai = Object.getOwnPropertyDescriptor(cherche(d, 'retenu'), 'retenu').get;
@@ -26,7 +26,7 @@ export class Tuto {
     d.emit = (e, x) => {
       if (e === 'dash' && x?.esquive && this.k === 'bond') this.bravo();
       if (e === 'parade') { if (this.k === 'pare') { this.pares++; if (this.pares >= 2) this.bravo(); } else if (this.k === 'tout') this.pares++; }
-      if (e === 'touch') { this.d.score[0] = this.d.score[1] = 0; if (x.me && !x.him && (this.k === 'tape' || this.k === 'tout' && this.pares)) { emit('clash', { p: x.hits?.[0]?.p || d.me.sword.t, n: [0, 0, 1], k: 6, la: 0.5, lb: 0.5, line: 1 }); this.bravo(); } else this.rate = x.him ? 'Raté : place ta lame devant la sienne' : 'D’abord, écarte sa lame'; if (this.k === 'bond') this.rate = 'Raté : tape deux fois, plus bas et plus tôt'; return; }
+      if (e === 'touch') { this.d.score[0] = this.d.score[1] = 0; if (x.me && !x.him && (this.k === 'tape' || this.k === 'tout' && this.pares)) { on.touche?.(x); this.bravo(); } else if (x.me && !x.him && this.phase === 'bravo') on.touche?.(x); else this.rate = x.him ? 'Raté : place ta lame devant la sienne' : 'D’abord, écarte sa lame'; if (this.k === 'bond' && this.phase !== 'bravo') this.rate = 'Raté : tape deux fois, un peu plus tôt'; return; }
       emit(e, x);
     };
     d.facile = true; this.suivante();

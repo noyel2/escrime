@@ -427,14 +427,15 @@ function start(f, o = {}) {
 /** Le premier essai commence par quelques secondes de gestes ; puis le vrai duel, à zéro. */
 const finTuto = () => { tuto = null; $('#tuto').hidden = true; $('#doigt').className = ''; };
 function apprendre(f, o, id, seul = false) {
-  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = () => { store.set({ gestes: { ...store.get().gestes, [id]: true, recul: true } }); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
+  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = () => { store.set({ gestes: { ...store.get().gestes, [id]: true, recul: true } }); world.lamp(false, false); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
   tuto = new Tuto(duel, id, {
     montre([, titre, geste, oui, demo], n, k, phase) {
       clearTimeout(mot1); const ok = phase === 'bravo'; h.textContent = nb(ok ? oui : titre); p.textContent = ok ? '' : nb(geste); e.classList.toggle('oui', ok); if (phase !== 'faire' || i.childElementCount !== k) i.innerHTML = Array.from({ length: k }, (_, j) => `<u style="--p:${j < n || ok && j === n ? 1 : 0}"></u>`).join('');
-      doigt.className = ok ? '' : demo; if (ok) { sfx.gain?.(); sfx.tap(); buzz([12, 40, 20]); }
+      doigt.className = ok ? '' : demo; if (ok && !duel.over) { sfx.gain?.(); sfx.tap(); buzz([12, 40, 20]); }
     },
     jauge(q) { i.children[tuto?.n ?? 0]?.style.setProperty('--p', q); },
-    encore(m) { enGarde(true); if (m) { clearTimeout(mot1); mot1 = setTimeout(() => { if (tuto) h.textContent = nb(m); }, 0); } }, fini,
+    touche(x) { touched({ ...x, end: false, botte: null, faille: false }); },      // la même fête qu'en match ; rien n'est compté
+    encore(m) { world.lamp(false, false); enGarde(true); if (m) { clearTimeout(mot1); mot1 = setTimeout(() => { if (tuto) h.textContent = nb(m); }, 0); } }, fini,
   }, seul);
   e.querySelector('button').onclick = () => { sfx.tap(); fini(); };
 }
@@ -564,7 +565,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, rompre() { if (fighting() && duel.rompre) { carnet.fait('esquive'); duel.rompre(); } }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, recule: () => ['prep', 'lunge'].includes(duel.him.state) && !duel.him.lu && !duel.him.vide && !duel.over, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, rompre() { if (fighting() && duel.rompre) { carnet.fait('esquive'); duel.rompre(); } }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, arme: () => duel.him.state === 'prep', envie: () => duel.me.state !== 'guard' ? 'doute' : duel.threat ? 'sur' : 'base', recule: () => ['prep', 'lunge'].includes(duel.him.state) && !duel.him.lu && !duel.him.vide && !duel.over, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },
