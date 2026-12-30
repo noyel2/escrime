@@ -5,6 +5,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** Le pouce guide la lame ; les jambes n'obéissent qu'à la double tape. Au milieu : un pas, ou la touche s'il est à portée. En bas : un bond arrière. */
 class Double extends Assaut {
+  get secours() { return 0.6; }
   get rude() { return clamp(super.rude + 0.6, 0, 3.4); }
   get deuxTemps() { return false; }
   get court() { return false; }
@@ -28,6 +29,7 @@ class Jambes extends Assaut {
     super.stepMe(dt); input.walk = w;
   }
   get saut() { return 0.85; }
+  get secours() { return 1; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
   get egard() { return clamp((-this.me.z - 2.4) * 0.3, 0, 0.6); }
@@ -38,7 +40,7 @@ class Jambes extends Assaut {
 }
 
 /** Tout le pouce à l'épée : les jambes gardent la distance toutes seules. */
-class Lame extends Assaut { get rude() { return clamp(super.rude + 0.6, 0, 3.4); } stepMe(dt) { this.input.walk = 0; super.stepMe(dt); } }
+class Lame extends Assaut { get secours() { return 0.6; } get rude() { return clamp(super.rude + 0.6, 0, 3.4); } stepMe(dt) { this.input.walk = 0; super.stepMe(dt); } }
 
 /** La distance fait tout. Le pouce marche, la tape pique ; quand sa pointe arrive, la tape pare. */
 class Distance extends Assaut {

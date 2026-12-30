@@ -725,9 +725,9 @@ function lueur(f, halo, coeur, k, u, gros = 1) {
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
 /** Les essais : rien ne dit où aller. Les deux lames luisent, plus fort quand le temps se retient ; sous le pouce, la main et la résistance qu'elle rencontre. */
-const traces2 = [];
+const traces2 = []; let allumees = null;
 function acier(dt, fight, u) {
-  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
+  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); allumees = [hero, foe]; const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
   for (const [f, c, m] of [[hero, '#35ff9a', lastTouch?.me], [foe, '#ff3b24', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil : 0, m ? fin * 1.3 : 0), c);
   if (!fight) { traces2.length = 0; return; }
   const p = PISTES[bout.o.essai].pouce;
@@ -735,7 +735,7 @@ function acier(dt, fight, u) {
   if (!stick) return; const [x, y] = stick; g.beginPath(); g.arc(x, y, 26 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); stroke('rgba(255,255,255,.5)', 1.5 * u);
 }
 function overlay(dt, now) {
-  if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
+  if (allumees && !duel?.aLaMain) { for (const f of allumees) f.weapon?.luire?.(0, '#000'); allumees = null; } if (fx.hidden !== !duel) fx.hidden = !duel; if (!duel) return;
   g.setTransform(fxr, 0, 0, fxr, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = g.lineJoin = 'round';
   const fight = duel && mode === 'fight' && !duel.over, u = Math.min(innerWidth, 460) / 390;
   if (flash && (flash.t += dt * 1.5) < 1) touche(flash.t, toScreen(flash.mine && plaie ? saignee() : flash.p), u);
