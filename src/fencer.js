@@ -535,11 +535,13 @@ export class Fencer {
     for (const k of lead) {
       if (k === 'R' && this.kick0) continue;
       const f = feet[k], o = feet[k === 'R' ? 'L' : 'R'], e = goal[k] - f.s;
-      if (f.t >= 1 && Math.abs(e) > (this.idle > 0.12 ? 0.045 : 0.15) && (o.t >= 0.55 || Math.abs(e) > 0.42)) {
+      // Entre deux touches, on revient en marchant : de vrais pas, posés l'un après l'autre
+      const rv = this.retour; if (rv) { if (f.t >= 1 && o.t >= 1 && Math.abs(e) > 0.3) Object.assign(f, { t: 0, from: f.s, dur: 0.3, lift: 0.065, heel: k === 'R' && vz >= 0 ? 1 : 0, va: clamp(vz * 0.3 + Math.sign(vz) * 0.16, -0.62, 0.62) }); }
+      else if (f.t >= 1 && Math.abs(e) > (this.idle > 0.12 ? 0.045 : 0.15) && (o.t >= 0.55 || Math.abs(e) > 0.42)) {
         const big = Math.abs(e) > 0.3 || L > 0.15; Object.assign(f, { t: 0, from: f.s, dur: clamp(0.2 - Math.abs(vz) * 0.03, 0.11, 0.2), lift: big ? 0.075 : clamp(Math.abs(e) * 0.32, 0.018, 0.06), heel: k === 'R' && vz >= 0 ? 1 : 0 });
       }
       if (f.t < 1) {
-        f.t = Math.min(1, f.t + dt / f.dur); const q = f.t, m = q * q * (3 - 2 * q), to = goal[k] + clamp(vz, -3, 3) * 0.085 * (1 - L);
+        f.t = Math.min(1, f.t + dt / f.dur); const q = f.t, m = q * q * (3 - 2 * q), to = f.va && rv ? (k === 'R' ? Math.max : Math.min)(f.from + clamp(goal[k] + f.va * (1 - q) - f.from, -0.95, 0.95), o.s + (k === 'R' ? 0.16 : -0.16)) : goal[k] + clamp(vz, -3, 3) * 0.085 * (1 - L);
         f.s = lerp(f.from, to, m); f.y = Math.sin(q * Math.PI) * f.lift; if (f.t >= 1) { f.y = 0; this.land = k; this.springs.sink.v -= 0.35 + f.lift * 5; }
       }
     }

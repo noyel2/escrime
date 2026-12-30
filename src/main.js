@@ -92,7 +92,7 @@ function enrol(o, f) {
 function model(o) { const f = models.get(o.id); if (!f) return enrol(o, new Fencer(o.look)); models.delete(o.id); models.set(o.id, f); return f; }
 function invite(o) { return o.jumelle ? Promise.all([inviter(o), inviter(o.jumelle)]) : inviter(o); }
 function inviter(o) { if (models.has(o.id)) return Promise.resolve(); let p = coming.get(o.id); if (!p) { p = raise(o.look).then((f) => { coming.delete(o.id); if (models.has(o.id)) f.dispose(); else enrol(o, f); }); coming.set(o.id, p); } return p; }
-function calmBody(f) { Object.assign(f, { lunge: 0, arm: 0, wind: 0, hurt: 0, stun: 0, parry: 0, cheer: 0, beat: 1, reach: 1, salute: 0, stand: 0, coil: 0, brace: 0, open: 0, winT: 0, kick: 0, fly: 0, flyT: 0, glide: 0, sag: 0, steel: 0, fleche: 0, gz: undefined }); f.rest0(); for (const s of Object.values(f.springs)) s.x = s.v = 0; }
+function calmBody(f) { Object.assign(f, { lunge: 0, arm: 0, wind: 0, hurt: 0, stun: 0, parry: 0, cheer: 0, beat: 1, reach: 1, salute: 0, stand: 0, coil: 0, brace: 0, open: 0, winT: 0, kick: 0, fly: 0, flyT: 0, glide: 0, retour: null, sag: 0, steel: 0, fleche: 0, gz: undefined }); f.rest0(); for (const s of Object.values(f.springs)) s.x = s.v = 0; }
 function showFoe(o, round = 'Assaut') {
   foe.root.visible = false; if (twin) twin.root.visible = false; if (foe === extra) extra.dispose();
   rival = o; twin = null; foe = model(o); if (o.jumelle) { twin = model(o.jumelle); calmBody(twin); twin.root.visible = true; for (const f of [foe, twin]) f.root.traverse((m) => { if (m.isMesh && !m.isSkinnedMesh && (m.material.metalness > 0.5 || m.geometry.index?.count > 12000 && m.material.color?.getHSL({}).l > 0.5)) m.castShadow = false; });      /* à deux, les galons et les plumets se passent d'ombre */ Object.assign(DUO, { z: 2.4, p: 1 }); }
@@ -394,9 +394,9 @@ function next() {
 }
 function enGarde(smooth) {
   const was = [hero.root.position.z, foe.root.position.z]; duel.enGarde(); tape = []; mode = 'ready'; info(''); let far = 0;
-  if (smooth) [hero, foe].forEach((f, i) => { f.relay(); f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; far = Math.max(far, Math.abs(f.glide)); }); else { calmBody(hero); calmBody(foe); if (twin) calmBody(twin); cut = true; } cutSteel = !smooth; overT = 0;
+  if (smooth) [hero, foe].forEach((f, i) => { f.relay(); f.glide = was[i] - (i ? duel.him.z : duel.me.z); f.kick = f.fly = 0; const d = Math.abs(f.glide); f.retour = d > 0.02 ? { g: f.glide, t: 0, d: clamp(0.35 + d / 1.9, 0.5, 2) } : null; far = Math.max(far, f.retour?.d || 0); }); else { calmBody(hero); calmBody(foe); if (twin) calmBody(twin); cut = true; } cutSteel = !smooth; overT = 0;
   if (Math.max(...duel.score) === 4) { if (world.loud > 0.6 && !world.roule) sfx.chant(); sfx.heart(); after(0.7, () => sfx.heart()); }
-  call(mot || (Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde'), mot ? 0.95 : 0.7); mot = ''; after(Math.max(0.8, Math.min(1.5, far / 2.6)), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (duel.aLaMain && dire.length) { info(dire[0]); after(4.5, () => { if (dire.length) info(dire[1] || ''); after(5.5, () => info('')); dire = []; }); } if (!store.get().vu) store.set({ vu: true }); });
+  call(mot || (Math.max(...duel.score) === 4 ? 'Touche décisive' : 'En garde'), mot ? 0.95 : 0.7); mot = ''; after(Math.max(0.8, far + 0.15), () => { call('Allez !', 0.5); sfx.tap(); mode = 'fight'; if (duel.aLaMain && dire.length) { info(dire[0]); after(4.5, () => { if (dire.length) info(dire[1] || ''); after(5.5, () => info('')); dire = []; }); } if (!store.get().vu) store.set({ vu: true }); });
 }
 /** Les trois gestes s'apprennent en les faisant : la première fois, le temps attend ton doigt. */
 const LECON = { passe: 'Il pare : glisse du côté libre', pare: 'Sa lame arrive : glisse vers elle', riposte: 'Sa garde est ouverte : tape', baisse: 'Sa lame baisse : à toi, tape', esquive: 'Il charge : tire vers le bas pour esquiver', dedans: 'Elle fauche : tire vers le haut pour entrer dans sa garde' }, lecon = () => { const su = store.get().su || {}; return Object.fromEntries(Object.keys(LECON).map((k) => [k, !su[k]])); };
@@ -421,7 +421,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  const piste = PISTES[o.essai]; if (piste) { duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); carnet.debut(piste.id, f.id); board(); world.lamp(false, false); return enGarde(); }
+  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); carnet.debut(piste.id, f.id); board(); world.lamp(false, false); return enGarde(); }
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
@@ -521,7 +521,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep',
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3,
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },
@@ -558,7 +558,7 @@ function manie(f, st, dt) {
 /** Traduit l'état du duel en intentions du corps ; les ressorts et les appuis font le reste. */
 function pose(f, z, st, dt, time) {
   const dir = f === hero ? 1 : -1, over = duel?.over;
-  f.glide = f.glide ? Math.sign(f.glide) * Math.max(0, Math.abs(f.glide) - 2.6 * dt) : 0;
+  if (f.glide && f.retour) { f.retour.t += dt; const q = clamp(f.retour.t / f.retour.d, 0, 1); f.glide = q < 1 ? f.retour.g * (1 - q * q * (3 - 2 * q)) : 0; if (q >= 1) f.retour = null; } else { f.glide = 0; f.retour = null; }
   if (f.fly) { f.flyT += dt; if (f.flyT > 0.07) f.kick = ease(f.kick, f.fly, 5, dt); } else f.kick = ease(f.kick, 0, 7, dt);
   const base = z + f.glide - dir * f.kick;
   f.lunge = st.lunge; f.arm = st.arm; f.full = st.full || 0; f.tired = st.tired || 0; f.wind = st.prep || 0; f.fleche = ease(f.fleche, st.fleche || 0, 16, dt); f.stun = ease(f.stun, st.stun || 0, 9, dt);
@@ -838,7 +838,7 @@ resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a');
 if (import.meta.env.DEV || location.hash === '#test') window.__game = { VUE, CLICHE, sfx, unlock, plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   pas(dt) { manual = true; if (sync && mode === 'menu') settle(); advance(dt, last += dt * 1000); },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
-await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) reprendre(); document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
+await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) { if (store.get().essais) { effacer(); lobby('jouer', 'essais'); } else reprendre(); } document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
 // Tout le monde prend une avance pendant que tu regardes les menus
 for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false)); { const f = BOSS.find((x) => !career.c.legendes[x.id]) || BOSS[0]; forge.ask(f.look, false); setTimeout(() => forge.monde(f.monde), 1500); }
 setTimeout(provision, 2500);
