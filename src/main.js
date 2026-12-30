@@ -19,6 +19,7 @@ import * as forge from './forge.js';
 import { thumb, poignet } from './thumb.js';
 import { Carnet } from './carnet.js';
 import { PISTES } from './pistes.js';
+import { BETA, Beta, FINALE, MAITRE, PISTE } from './beta.js';
 import { Tuto, tutoPour } from './tuto.js';
 import { sfx, unlock, setMuted, muted } from './audio.js';
 
@@ -38,7 +39,12 @@ const career = new Career(store), key = (l) => JSON.stringify(l);
 const want = { look: null, key: '', foe: null, face: 'hero', view: 'corps', hall: 'club', since: 0 }; let live = false, sync = false, aided = store.get().aide !== false;
 let early = null; const when = (f) => { if (live) f(); else { early = f; document.body.classList.add('attend'); } };      // un doigt plus rapide que le chargement : on s'en souvient
 const wish = (look) => { want.look = look; want.key = key(look); };
+const beta = new Beta(store); if (BETA) document.body.classList.add('beta');
+/** Un match du bêta test. */
+const affronter = (id) => when(() => start(qui(id), { essai: PISTE, salle: FINALE.includes(id) ? qui(id).monde : 'club', maitre: MAITRE[id], round: beta.niveau(id) }));
+const rapportBeta = () => beta.rapport((id) => qui(id).name, `${coarse ? 'téléphone' : 'ordinateur'} ${innerWidth}x${innerHeight}`);
 const ui = hub({
+  beta, affronter, copier: () => commenter(),
   career, tap: () => sfx.tap(), view(v) { want.view = v; want.face = v === 'foe' ? 'foe' : 'hero'; }, hall(id) { if (want.hall !== id) { want.hall = id; want.since = performance.now(); } },
   hero(x) { wish(!x ? lookOf(career.c) : x.build ? droitier(x) : lookOf({ ...career.c, eq: { ...career.c.eq, ...x } })); }, foe(f) { want.foe = f; }, soon(l) { for (const x of l) forge.ask(x, false); },
   gain(big) { sfx.bell(); buzz(big ? [12, 30, 20] : 10); if (live) { hero.springs.hop.v += 0.5; world.cheer(0, 0.5); } },
@@ -438,7 +444,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else carnet.debut(piste.id, f.id); return enGarde(); }
+  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C(o.maitre ? { ...f, maitre: o.maitre } : f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else carnet.debut(piste.id, f.id); return enGarde(); }
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
@@ -448,13 +454,29 @@ function salute() {
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
 /** Copie le rapport ; si le téléphone refuse, il l'affiche tout sélectionné. */
-async function copier(b) {
-  const t = carnet.rapport; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { /* refusé : l'ancienne manière */ }
+async function copier(b, t = carnet.rapport) {
+  let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { /* refusé : l'ancienne manière */ }
   if (!ok) { const z = document.createElement('textarea'); z.value = t; z.readOnly = true; z.className = 'rapport'; b.after(z); z.focus(); z.select(); z.setSelectionRange(0, t.length); try { ok = document.execCommand('copy'); } catch { /* refusé */ } if (ok) z.remove(); }
-  b.textContent = ok ? 'Copié ! Colle-le dans la conversation' : 'Appuie sur le texte pour le copier';
+  b.textContent = ok ? (BETA ? 'Copié ! Colle-le dans un message' : 'Copié ! Colle-le dans la conversation') : 'Appuie sur le texte pour le copier';
 }
-$('#gains').addEventListener('click', (e) => { const b = e.target.closest('#rapport'); if (b) { sfx.tap(); copier(b); } });
+$('#gains').addEventListener('click', (e) => { const b = e.target.closest('#rapport'); if (b) { sfx.tap(); BETA ? commenter() : copier(b); } if (e.target.closest('#arret')) { sfx.tap(); lobby('jouer', 'beta'); } });
+/** Avant de copier : un commentaire, si on veut. Il part en tête du rapport, avec tous les matchs. */
+function commenter() {
+  const e = $('#mot'), z = e.querySelector('textarea'), b = $('#motok'); e.querySelector('.rapport')?.remove(); z.value = beta.mot; b.textContent = 'Copier le rapport'; e.hidden = false;
+  b.onclick = () => { sfx.tap(); z.blur(); beta.dire(z.value); copier(b, rapportBeta()); }; $('#motnon').onclick = () => { sfx.tap(); z.blur(); beta.dire(z.value); e.hidden = true; };
+}
+/** Fin d'un match du bêta test. Perdu : la revanche. Gagné : le suivant, ou rejouer. Le rapport de tous les matchs est toujours là. */
+function finBeta(won) {
+  mode = 'end'; hush(); $('#board').hidden = true; if (won) sfx.crowd(1.2 * world.loud); const id = rival.id, leg = FINALE.includes(id), s = beta.suivant(id), nom = (x) => qui(x).court || qui(x).name, go = $('#again'), home = $('#home'), menu = () => lobby('jouer', 'beta');
+  carnet.fin([...duel.score]); beta.note(id, duel.score, true, carnet.dure, carnet.court); const n = beta.l.length;
+  $('#etitle').textContent = won ? 'Victoire' : 'Défaite'; $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`; $('#quote').textContent = nb(won && leg ? 'Bravo, tu es allé au bout. Copie ton rapport et envoie-le.' : leg ? `Légende : ${nom(id)}` : `Adversaire ${beta.e.indexOf(id) + 1} sur 5 : ${nom(id)}`);
+  $('#gains').innerHTML = `<div class="deux"><button id="rapport" class="big sombre">Copier le rapport</button><button id="arret" class="big sombre">Menu</button></div>`;
+  go.textContent = !won ? 'Revanche' : leg ? 'Rejouer' : s === 'legende' ? 'Choisir ta légende' : `Suivant : ${nom(s)}`; go.onclick = () => { sfx.tap(); if (won && s === 'legende') menu(); else affronter(won && s || id); };
+  home.hidden = !won && !leg; home.textContent = leg ? 'Autre légende' : 'Rejouer'; home.onclick = () => { sfx.tap(); if (leg) menu(); else affronter(id); }; if (won && s && s !== 'legende') forge.ask(qui(s).look, false);
+  calmBody(foe); calmBody(hero); star = won ? hero : foe; spin = 0; world.cheer(won ? 0 : 1, 3); world.eclipse(1); cut = true; show('end');
+}
 function finish(won) {
+  if (BETA) return finBeta(won);
   if (duel.aLaMain) {      // un essai ne compte pas : on recommence, ou on passe au suivant
     mode = 'end'; hush(); $('#board').hidden = true; const { o } = bout, i = o.essai, j = (i + 1) % PISTES.length, go = $('#again'), home = $('#home'); if (won) sfx.crowd(1.2 * world.loud);
     $('#etitle').textContent = PISTES[i].n; $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`; $('#quote').textContent = nb(`Essai ${i + 1} sur ${PISTES.length}. Il te donne envie d’en refaire un ?`); { const q = $('#quote'), t = q.textContent; carnet.fin([...duel.score]).then((ok) => { if (ok && mode === 'end' && q.textContent === t) q.textContent = t + ' Rapport envoyé.'; }); } if (carnet.rapport) $('#gains').innerHTML = '<button id="rapport" class="plain">Copier le rapport</button>'; else $('#gains').innerHTML = ''; go.textContent = 'Rejouer'; home.hidden = false; home.textContent = `Essayer : ${PISTES[j].n}`;
@@ -526,7 +548,7 @@ function settle() {
 let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
 const pauser = () => { $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#stop').onclick = () => { sfx.tap(); pauser(); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
 $('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel?.aLaMain) { const { [PISTES[bout.o.essai].id]: _, ...t } = store.get().gestes || {}; store.set({ gestes: t }); carnet.fin([...duel.score], false); paused(false); return launch(rival, bout.o); } if (duel) duel.lecon = lecon(); paused(false); };
-$('#quit').onclick = () => { sfx.tap(); paused(false); if (duel?.aLaMain) carnet.fin([...duel.score], false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
+$('#quit').onclick = () => { sfx.tap(); paused(false); if (duel?.aLaMain) carnet.fin([...duel.score], false); if (BETA) { if (!tuto && carnet.dure > 3) beta.note(rival.id, duel.score, false, carnet.dure, carnet.court); return lobby('jouer', 'beta'); } if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
 
 // --- Commandes : la lame suit le pouce ------------------------------------------
 let coiled = false, stick = null, press = ['', 0]; const keys = new Set();
@@ -855,12 +877,12 @@ function advance(real, now) {
   for (const t of trails) t.update(dt);
 }
 resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a'); trails.push(foeTrail); calmBody(hero);
-if (import.meta.env.DEV || location.hash === '#test') window.__game = { VUE, CLICHE, sfx, unlock, plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
+if (import.meta.env.DEV || location.hash === '#test' || location.hash === '#beta') window.__game = { VUE, CLICHE, sfx, unlock, plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   pas(dt) { manual = true; if (sync && mode === 'menu') settle(); advance(dt, last += dt * 1000); },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
-await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) { if (store.get().essais) { effacer(); lobby('jouer', 'essais'); } else reprendre(); } document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
+await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) { if (BETA) { effacer(); lobby('jouer', 'beta'); } else if (store.get().essais) { effacer(); lobby('jouer', 'essais'); } else reprendre(); } document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
 // Tout le monde prend une avance pendant que tu regardes les menus
 for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false)); { const f = BOSS.find((x) => !career.c.legendes[x.id]) || BOSS[0]; forge.ask(f.look, false); setTimeout(() => forge.monde(f.monde), 1500); }
-setTimeout(provision, 2500);
+if (!BETA) setTimeout(provision, 2500);
 // La carte graphique a tout oublié (trop longtemps en arrière-plan) : on rouvre la page, et le duel reprend où il en était
 $('#c').addEventListener('webglcontextlost', () => { const go = () => { if (document.hidden) return; document.removeEventListener('visibilitychange', go); let n = 0; try { n = +sessionStorage.getItem('perdu') || 0; sessionStorage.setItem('perdu', Date.now()); } catch { /* sans mémoire, une seule fois */ } if (Date.now() - n > 2e4) location.reload(); }; document.addEventListener('visibilitychange', go); setTimeout(go, 400); });

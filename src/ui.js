@@ -7,6 +7,7 @@ import { UNIVERS } from './univers.js';
 import { fencer, blason, medaille, MEDAILLES, TOURS, BLASONS, placeOf, SECRET } from './career.js';
 import { HALLS } from './halls.js';
 import { PISTES } from './pistes.js';
+import { BETA, FINALE } from './beta.js';
 
 const $ = (s) => document.querySelector(s), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const nb = (t) => t.replace(/ ([?!:»])/g, '\u00a0$1').replace('« ', '«\u00a0');
@@ -31,7 +32,7 @@ export const ecusson = (niv) => { const [, c] = blason(niv); return `<svg viewBo
 // Tous les textes possibles, empilés et invisibles sauf un : le cadre a la taille du plus long et ne bouge jamais
 const pile = (cl, vu, tous) => `<div class="pile"><div class="${cl}">${vu}</div>${tous.filter((x) => x !== vu).map((x) => `<div class="${cl}" aria-hidden="true">${x}</div>`).join('')}</div>`;
 export function hub(h) {
-  const k = h.career, S = { top: 0.5, droite: 0.4, tab: 'jouer', page: 'accueil', rayon: 'epees', vu: null, volet: 'qualites', liste: 'monde', vise: null, duel: { moi: 'moi', lui: 'gaston', salle: 'arene' }, leg: null }, c = () => k.c;
+  const k = h.career, S = { top: 0.5, droite: 0.4, tab: 'jouer', page: BETA ? 'beta' : 'accueil', rayon: 'epees', vu: null, volet: 'qualites', liste: 'monde', vise: null, duel: { moi: 'moi', lui: 'gaston', salle: 'arene' }, leg: null }, c = () => k.c;
   const panel = $('#panel'), nav = $('#tabs');
   nav.innerHTML = ['jouer', 'boutique', 'escrimeur', 'classement'].map((t) => `<button data-a="tab:${t}">${PIC[t]}<span>${{ jouer: 'Jouer', boutique: 'Boutique', escrimeur: 'Escrimeur', classement: 'Classement' }[t]}</span></button>`).join('');
   const seg = (a, l, on) => `<div class="seg" role="tablist">${l.map(([id, n]) => `<button role="tab" aria-selected="${id === on}" data-a="${a}:${id}">${n}</button>`).join('')}</div>`;
@@ -64,6 +65,17 @@ export function hub(h) {
       return `${back('Légendes', `${k.vaincues} sur ${BOSS.length} vaincues`)}<div class="rail affiches">${BOSS.map((x) => `<button class="affiche" aria-pressed="${x === f}" aria-label="${esc(x.name)}" data-a="legende:${x.id}"><i style="${affiche(x.id)}" class="${k.ouverte(x.id) ? '' : 'cache'}"></i>${c().legendes[x.id] ? '<u>✓</u>' : k.ouverte(x.id) ? '' : `<u class="clos">${PIC.cadenas}</u>`}<b>${x.court || x.name}</b></button>`).join('')}</div>
         ${pile('face', dit(f), BOSS.map(dit))}${pile('defi', prix(f), BOSS.map(prix))}
         <button class="big" data-a="defier" id="go" ${ok ? '' : 'disabled'}>${ok ? 'Défier' : `${PIC.cadenas} Bats ${SECRET} légendes`}</button>`;
+    },
+    // Le bêta test : les quatre classiques, la légende au choix, et le rapport
+    beta() {
+      const b = h.beta, r = b.rang, fin = r >= 4, id = fin ? b.leg : b.e[r], l = b.l.length, nom = (x) => qui(x).court || qui(x).name; h.hero(null); h.view('foe'); h.foe(qui(id)); h.hall(fin ? qui(id).monde : 'club');
+      const fait = (x) => { const q = b.bilan(x); return q && `<em class="${q.s[0] > q.s[1] ? 'oui' : 'non'}">${q.s[0] > q.s[1] ? 'Gagné' : 'Perdu'} ${q.s.join(' – ')}</em>`; };
+      return `<header class="tete beta"><div><h2>Bêta test</h2><p>${b.fini ? 'Terminé, merci ! Copie ton rapport et envoie-le.' : fin ? 'Dernier combat : choisis ta légende' : 'Quatre adversaires, puis une légende au choix'}</p></div></header>
+        <div class="echelle">${b.e.map((x, j) => `<button data-a="affronter:${x}" ${b.ouvert(j) ? '' : 'disabled'} class="${j === r ? 'la' : ''}"><i>${j + 1}</i><span><b>${nom(x)}</b><small>${b.niveau(x)}</small></span>${fait(x) || `<em>${b.ouvert(j) ? 'À jouer' : PIC.cadenas}</em>`}</button>`).join('')}</div>
+        <div class="trois">${FINALE.map((x) => `<button data-a="choisir:${x}" ${fin ? '' : 'disabled'} aria-pressed="${fin && x === id}"><i style="${affiche(x)}"></i><b>${nom(x)}</b>${fait(x) || `<em>${fin ? 'Légende' : PIC.cadenas}</em>`}</button>`).join('')}</div>
+        <button class="big${b.fini ? ' sombre' : ''}" data-a="affronter:${id}">${!l ? 'Commencer' : `${b.bilan(id) ? 'Rejouer' : 'Affronter'} ${nom(id)}`}</button>
+        ${l ? `<button class="${b.fini ? 'big' : 'plain'}" data-a="rapport">Copier le rapport (${l} match${l > 1 ? 's' : ''})</button>` : ''}
+        <div class="reglages"><button class="aide" role="switch" aria-checked="${h.son()}" data-a="son"><span>Son</span><i></i></button>${l ? `<button class="aide" data-a="effacer">Tout recommencer</button>` : ''}</div>`;
     },
     essais() {
       const r = h.rivalEssai(); h.view('foe'); h.foe(qui(r)); h.hall('club');
@@ -111,6 +123,7 @@ export function hub(h) {
   }
   const go = (o) => { Object.assign(S, o); draw(); };
   const ACT = {
+    affronter: (id) => h.affronter(id), rapport: () => h.copier(), choisir: (id) => { h.beta.choisit(id); draw(true); }, effacer: () => { const b = panel.querySelector('[data-a=effacer]'); if (b.dataset.sur) { h.beta.efface(); draw(); } else { b.dataset.sur = 1; b.textContent = 'Effacer mes matchs ?'; } },
     tab: (t) => go({ tab: t, page: 'accueil', vu: null, vise: null }), accueil: () => go({ page: 'accueil' }), semaine: () => go({ page: 'semaine' }), essais: () => go({ page: 'essais' }), essai: (i) => h.essai(i), contre: (id) => { h.choixEssai(id); draw(true); }, tableau: () => go({ page: 'tableau' }), rapide: () => go({ page: 'rapide', vise: null }), legendes: () => go({ page: 'legendes', leg: null }), legende: (id) => { S.leg = id; draw(true); }, defier: () => h.legende(S.leg),
     entrer: (i) => { if (k.entrer(+i)) go({ page: 'tableau' }); }, assaut: () => h.assaut(), lancer: () => h.rapide(S.duel), aide: () => { h.aide(true); draw(true); }, son: () => { h.son(true); draw(true); }, bilan: () => { c().bilan = null; k.save(); draw(true); },
     pas(id, d) { const B = BOSS.filter((f) => c().legendes[f.id]), L = { lui: [...[...CAST].reverse(), ...B].map((f) => f.id), moi: ['moi', ...[...CAST].reverse().filter((f) => c().battus[f.id]).map((f) => f.id), ...B.map((f) => f.id)], salle: [...Object.keys(HALLS), ...B.map((f) => f.monde)] }[id], i = L.indexOf(S.duel[id]); S.duel[id] = L[(i + +d + L.length) % L.length]; if (id !== 'salle') S.vise = id; draw(true); },
