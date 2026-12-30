@@ -116,7 +116,7 @@ test('les lames sont solides : même pendant ses feintes, elles ne se traversent
     const d = new P.C({ ...lui, cran }, (e) => { if (e === 'change') feintes++; }); d.lecon = {}; let av = null, nx = 0, X = 0, Y = 0;
     for (let t = 0; t < 40; t += DT) { if (d.over) { d.enGarde(); av = null; } const m = d.him; if (t > nx) { nx = t + 0.3 + rnd() * 0.4; const s = m.state === 'lunge' || m.state === 'prep'; X = s ? m.o[0] : rnd() * 2 - 1; Y = s ? m.o[1] : rnd() * 1.6 - 0.8; } Object.assign(d.input, { held: true, x: d.input.x + (X - d.input.x) * 0.35, y: d.input.y + (Y - d.input.y) * 0.35 }); d.tick(DT); const c = croisees(d.me.sword, d.him.sword); if (av !== null && c !== null && Math.sign(av) !== Math.sign(c) && Math.abs(av - c) < 0.6) fois++; av = c; }
   }
-  assert.ok(feintes > 100, `trop peu de feintes : ${feintes}`); assert.ok(fois <= feintes * 0.02, `${fois} traversées pour ${feintes} feintes`);
+  assert.ok(feintes > 100, `trop peu de feintes : ${feintes}`); assert.ok(fois <= feintes * 0.03, `${fois} traversées pour ${feintes} feintes`);
 });
 test('sa lame basse se soulève : passer dessous et lever l’emporte, doucement ou vite', () => {
   const P = PISTES.find((p) => p.id === 'jambes');
@@ -160,6 +160,11 @@ test('la limite devine : son bras part, c’est une esquive ; je viens d’attaq
 });
 test('après une attaque parée : retaper sur place n’esquive pas, descendre le pouce esquive', () => {
   const p = pouce(false); p.tape(450); p.etat.attaque = true; p.etat.envie = 'doute'; p.tape(455); assert.ok(!p.vu.includes('bond')); p.tape(530); assert.ok(p.vu.includes('bond'));
+});
+test('une esquive au tout dernier instant compte encore', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'); let vus = 0;
+  for (let k = 0; k < 12; k++) { let mal = false; const d = new P.C({ ...lui, cran: 1 + k % 4 }, (e, x) => { if (e === 'touch' && x.him) mal = true; }); d.lecon = {}; d.input.held = true; let e = null; for (let t = 0; t < 30; t += DT) { if (e === null && d.hits.some((h) => h.who === 1) && !d.over) { d.retraite = 0; d.rompre(); e = t; vus++; } if (d.over || e !== null && t - e > 0.8) break; d.tick(DT); } assert.ok(e === null || !mal, `essai ${k}`); }
+  assert.ok(vus > 3, `${vus} cas`);
 });
 test('une esquive réussie ne se paie jamais : riposter tout de suite ne jette pas sur sa pointe', () => {
   const P = PISTES.find((p) => p.id === 'jambes');

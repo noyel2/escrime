@@ -130,7 +130,7 @@ export class Assaut extends Duel {
     const { me, him } = this, sauve = dir < 0 && this.threat && !him.vide && !him.lu; if (this.over || me.state === 'dash' || dir < 0 && him.state === 'lunge' && him.fui || !sauve && (me.cool > 0 || me.state !== 'guard')) return false;
     const vu = sauve && this.retraite >= this.recule1 && this.rude >= 0.3, juste = sauve && !vu && him.t < him.dur * this.recul1;
     if (sauve) him.fui = true;      // une attaque, un seul recul
-    if (vu) { him.budget = Math.max(him.budget, 1.7); this.reason = 'suivi'; } if (juste) { Object.assign(him, { vide: true, budget: 0 }); this.retraite = (+this.retraite || 0) + 1; }
+    if (vu) { him.budget = Math.max(him.budget, 1.7); this.reason = 'suivi'; } if (juste) { this.sauve1(); Object.assign(him, { vide: true, budget: 0 }); this.retraite = (+this.retraite || 0) + 1; }
     this.go(me, 'dash', 0.27, { way: dir, cool: 0.42, v: dir * 2 }); if (dir > 0) me.jumpT = 0.6; this.emit('dash', { dir, esquive: juste }); return true;
   }
   stepMe(dt) {

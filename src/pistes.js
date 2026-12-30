@@ -42,7 +42,7 @@ class Jambes extends Assaut {
   get vive() { return [9, 0.5, 0.43, 0.48, 0.48][this.cran]; }
   get fil() { return [0.3, 0.145, 0.135, 0.13, 0.13][this.cran]; }
   get encore() { return [0, 0, 0.12, 0.14, 0.25][this.cran]; }
-  get recul1() { return 0.86; }
+  get recul1() { return 9; }      // jusqu'au dernier instant : tant que la touche n'est pas annoncée, le bond compte
   get recule1() { return [9, 3, 2, 2, 2][this.cran]; }
   get garde1T() { return 0.55; }
   get mord() { return [0.16, 0.06, 0.045, 0.04, 0.03][this.cran]; }
