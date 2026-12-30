@@ -56,7 +56,7 @@ test('le coup de main finit un geste, il ne choisit pas le côté', () => {
 });
 test('ta lame est sous la sienne, tu la remontes : la sienne monte avec ; dessus, tu l’abaisses', () => {
   for (const s of [1, -1]) {
-    const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C(lui, () => {}); d.enGarde(); d.calm = false; d.think = () => {}; d.me.z = d.him.z - 2.6; Object.assign(d.input, { held: true, x: 0, y: -0.8 * s }); for (let i = 0; i < 60; i++) d.tick(DT);
+    const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C({ ...lui, cran: 0 }, () => {}); d.enGarde(); d.calm = false; d.think = () => {}; d.me.z = d.him.z - 2.6; Object.assign(d.input, { held: true, x: 0, y: -0.8 * s }); for (let i = 0; i < 60; i++) d.tick(DT);
     d.attack('fente'); Object.assign(d.him, { o: [0.1, 0.995 * s], line: 1, lx: 1, tours: 0, fake: false, chain: 0 }); let vu = 0, y0 = 0, but = 0, max = 0;
     for (let i = 0; i < 900 && !d.over && but < 12; i++) { d.tick(DT); if (d.bulle && !vu) { vu = 1; y0 = d.him.sword.t[1]; } if (vu) d.input.y = Math.max(-0.95, Math.min(0.95, d.input.y + 0.09 * s)); if (vu) max = Math.max(max, (d.him.sword.t[1] - y0) * s); if (d.him.state === 'parried') but++; }
     assert.ok(vu && d.him.state === 'parried', `sens ${s} : ${d.him.state}, touché ${d.over}`); assert.ok(max > (s > 0 ? 0.15 : 0.08), `sens ${s} : bougé de ${max.toFixed(2)} m`);      // en bas, sa pointe rase déjà le sol
@@ -77,7 +77,7 @@ test('tirer un instant vers le bas baisse la lame sans faire reculer ; tenir en 
 });
 test('après ta parade : riposte vive, elle touche ; molle du côté qu’il a refermé, il la pare ; molle de l’autre côté, elle touche', () => {
   const P = PISTES.find((p) => p.id === 'jambes'), joue = (attend, cote) => { let n = 0; for (let k = 0; k < 20; k++) {
-    let ref = 0; const d = new P.C(lui, (e) => { if (e === 'referme') ref++; }); d.think = () => {}; d.enGarde(); d.me.z = d.him.z - 2.4; d.input.held = true;
+    let ref = 0; const d = new P.C({ ...lui, cran: 0 }, (e) => { if (e === 'referme') ref++; }); d.think = () => {}; d.enGarde(); d.me.z = d.him.z - 2.4; d.input.held = true;
     d.attack('fente'); Object.assign(d.him, { o: [0.9, 0.2], line: 1, lx: 1, tours: 0, fake: false, chain: 0 }); for (let i = 0; i < 400 && d.him.state !== 'lunge'; i++) d.tick(DT);
     d.go(d.him, 'recover', 1); d.him.o = [0.9, 0.2]; d.chasse1('riposte', d.beant, [1, 0], 1); for (let i = 0; i < 600 && d.him.t < attend; i++) { d.input.x = cote * 0.9; d.input.y = 0.3; d.tick(DT); }
     d.lunge(); for (let i = 0; i < 300 && !d.over && !['parried', 'recover'].includes(d.me.state); i++) d.tick(DT); if (d.over && d.score[0]) n++; } return n; };
@@ -85,9 +85,19 @@ test('après ta parade : riposte vive, elle touche ; molle du côté qu’il a r
 });
 test('il apprend : toujours la même riposte, le fort l’attend et laisse l’autre côté ouvert ; le débutant n’apprend pas', () => {
   const P = PISTES.find((p) => p.id === 'jambes'), va = (id, n, cote) => {
-    const d = new P.C(CAST.find((f) => f.id === id), () => {}); d.think = () => {}; for (let i = 0; i < 60; i++) d.tick(DT); let ok = false;
-    for (let k = 0; k < n; k++) { const c = k === n - 1 ? cote : 1; d.go(d.him, 'guard'); d.go(d.me, 'guard'); d.over = false; d.him.z = d.me.z + 2.4; Object.assign(d.input, { x: 0.9, y: 0 }); d.me.x = 0.9; d.me.y = 0; d.chasse1('riposte', 1, [1, 0], 0.5); d.input.x = d.me.x = 0.9 * c; for (let i = 0; i < 12; i++) d.tick(DT); ok = !d.referme; d.lunge(); }
+    const d = new P.C(CAST.find((f) => f.id === id), () => {}); d.think = () => {}; Object.defineProperty(d, 'couvert', { value: 0 }); for (let i = 0; i < 60; i++) d.tick(DT); let ok = false;
+    for (let k = 0; k < n; k++) { const c = k === n - 1 ? cote : 1; d.go(d.him, 'guard'); d.go(d.me, 'guard'); d.over = false; d.him.z = d.me.z + 2.4; Object.assign(d.input, { x: 0.9, y: 0 }); d.me.x = 0.9; d.me.y = 0; d.chasse1('riposte', 1, [1, 0], 0.5); d.input.x = d.me.x = 0.9 * c; for (let i = 0; i < 18; i++) d.tick(DT); ok = !d.referme; d.lunge(); }
     return ok;
   };
   assert.ok(va('gaston', 4, 1)); assert.ok(va('antonin', 2, 1)); assert.ok(!va('antonin', 3, 1)); assert.ok(va('antonin', 3, -1)); assert.ok(!va('corbeau', 2, 1)); assert.ok(va('corbeau', 2, -1));
+});
+test('sa feinte prend celui qui se jette ; qui la voit et la suit en 0,3 s la pare toujours ; le débutant ne feinte pas', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), va = (cran, reaction) => {
+    let feintes = 0, pares = 0; for (let k = 0; k < 24; k++) {
+      let ch = -1, o = null, n = 0; const a = k * 0.7, d = new P.C({ ...lui, cran }, (e) => { if (e === 'change') { ch = d.clock; n++; } }); d.enGarde(); d.me.z = d.him.z - 2.6; Object.assign(d.input, { held: true, x: Math.cos(a), y: Math.sin(a) }); for (let i = 0; i < 30; i++) d.tick(DT); d.attack('fente'); d.him.fake = false; d.him.tours = cran ? 1 : 0;
+      for (let i = 0; i < 300 && !d.over && !['parried', 'recover'].includes(d.him.state); i++) { if (ch < 0 || d.clock - ch >= reaction) o = [...d.him.o]; if (d.bulle || d.him.t > 0.3) { d.input.x += (o[0] - d.input.x) * 0.3; d.input.y += (o[1] - d.input.y) * 0.3; } d.tick(DT); }
+      if (cran && !n) continue; feintes += n; if (!d.over) pares++; else pares -= 100;
+    } return [feintes, pares]; };
+  for (const cran of [1, 2, 3, 4]) { for (const r of [0, 0.3]) { const [f, p] = va(cran, r); assert.ok(f > 14 && p === f, `niveau ${cran}, réaction ${r} : ${p} parées sur ${f}`); } assert.ok(va(cran, 9)[1] < 0, `niveau ${cran} : rester de l'autre côté ne pare pas`); }
+  const facile = new P.C({ ...lui, cran: 0 }, () => {}); for (let i = 0; i < 60; i++) { facile.attack('fente'); assert.equal(facile.him.tours, 0); }
 });

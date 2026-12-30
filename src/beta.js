@@ -27,6 +27,8 @@ export class Beta {
   dire(mot) { this.mot = String(mot || '').trim().slice(0, MOTS); this.range(); }
   /** On repart de zéro, avec quatre autres adversaires. */
   efface() { this.l = []; this.mot = ''; this.tire(); }
+  /** De 0, facile, à 4, légende. */
+  cran(id) { const i = MARCHES.findIndex(([, l]) => l.includes(id)); return i < 0 ? 4 : i; }
   niveau(id) { return FINALE.includes(id) ? 'Légende' : (MARCHES.find(([, l]) => l.includes(id)) || [''])[0]; }
   /** Son meilleur match allé au bout, ou rien. */
   bilan(id) { const l = this.l.filter((m) => m.id === id && m.fini); return l.length ? l.reduce((a, m) => (m.s[0] - m.s[1] > a.s[0] - a.s[1] ? m : a)) : null; }

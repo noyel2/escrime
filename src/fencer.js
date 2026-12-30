@@ -376,7 +376,8 @@ export class Fencer {
     this.bones = BONES.map(() => { const q = new THREE.Bone(); q.matrixAutoUpdate = false; root.add(q); return q; });
     this.skeleton = new THREE.Skeleton(this.bones, BONES.map((n) => this.rest[n].clone().invert()));
     const ss = (v, a, c) => { const t = clamp((v - y(a)) / (y(c) - y(a)), 0, 1); return t * t * (3 - 2 * t); }, floor3 = (yy) => { const lo = 1 - ss(yy, 0.02, 0.4), hi = ss(yy, 0.36, 0.78); return [[lo, 'pelvis'], [Math.max(0, 1 - lo - hi), 'belly'], [hi, 'chest']]; };
-    const wear = (geo, mat, segs, key) => { const m = new THREE.SkinnedMesh(memo(body + key, () => weigh(geo(), BONES, segs, segs.armR && ((n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : 1)), segs.chest && floor3)), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
+    const cotes = (n, x) => (n === 'thighR' || n === 'shinR' ? ss1(-x) : n === 'thighL' || n === 'shinL' ? ss1(x) : 1), ss1 = (v) => { const t = clamp((v + 0.012) / 0.03, 0, 1); return 1e-5 + t * t * (3 - 2 * t); };
+    const wear = (geo, mat, segs, key) => { const m = new THREE.SkinnedMesh(memo(body + key, () => weigh(geo(), BONES, segs, (n, x, yy, z) => (/^(arm|fore)/.test(n) ? 1e-4 + Math.max(0, 1 - Math.max(0, this.sleeves(x, yy, z)) / 0.08) ** 2 : cotes(n, x)), segs.chest && floor3)), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bind(this.skeleton, new THREE.Matrix4()); root.add(m); return m; };
     const S = {}; for (const k of ['R', 'L']) Object.assign(S, { ['arm' + k]: [[A(R['sh' + k]), A(R['el' + k])]], ['fore' + k]: [[A(R['el' + k]), A(R['wr' + k])]], ['thigh' + k]: [[A(R['hp' + k]), A(R['kn' + k])]], ['shin' + k]: [[A(R['kn' + k]), A(R['an' + k])]] });
     const trunk = { pelvis: [[[-b.hw * 0.5, y(-0.02), 0], [b.hw * 0.5, y(-0.02), 0]], [[0, y(0), 0], [0, y(0.1), 0]]], belly: [[[0, y(0.28), 0], [0, y(0.48), 0]], [[-b.ww * 0.5, y(0.34), 0], [b.ww * 0.5, y(0.34), 0]]], chest: [[[0, y(0.66), 0], [0, y(1), 0]], [[-b.cw * 0.5, y(0.68), 0], [b.cw * 0.5, y(0.68), 0]]],
       clavR: [[[-b.sw * 0.5, y(0.9), 0], [-b.sw * 0.92, y(0.86), 0]]], clavL: [[[b.sw * 0.5, y(0.9), 0], [b.sw * 0.92, y(0.86), 0]]] };
@@ -394,22 +395,24 @@ export class Fencer {
     // Deux ou trois vrais plis là où le tissu se tasse : coude, poignet, taille
     const crease = (t, at, w, n) => Math.sin((t - at) * n) * Math.exp(-(((t - at) / w) ** 2));
     const along = (x, yy) => (Math.abs(x) - b.sw) * 0.72 - (yy - y(0.86)) * 0.69;
-    const jacketBody = melt([[trunkCut, 0.01], ...arms]), hem = (x) => (dress.gilet ? y(0.04) : y(-0.21) + Math.min(x * x, 0.05) * 0.9);
+    const jacketBody = melt([[trunkCut, 0.01], ...arms]), hem = (x) => (dress.gilet ? y(0.04) : y(-0.18) + Math.min(x * x, 0.05) * 0.3);
     const jacket = (x, yy, z) => {
       const t = along(x, yy); let d = jacketBody(x, yy, z);
       if (Math.abs(x) > b.sw) d -= 0.0065 * crease(t + z * 0.45, R.up, 0.045, 88) + 0.003 * (x > 0 ? crease(t, L * 0.9, 0.045, 110) : 0); else d -= 0.0045 * crease(yy + Math.abs(x) * 0.35 + x * 0.12, y(0.2), 0.05, 82);
       return smax(smax(d, yy - y(1.13), 0.014), hem(x) - yy, 0.016);
     };
     // Culotte : bassin et jambes droites, resserrées sous le genou
-    const seat = tailor([[-0.46, b.hw * 0.3, b.hd * 0.4, -0.012], [-0.38, b.hw * 0.62, b.hd * 0.74, -0.012], [-0.28, b.hw * 0.88, b.hd * 0.95, -0.011], [-0.17, b.hw * 0.99, b.hd * 1.03, -0.01], [-0.04, b.hw * 1.01, b.hd * 1.04, -0.008], [0.2, b.ww * 0.92, b.wd * 0.9, 0]].map(([k, ...r]) => [y(k), ...r]), 2.3), br = [[seat, 0.02]], so = [], up = [], sole = [], low = {};
+    const seat = tailor([[-0.31, b.hw * 0.34, b.hd * 0.42, -0.012], [-0.26, b.hw * 0.66, b.hd * 0.74, -0.012], [-0.21, b.hw * 0.88, b.hd * 0.94, -0.011], [-0.14, b.hw * 0.99, b.hd * 1.03, -0.01], [-0.04, b.hw * 1.01, b.hd * 1.04, -0.008], [0.2, b.ww * 0.92, b.wd * 0.9, 0]].map(([k, ...r]) => [y(k), ...r]), 2.3), br = [[seat, 0.02]], so = [], up = [], sole = [], low = {};
     for (const [k, s] of [['R', -1], ['L', 1]]) {
       const h = R['hp' + k], n = R['kn' + k], a = R['an' + k], q = low[k] = n.clone().lerp(a, 0.26);
-      br.push([limb(A(h), A(n), b.thigh * 1.02, b.calf * 1.24), 0.075], [limb(A(n), [q.x, q.y, q.z - b.calf * 0.1], b.calf * 1.24, b.calf * 1.2), 0.02]);
+      br.push([limb(A(h), A(n), b.thigh * 1.02, b.calf * 1.24), 0.045], [limb(A(n), [q.x, q.y, q.z - b.calf * 0.1], b.calf * 1.24, b.calf * 1.2), 0.02]);
       so.push([limb(A(n), A(a), b.calf * 1.02, b.calf * 0.66), 0.004], [limb([lerp(n.x, a.x, 0.3), lerp(n.y, a.y, 0.3), -b.calf * 0.2], [lerp(n.x, a.x, 0.55), lerp(n.y, a.y, 0.55), -b.calf * 0.1], b.calf * 0.84, b.calf * 0.62), 0.05]);
       up.push([limb([a.x, 0.062, -0.05], [a.x + s * 0.01, 0.05, 0.118], 0.05, 0.047), 0.02], [limb([a.x, 0.07, -0.022], [a.x, 0.125, -0.016], 0.05, b.calf * 0.66 + 0.012), 0.03], [limb([a.x, 0.1, 0.012], [a.x + s * 0.006, 0.062, 0.09], 0.036, 0.036), 0.03]);
       const f = limb([a.x, 0.016, -0.05], [a.x + s * 0.012, 0.016, 0.122], 0.055, 0.054); sole.push([(x, yy, z) => smax(f(x, 0.016, z), Math.abs(yy - 0.014) - 0.015, 0.008), 0.004]);
     }
-    const kn = R.knR.y, cuffY = low.R.y - b.calf * 0.55, legs = melt(br), over = (x) => (dress.gilet ? y(-0.05) : hem(x)), breech = (x, yy, z) => smax(smax(legs(x, yy, z) + 0.05 * Math.max(0, Math.min(1, (yy - over(x) + 0.004) / 0.045)) - 0.0035 * crease(yy + z * 0.3, cuffY + 0.07, 0.04, 90), yy - over(x) - 0.04, 0.014), cuffY - yy, 0.015);
+    // Deux jambes, pas une jupe : sous l'entrejambe, un jour les sépare jusqu'en bas
+    const fourche = y(-0.27), jambes = melt(br), legs = (x, yy, z) => smax(jambes(x, yy, z), 0.007 - Math.abs(x) - Math.max(0, yy - fourche) * 0.9, 0.022);
+    const kn = R.knR.y, cuffY = low.R.y - b.calf * 0.55, over = (x) => (dress.gilet ? y(-0.05) : hem(x)), breech = (x, yy, z) => smax(smax(legs(x, yy, z) + 0.05 * Math.max(0, Math.min(1, (yy - over(x) + 0.004) / 0.045)) - 0.0035 * crease(yy + z * 0.3, cuffY + 0.07, 0.04, 90), yy - over(x) - 0.04, 0.014), cuffY - yy, 0.015);
     const sock = melt(so), upper = melt(up), slab = melt(sole), shoe = (x, yy, z) => smin(smax(upper(x, yy, z), 0.02 - yy, 0.006), slab(x, yy, z), 0.004);
     // Gilet ou plastron : une épaisseur de plus, avec ses vraies emmanchures
     const V0 = dress.gilet && { t: 0.02, neck: y(0.76), slope: 1.3, low: y(-0.06), tip: 0.45, ...dress.gilet }; if (V0) V0.low = y(V0.lowK ?? -0.06);
@@ -423,7 +426,7 @@ export class Fencer {
     const U = { uA: col(o.color), uB: col(o.trim), uW: col(CREAM), uD: { value: new THREE.Vector4(b.sw, y(0.86), R.up, L) }, uE: { value: new THREE.Vector4(y(0), y(1) - y(0), b.cw, b.hw) }, uBack: { value: this.back(o) }, uG: col(dress.glove || CREAM) };
     const body4 = { ...trunk, armR: S.armR, foreR: S.foreR, armL: S.armL, foreL: S.foreL, thighR: S.thighR, thighL: S.thighL }, trunk3 = { ...trunk, thighR: S.thighR, thighL: S.thighL }, shins = { thighR: S.thighR, shinR: S.shinR, thighL: S.thighL, shinL: S.shinL };
     garb(jacket, [-X, y(-0.32), -0.3], [X, y(1.2), 0.34], G, dress.jacket || CREAM, `
-        float ax = abs(p.x), k = (p.y-uE.x)/uE.y, al = (ax-uD.x)*.72-(p.y-uD.y)*.69, arm = step(uD.x,ax)*step(-.03,al)*step(-.2,(ax-uD.x)*.69+(p.y-uD.y)*.72), hem = p.y-(uE.x-${dress.gilet ? '9.' : '.21*uE.y'}+min(ax*ax,.05)*.9), front = step(0.,p.z);
+        float ax = abs(p.x), k = (p.y-uE.x)/uE.y, al = (ax-uD.x)*.72-(p.y-uD.y)*.69, arm = step(uD.x,ax)*step(-.03,al)*step(-.2,(ax-uD.x)*.69+(p.y-uD.y)*.72), hem = p.y-(uE.x-${dress.gilet ? '9.' : '.18*uE.y'}+min(ax*ax,.05)*.3), front = step(0.,p.z);
         // Coutures : emmanchure, côtés, ourlet, poignet
         c = mix(c, uG, arm*step(p.x,0.)*edge(al-uD.w*.8)); float s1 = ax-uD.x*.97+(p.y-uD.y)*.12, s2 = p.z+.004; gHgt -= .004*fold(s1,.005)*step(.62,k); c *= 1.-.25*line(s1,.0013)*step(.62,k);
         gHgt -= .003*fold(s2,.004)*(1.-arm)*(1.-step(.62,k)); c *= 1.-.18*line(s2,.0012)*(1.-arm)*(1.-step(.62,k));
@@ -548,15 +551,17 @@ export class Fencer {
       if (k === 'R' && this.kick0) continue;
       const f = feet[k], o = feet[k === 'R' ? 'L' : 'R'], e = goal[k] - f.s;
       // Entre deux touches, on revient en marchant : de vrais pas, posés l'un après l'autre
-      const rv = this.retour; if (rv) { if (f.t >= 1 && o.t >= 1 && Math.abs(e) > 0.3) Object.assign(f, { t: 0, from: f.s, dur: 0.3, lift: 0.065, heel: k === 'R' && vz >= 0 ? 1 : 0, va: clamp(vz * 0.3 + Math.sign(vz) * 0.16, -0.62, 0.62) }); }
+      const rv = this.retour; if (rv) { if (f.t >= 1 && o.t >= 1 && Math.abs(e) > (Math.abs(vz) > 0.3 ? 0.17 : 0.06)) Object.assign(f, { t: 0, from: f.s, dur: clamp(0.25 - Math.abs(vz) * 0.035, 0.13, 0.24), lift: 0.05, heel: k === 'R' && vz >= 0 ? 1 : 0, va: clamp(vz * 0.2, -0.26, 0.26) }); }
       else if (f.t >= 1 && Math.abs(e) > (this.idle > 0.12 ? 0.045 : 0.15) && (o.t >= 0.55 || Math.abs(e) > 0.42)) {
         const big = Math.abs(e) > 0.3 || L > 0.15; Object.assign(f, { t: 0, from: f.s, dur: clamp(0.2 - Math.abs(vz) * 0.03, 0.11, 0.2), lift: big ? 0.075 : clamp(Math.abs(e) * 0.32, 0.018, 0.06), heel: k === 'R' && vz >= 0 ? 1 : 0 });
       }
       if (f.t < 1) {
-        f.t = Math.min(1, f.t + dt / f.dur); const q = f.t, m = q * q * (3 - 2 * q), to = f.va && rv ? (k === 'R' ? Math.max : Math.min)(f.from + clamp(goal[k] + f.va * (1 - q) - f.from, -0.95, 0.95), o.s + (k === 'R' ? 0.16 : -0.16)) : goal[k] + clamp(vz, -3, 3) * 0.085 * (1 - L);
+        f.t = Math.min(1, f.t + dt / f.dur); const q = f.t, m = q * q * (3 - 2 * q), to = f.va && rv ? (k === 'R' ? Math.max : Math.min)(f.from + clamp(goal[k] + f.va - f.from, -0.7, 0.7), o.s + (k === 'R' ? 0.24 : -0.24)) : goal[k] + clamp(vz, -3, 3) * 0.085 * (1 - L);
         f.s = lerp(f.from, to, m); f.y = Math.sin(q * Math.PI) * f.lift; if (f.t >= 1) { f.y = 0; this.land = k; this.springs.sink.v -= 0.35 + f.lift * 5; }
       }
     }
+    // Jamais un pied que la jambe n'atteint pas, jamais deux pieds croisés : au pire, il glisse
+    { const M = this.retour ? 0.34 : 0.95; for (const k of ['R', 'L']) feet[k].s = goal[k] + clamp(feet[k].s - goal[k], -M, M); if (up < 0.3 && !this.patins && !this.kick0) { const m = 0.22 - (feet.R.s - feet.L.s); if (m > 0) feet[vz > 0 ? 'R' : 'L'].s += vz > 0 ? m : -m; } }
     return goal;
   }
 

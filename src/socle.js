@@ -40,7 +40,7 @@ export class Duel {
   enGarde() {
     Object.assign(this, { time: 0, over: false, hits: [], cours: 1, phrase: 0, quiet: 0, reason: '', mem: {}, bind: null, leaned: -9, rang: -9, rangK: 0, fakes: 0, wild: 0, trouble: false, actT: 9, scrapeT: 0, bodies: null, chassee: 0, ferme1: false, tour: '', suite: [], garde1: 0, montre: false, prises: 0 });
     this.input = { walk: 0, hand: 0, idle: 9 }; const rest = this.rest || 0.45; this.rest = rest;
-    const p = (dir) => ({ dir, z: -1.75 * dir, v: 0, state: 'guard', t: 0, dur: 0, b: 0, want: 0, hi: 0, hiW: 0, line: 1, lx: 1, L: 0, A: 0, W: 0, full: 1, dip: 0, kind: 'fente', coupe: '', sword: new Sword(dir < 0 ? this.foe.allonge : undefined), clear: false, bladeT: 9, stam: 1 });
+    const p = (dir) => ({ dir, z: (this.milieu || 0) - 1.75 * dir, v: 0, state: 'guard', t: 0, dur: 0, b: 0, want: 0, hi: 0, hiW: 0, line: 1, lx: 1, L: 0, A: 0, W: 0, full: 1, dip: 0, kind: 'fente', coupe: '', sword: new Sword(dir < 0 ? this.foe.allonge : undefined), clear: false, bladeT: 9, stam: 1 });
     this.me = Object.assign(p(1), { b: rest, cool: 0, feints: 0, charge: 0, early: 0, jumpT: 0, hot: 0, beatT: 0, slip: 0, bonus: '', gx: Math.sign(rest), gy: 0, gT: 9, stam: this.me?.stam ?? 1 });
     this.him = Object.assign(p(-1), { gaucher: !!this.foe.gaucher, b: -0.3, want: -0.3, chain: 0, trick: false, fake: false, plan: null, stam: Math.min(1, (this.him?.stam ?? 1) + 0.35), budget: 0, push: 0, baisse: 0, ouvert: false, b: rest > 0 ? -0.55 : 0.55, want: rest > 0 ? -0.55 : 0.55 });
     this.garde1 = this.me.gx; this.lecon ||= {}; this.next = this.pause() * 0.6 + (this.lecon.pare ? 1.2 : 0.4); this.mood = 0; this.moodT = 0; this.ouvT = this.lecon.baisse && !this.lecon.pare && !this.lecon.riposte ? 0.6 : this.lecon.pare ? 9 : 0.8 + 1.6 * this.rng() + (2 + 4 * this.rng()) * Math.min(1, 1.5 * this.feu);      // un maître n'offre rien à la remise en garde
@@ -443,11 +443,11 @@ export class Duel {
         s.hold(h);
       });
       const [a, b] = [this.me.sword, this.him.sword]; if (this.balaie) this.mem = {};
-      if (!(this.me.perce && this.me.state === 'lunge') && !this.balaie) { this.contact(cross(a, b, this.mem), h); this.contact(shell(a, b), h); const c = shell(b, a); if (c) this.contact({ ...c, la: 0, lb: 1 }, h); a.hold(h); b.hold(h); }
+      if (!(this.me.perce && this.me.state === 'lunge') && !this.balaie && !this.dessous) { this.contact(cross(a, b, this.mem), h); this.contact(shell(a, b), h); const c = shell(b, a); if (c) this.contact({ ...c, la: 0, lb: 1 }, h); a.hold(h); b.hold(h); }
       if (!this.over) for (const [p, i] of [[this.me, 0], [this.him, 1]]) {
         p.sword.taille = !!(i && p.coupe && p.state === 'lunge' && p.A > 0.4 && !p.lu); p.sword.estoc = !!(i && this.foe.allonge > 1.1 && p.state === 'lunge' && p.A > 0.6 && !p.lu);
         const body = this.bodies[1 - i], hit = p.state === 'lunge' || p.A > 0.5 ? flesh(p.sword, [...body.parts, this.forearm(1 - i)], vb[1 - i], !i && p.perce) : (flesh(p.sword, body.parts, vb[1 - i]), p.sword.pin = null);
-        if (hit && i && (p.lu && this.threat || p.state === 'parried' || p.coupe && p.vide)) { p.sword.pin = null; this.sauve = (this.sauve || 0) + 1; }      // le bon geste, fait à temps, pare toujours
+        if (hit && i && (p.lu && this.threat || p.state === 'parried' || p.coupe && p.vide || this.cache || this.suivi)) { p.sword.pin = null; this.sauve = (this.sauve || 0) + 1; }      // le bon geste, fait à temps, pare toujours
         else if (hit && !i && this.me.dans) p.sword.pin = null;      // partie dans son attaque, ta pointe arrive en retard
         else if (hit && !i && this.prevue) { p.sword.pin = null; this.chasse = true; }
         else if (hit && !i && this.avalider) { p.sword.pin = null; this.contactZ = hit.zone; }      // elle y est : elle s'enfonce

@@ -30,11 +30,27 @@ class Jambes extends Assaut {
     super.stepMe(dt); input.walk = w;
   }
   get saut() { return 0.85; }
-  get secours() { return 1 - 0.5 * this.maitre; }
+  /** Son niveau, de 0 (facile) à 4 (légende). C'est lui qui fait les vraies marches, et jamais la vitesse. */
+  get cran() { const r = this.foe.react; return this.foe.cran ?? (this.maitre > 0.7 ? 4 : r < 0.175 ? 3 : r < 0.23 ? 2 : r < 0.43 ? 1 : 0); }
+  get secours() { return [1, 0.9, 0.75, 0.6, 0.55][this.cran]; }
+  /** Il montre un côté, attend que ta lame y aille, et passe de l'autre. Se jeter trop tôt se paie ; suivre sa pointe jusqu'au bout, non. */
+  ruse(kind) { return [0, 0.65, 0.8, 0.85, 0.9][this.cran] * (kind === 'riposte' ? 0.8 : 1); }
+  get fil() { return [0.3, 0.17, 0.16, 0.13, 0.13][this.cran]; }
+  get encore() { return [0, 0, 0.35, 0.6, 0.5][this.cran]; }
+  get mord() { return [0.16, 0.09, 0.06, 0.04, 0.03][this.cran]; }
+  get tard() { return [0.5, 0.65, 0.75, 0.8, 0.85][this.cran]; }
+  get elance() { const { me, him } = this; return me.state === 'guard' && me.vx * him.o[0] + me.vy * him.o[1] > 3; }
+  /** Ce qu'il te reste pour le suivre après son changement : le temps de le voir et d'y aller, jamais moins. */
+  get relance() { return [0.62, 0.42, 0.39, 0.38, 0.38][this.cran]; }
+  get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.2][this.cran]; }
+  get patient() { return this.cran > 1; }
+  get beant() { return super.beant * [1, 0.95, 0.88, 0.8, 0.78][this.cran]; }
+  get couvert() { return [0, 0.15, 0.45, 0.75, 1][this.cran]; }
+  get contre() { return [0.75, 0.65, 0.6, 0.55, 0.5][this.cran]; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
   /** Le débutant n'apprend rien ; le moyen comprend à la quatrième, le fort à la troisième, le maître dès la deuxième. */
-  get seuil() { const r = this.foe.react; return this.maitre > 0.7 || r < 0.175 ? 1 : r < 0.2 ? 2 : r < 0.36 ? 3 : 99; }
+  get seuil() { return [99, 3, 2, 1, 1][this.cran]; }
   /** Le temps se retient aussi fort contre tous ; contre les meilleurs, il s'y prend plus tard. */
   get sursis() { return clamp(0.56 - 0.06 * this.rude, 0.32, 0.52); }
   get accroche() { return 1.4; }
