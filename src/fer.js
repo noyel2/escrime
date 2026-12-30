@@ -241,7 +241,7 @@ export class Assaut extends Duel {
       const far = this.gap - foe.reach; if (far > 0.1) him.z -= Math.min(far, (him.kind === 'fleche' ? 2.2 : 1.5) * dt);
       if (him.fake && him.t > him.dur * 0.85) { him.fake = false; this.go(him, 'guard'); this.next = 0.1 + this.rng() * 0.2; this.emit('feinte', {}); return; }
       if (him.t < him.dur) return; if (this.gap > foe.reach + (him.kind === 'fleche' ? 2.4 : 0.95)) { this.go(him, 'guard'); this.next = 0.2 + this.rng() * 0.4; return; }
-      this.go(him, 'lunge', this.vol * (him.kind === 'fleche' ? 1.2 : him.kind === 'suite' ? 0.92 : 1), { budget: him.kind === 'fleche' ? 2.6 : 0.75, full: clamp((this.gap - 1.5) / 0.6, 0.3, 1), met: false, vide: false, lu: false, fui: false, ex: 0, ey: 0 }); this.emit('foeLunge', { line: him.line, kind: him.kind });
+      this.go(him, 'lunge', this.vol * (him.kind === 'fleche' ? 1.2 : him.kind === 'suite' ? 0.92 : 1), { budget: him.kind === 'fleche' ? 2.6 : 0.75, full: clamp((this.gap - 1.5) / 0.6, 0.3, 1), met: false, vide: false, lu: false, fui: false, choc: 0, ex: 0, ey: 0 }); this.emit('foeLunge', { line: him.line, kind: him.kind });
     } else if (s === 'lunge') {
       if (this.place) this.placeT = this.clock;
       const go = Math.min(Math.max(0, this.gap - (REACH - 0.14 + foe.reach - 2.4)), him.budget, 9 * dt); him.z -= go; him.budget -= go; this.glide(him, 1, dt);
@@ -321,6 +321,7 @@ export class Assaut extends Duel {
   }
   /** Sa pointe contourne la tienne : elles se frôlent, elles ne se traversent jamais. */
   effleure(c, h) {
+    this.note1(c);
     const { me, him } = this, l = Math.hypot(c.n[0], c.n[1]), v = Math.hypot(me.vx, me.vy);
     if (l > 0.3 && him.state === 'lunge' && me.state === 'guard' && !this.over && !this.folle && !this.prise && (me.vx * -c.n[0] + me.vy * -c.n[1]) / l > 2.6) { him.passe = 0; him.tours = 0; this.prise = { o: [me.vx / v, me.vy / v], f: clamp(v / 10, 0.3, 1) }; this.fer1 = this.time; this.sauve1(); him.lu = true; this.lecon.pare = false; this.emit('rompt', { line: him.line }); return; }      // même en plein passage, un vrai coup l'arrête
  if ((this.scrapeT -= h) < 0) { this.scrapeT = 0.07; this.emit('scrape', { p: c.p, k: 2 }); } }
@@ -332,8 +333,10 @@ export class Assaut extends Duel {
   }
   /** Prise au même instant que sa touche : ta parade l'emporte. */
   sauve1() { if (this.over || !this.hits.some((x) => x.who === 1)) return; this.hits = this.hits.filter((x) => x.who !== 1); this.him.sword.pin = null; this.him.la = 0; }
+  /** Comment les lames se sont rencontrées pendant son attaque : 1 un frôlement, 2 un vrai coup. */
+  note1(c) { const { me, him } = this, l = Math.hypot(c.n[0], c.n[1]); if (him.state === 'lunge' && me.state === 'guard') him.choc = Math.max(him.choc || 0, l > 0.3 && (me.vx * -c.n[0] + me.vy * -c.n[1]) / l > 2.6 ? 2 : 1); }
   contact(c, h) {
-    if (!c) return; const { me, him } = this, k = c.hit; this.fer1 = this.time; { const l = Math.hypot(c.n[0], c.n[1]); if (l > 0.3) this.sens2 = [-c.n[0] / l, -c.n[1] / l]; }      // de quel côté ta lame tient la sienne : dessous, elle la lève
+    if (!c) return; this.note1(c); const { me, him } = this, k = c.hit; this.fer1 = this.time; { const l = Math.hypot(c.n[0], c.n[1]); if (l > 0.3) this.sens2 = [-c.n[0] / l, -c.n[1] / l]; }      // de quel côté ta lame tient la sienne : dessous, elle la lève
     if (this.aimant > 0.4 && Math.abs(me.vy) > 0.7) { const w = Math.sign(me.vy), n = this.sens2 || [0, 0]; if (n[1] * w > -0.7) this.sens2 = [0.2 * Math.sign(n[0]), 0.98 * w]; }      // un geste franc vers le haut l'accroche : elle ne roule pas sur le côté
     // La prise : tu pousses dans sa lame, la tienne mord et l'emporte dans le sens de ton geste, au lieu de rouler autour
     if (!this.prise && him.state === 'lunge' && !him.vide && !this.folle && !this.over && me.state === 'guard' && this.sens2) { const v = Math.hypot(me.vx, me.vy), [nx, ny] = this.sens2, f = (me.vx * nx + me.vy * ny) / 7; if (f > (this.derobe1 ? 0.3 : 0.2)) { him.tours = 0; const l = Math.hypot(nx * 0.35 + me.vx / v, ny * 0.35 + me.vy / v); this.prise = { o: [(nx * 0.35 + me.vx / v) / l, (ny * 0.35 + me.vy / v) / l], f: clamp(f, 0, 1) }; this.sauve1(); if (!him.lu) { him.lu = true; this.lecon.pare = false; this.emit('rompt', { line: him.line }); } } } me.bladeT = him.bladeT = 0; if (him.state === 'lunge') him.met = true;

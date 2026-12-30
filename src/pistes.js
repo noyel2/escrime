@@ -24,8 +24,8 @@ class Jambes extends Assaut {
   get seules() { return false; }
   get marche() { return [2.7, 1.55]; }
   /** Lever sa lame ne doit pas coller à lui : à portée, le pas s'arrête de lui-même. Trop près, les jambes redonnent du champ. */
-  /** Tirer franchement vers soi pendant qu'il attaque : un bond arrière, un seul. S'il arme encore, le geste attend que son bras parte. */
-  rompre() { this.rompT = this.clock; }
+  /** Deux tapes en bas pendant qu'il attaque : un bond arrière, un seul. S'il arme encore, le geste attend que son bras parte. */
+  rompre() { this.rompT = this.clock; this.me.early = 0; }
   stepMe(dt) {
     const { input, me, him } = this, w = input.walk, g = this.gap; if (this.clock - (this.rompT ?? -9) < 0.45) { if (this.threat && !him.vide && !him.lu && him.t > 0.03) { this.rompT = -9; this.dash(-1); } } else if (him.state === 'guard') this.rompT = -9; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
     if (w > 0) input.walk = w * clamp((g - 2.62) / 0.45, 0, 1); if (w >= 0 && g < 2.5 && me.state === 'guard' && him.state === 'guard' && !this.atoi && me.z > -5) input.walk = -clamp((2.5 - g) * 3, 0, 0.7);

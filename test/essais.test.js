@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PISTES } from '../src/pistes.js';
 import { Tuto } from '../src/tuto.js';
+import { poignet } from '../src/thumb.js';
 import { CAST } from '../src/foes.js';
 const lui = CAST.find((f) => f.id === 'anselme'), DT = 1 / 60;
 const jouer = (P, f, max = 60) => { const d = new P.C(lui, () => {}); for (let t = 0; t < max && Math.max(...d.score) < 5; t += DT) { if (d.over) d.enGarde(); f(d, t); d.tick(DT); } return d; };
@@ -139,4 +140,19 @@ test('le bond arrière demandé pendant qu’il arme part avec son bras, et l’
 test('une tape un peu trop tôt n’est pas perdue : elle part dès que sa lame est écartée', () => {
   const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C({ ...lui, cran: 1 }, () => {}); d.lecon = {}; d.think = () => {}; d.me.z = d.him.z - 2.6; for (let i = 0; i < 20; i++) d.tick(DT); d.attack('fente'); Object.assign(d.him, { fake: false, tours: 0 }); let tap = false, part = false;
   for (let t = 0; t < 4 && !d.over; t += DT) { if (d.threat) { [d.input.x, d.input.y] = d.him.o; if (d.him.lu && !tap) { tap = true; d.lunge(); } } d.tick(DT); if (d.me.state === 'lunge') { part = true; break; } } assert.ok(tap && part);
+});
+const pouce = (attaque = true) => {      // un vrai pouce sur un faux écran
+  Object.assign(globalThis, { innerWidth: 375, innerHeight: 714 }); const h = {}, I = { x: 0, y: 0 }, vu = [], etat = { attaque }; let T = 1000;
+  poignet({ addEventListener: (t, f) => { h[t] ??= f; }, setPointerCapture() {} }, { mode: () => 'jambes', input: () => I, doigt() {}, tap: () => vu.push('tape'), dash: () => vu.push('bond sec'), rompre: () => vu.push('bond'), presse: () => etat.attaque, recule: () => etat.attaque, basse: () => false });
+  const ev = (type, x, y) => h[type]({ type, pointerId: 1, clientX: x, clientY: y, timeStamp: T, stopImmediatePropagation() {} });
+  return { vu, etat, tape(y, apres = 110) { ev('pointerdown', 190, y); T += 60; ev('pointerup', 190, y); T += apres; }, glisse(y0, y1, ms) { ev('pointerdown', 190, y0); for (let i = 1; i <= 12; i++) { T += ms / 12; ev('pointermove', 190, y0 + (y1 - y0) * i / 12); } T += 20; ev('pointerup', 190, y1); T += 400; } };
+};
+const attend = (ms) => new Promise((r) => setTimeout(r, ms));
+test('deux tapes en bas pendant son attaque : un bond arrière, et aucune attaque avec', async () => {
+  const p = pouce(); p.tape(600); p.tape(605); await attend(300); assert.deepEqual(p.vu, ['bond']); p.tape(600, 400); await attend(300); assert.deepEqual(p.vu, ['bond', 'tape'], 'une seule tape en bas reste une tape');
+});
+test('au milieu, ou quand il n’attaque pas, taper attaque ; baisser sa lame, même d’un coup sec, ne fait jamais bondir', async () => {
+  const p = pouce(); p.tape(430); p.tape(435); assert.deepEqual(p.vu, ['tape', 'tape']); const q = pouce(false); q.tape(600); q.tape(600); await attend(280); assert.deepEqual(q.vu, ['tape', 'tape']);
+  const r = pouce(); for (const [a, b, ms] of [[430, 640, 120], [400, 680, 90], [480, 560, 200], [380, 600, 300]]) r.glisse(a, b, ms); await attend(280); assert.deepEqual(r.vu, []);
+  const s = pouce(); s.tape(600); s.etat.attaque = false; s.tape(600); await attend(280); assert.equal(s.vu.filter((v) => v === 'tape').length, 2, 'sa lame est écartée entre-temps : les deux tapes comptent');
 });

@@ -58,8 +58,10 @@ export function thumb(el, on) {
 }
 /** Le pouce tient l'épée. `on.mode()` : 'double', 'lame', 'jambes', 'pas', 'trait', ou rien quand un autre s'en occupe. Il se lit en continu et en relatif :
  *  poser le doigt ne déplace jamais la lame, et un demi-tour répond au premier millimètre. */
+/** Où commence le bas de l'écran : juste sous l'endroit où le pouce tape d'habitude pour attaquer. */
+export const BAS = 0.75;
 export function poignet(el, on) {
-  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, sousT = [], pretR = true; const unit = () => Math.min(innerWidth, 460) / 390;
+  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, bas0 = null, retard = 0; const unit = () => Math.min(innerWidth, 460) / 390;
   const lire = (x, y, t, m) => {
     const R = 46 * unit(), I = on.input();
     if (m === 'pas') { const d = (first[1] - y) / (34 * unit()), k = Math.abs(d); I.walk = k < 0.3 ? 0 : Math.sign(d) * Math.min(1, (k - 0.3) / 0.7 + 0.25); if (k > 1.5) first[1] = y + Math.sign(d) * 51 * unit(); }
@@ -76,19 +78,17 @@ export function poignet(el, on) {
     const m = on.mode(); if (!m) return; e.stopImmediatePropagation(); if (id !== null) { if (m !== 'double') on.tap(); return; }
     id = e.pointerId; try { el.setPointerCapture(id); } catch { /* pointeur déjà parti */ }
     const I = on.input(), R = 46 * unit(), t = e.timeStamp; o = [e.clientX - I.x * R, e.clientY + I.y * R]; first = [e.clientX, e.clientY, t]; tr = [[...first]]; debut = [...first]; sens = null; far = 0; on.doigt([e.clientX, e.clientY]);
+    if (m === 'jambes' && bas0 !== null) { const d = t - bas0 < 340 && e.clientY / innerHeight > BAS - 0.03 && on.recule(); bas0 = null; if (d) { clearTimeout(retard); first[2] = -1e9; on.rompre(); } }      // deux tapes en bas pendant qu'il attaque : un bond en arrière, dès le second contact
     if (m === 'double') { const d = tape && t - tape[2] < 350 && Math.hypot(e.clientX - tape[0], e.clientY - tape[1]) < 90 * unit(); tape = null; if (d) { first[2] = -1e9; on.double(e.clientY / innerHeight > 0.72); } }      // au second contact, sans attendre que le doigt se lève
   }, true);
   el.addEventListener('pointermove', (e) => {
     if (e.pointerId !== id) return; const m = on.mode(); if (!m) return; const u = unit();
     for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
       const x = q.clientX, y = q.clientY, t = q.timeStamp; far = Math.max(far, Math.hypot(x - first[0], y - (m === 'pas' ? tr[0][1] : first[1]))); if (far < 5 * u) continue; tr.push([x, y, t]); while (tr.length > 2 && t - tr[0][2] > (m === 'pas' ? 90 : 110)) tr.shift(); lire(x, y, t, m);
-      // Descendre la lame n'est pas bondir : le bond veut un geste à lui, un grand coup sec, doigt tout juste posé
-      const voulu = m !== 'jambes' || !on.basse?.() && t - first[2] < 240;
+      // Descendre la lame n'est jamais bondir : avec lame et jambes, le bond a son geste à lui, la double tape en bas
+      const voulu = m !== 'jambes';
       const a = tr[0], dx = x - a[0], dy = y - a[1];
-      if (m === 'jambes' && on.rompre) {      // il attaque : descendre baisse la lame ; continuer d'un coup, bien plus bas, fait bondir en arrière
-        if (dy < -6 * u) pretR = true; if (!on.presse() || on.input().y > -0.8) sousT = []; else { sousT.push([x, y, t]); while (sousT.length > 2 && t - sousT[0][2] > 130) sousT.shift(); const b = sousT[0], by = y - b[1]; if (pretR && t - sauteT > 700 && by > (on.basse?.() ? 74 : 56) * u && by > 2.6 * Math.abs(x - b[0])) { sauteT = t; pretR = false; sousT = []; on.rompre(); } }
-      }
-      if (voulu && m !== 'trait' && m !== 'double' && t - sauteT > 380 && Math.abs(dy) > (m === 'jambes' ? 88 : m === 'lame' ? 66 : 44) * u && Math.abs(dy) > (m === 'pas' ? 2.2 : 3) * Math.abs(dx) && (dy > 0 || m === 'pas') && (m !== 'lame' || on.presse())) { sauteT = t; on.dash(dy > 0 ? -1 : 1); }
+      if (voulu && m !== 'trait' && m !== 'double' && t - sauteT > 380 && Math.abs(dy) > (m === 'lame' ? 66 : 44) * u && Math.abs(dy) > (m === 'pas' ? 2.2 : 3) * Math.abs(dx) && (dy > 0 || m === 'pas') && (m !== 'lame' || on.presse())) { sauteT = t; on.dash(dy > 0 ? -1 : 1); }
       if (m === 'trait') {
         const vx = x - a[0], vy = y - a[1], v = Math.hypot(vx, vy); if (v < 9 * u && t - a[2] > 50) { debut = [x, y, t]; sens = null; }      // le doigt s'est posé : un nouveau trait peut naître
         else if (sens && (vx * sens[0] + vy * sens[1]) / (v || 1) < 0.2 && v > 8 * u) { debut = [...a]; sens = null; }
@@ -96,6 +96,6 @@ export function poignet(el, on) {
       }
     }
   }, true);
-  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else on.tap(); } };
+  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else if (m === 'jambes' && first[1] / innerHeight > BAS) { bas0 = e.timeStamp; if (on.recule()) retard = setTimeout(() => on.tap(), 240); else on.tap(); } else on.tap(); } };      // en bas, pendant son attaque, on laisse à la seconde tape le temps de venir
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, fin, true);
 }
