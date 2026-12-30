@@ -602,7 +602,7 @@ export class Fencer {
   wield(w, gauche) {
     const s = this.root.rotation.y ? 1 : -1, z0 = this.root.position.z, mx = this.mx * s, h = V(mx * w.h[0], w.h[1], s * (z0 - w.h[2])), t = V(mx * w.t[0], w.t[1], s * (z0 - w.t[2])), d = t.sub(h), l = d.length(); d.normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(Z, d).invert(), f = V(mx * w.flex[0], w.flex[1], -s * w.flex[2]).applyQuaternion(q), squash = Math.max(0, w.L - l);
-    const k = this.weapon.prise ? 0.3 : 1; this.sword = { h, d, squash: squash * k, up: (0.637 * Math.sqrt(squash * w.L) + f.y) * k, side: f.x * k }; this.dagS = null; if (gauche) { this.dagS = this.sword; this.sword = null; }
+    const k = this.weapon.prise ? 0.3 : 1; this.sword = { h, d, squash: squash * k, up: (0.637 * Math.sqrt(squash * w.L) + f.y) * k, side: f.x * k, tour: w.tour }; this.dagS = null; if (gauche) { this.dagS = this.sword; this.sword = null; }
   }
   /** La simulation va reposer l'épée ailleurs : la main part d'où on la voit, et la rejoint. */
   relay() { if (this.shownR) this.pass = { t: 0, off: this.shownR.clone(), point: this.aimed.clone() }; }
@@ -640,7 +640,7 @@ export class Fencer {
     this.sleeve('R', sR, eR, wR); frame(wR, wR.clone().add(wR).sub(eR), pR, this.cuff.matrix);
     this.handR.position.copy(wR).addScaledVector(point, 0.045);
     { // La main suit l'avant-bras, puis s'incline avec la poignée : pouce au-dessus, ongles à peine tournés vers le haut
-      const fo = wR.clone().sub(eR).normalize(), up = thumbOf(fo, nR, -0.3 + 0.5 * T + 0.3 * C, false).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(fo, point)).normalize();
+      const fo = wR.clone().sub(eR).normalize(), tr = this.tourne = (this.tourne || 0) + ((sim && this.sword.tour || 0) - (this.tourne || 0)) * Math.min(1, dt * 14), up = thumbOf(fo, nR, -0.3 + 0.5 * T + 0.3 * C + tr, false).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(fo, point)).normalize();
       this.handR.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(point), up, point)); } const w = sim && !this.pass && this.sword; this.bow = w ? [w.up, w.squash, w.side] : [0, 0, 0]; this.weapon.setBend(...this.bow);
 
     // Bras arrière : balancier souple, projeté en arrière dans la fente. Tout se mesure depuis l'épaule, en longueurs de bras : aucun corps, aucun choc ne le met de travers

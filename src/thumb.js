@@ -56,3 +56,39 @@ export function thumb(el, on) {
   };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, end);
 }
+/** Le pouce tient l'épée. `on.mode()` : 'double', 'lame', 'jambes', 'pas', 'trait', ou rien quand un autre s'en occupe. Il se lit en continu et en relatif :
+ *  poser le doigt ne déplace jamais la lame, et un demi-tour répond au premier millimètre. */
+export function poignet(el, on) {
+  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null; const unit = () => Math.min(innerWidth, 460) / 390;
+  const lire = (x, y, t, m) => {
+    const R = 46 * unit(), I = on.input();
+    if (m === 'pas') { const d = (first[1] - y) / (34 * unit()), k = Math.abs(d); I.walk = k < 0.3 ? 0 : Math.sign(d) * Math.min(1, (k - 0.3) / 0.7 + 0.25); if (k > 1.5) first[1] = y + Math.sign(d) * 51 * unit(); }
+    else if (m !== 'trait') {
+      let u = (x - o[0]) / R, v = (o[1] - y) / R; const pied = m === 'jambes' ? 0.75 : 0;
+      if (Math.abs(u) > 1) { o[0] = x - Math.sign(u) * R; u = Math.sign(u); } if (Math.abs(v) > 1 + pied) { o[1] = y + Math.sign(v) * (1 + pied) * R; v = Math.sign(v) * (1 + pied); }
+      const plus = Math.abs(v) - 1; I.walk = pied && plus > 0.12 ? Math.sign(v) * Math.min(1, (plus - 0.12) / 0.45 + 0.2) : 0; v = Math.max(-1, Math.min(1, v)); const n = Math.max(1, Math.hypot(u, v)); I.x = u / n; I.y = v / n;
+    }
+    I.held = true; on.doigt([x, y]);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    const m = on.mode(); if (!m) return; e.stopImmediatePropagation(); if (id !== null) { if (m !== 'double') on.tap(); return; }
+    id = e.pointerId; try { el.setPointerCapture(id); } catch { /* pointeur déjà parti */ }
+    const I = on.input(), R = 46 * unit(), t = e.timeStamp; o = [e.clientX - I.x * R, e.clientY + I.y * R]; first = [e.clientX, e.clientY, t]; tr = [[...first]]; debut = [...first]; sens = null; far = 0; on.doigt([e.clientX, e.clientY]);
+    if (m === 'double') { const d = tape && t - tape[2] < 350 && Math.hypot(e.clientX - tape[0], e.clientY - tape[1]) < 90 * unit(); tape = null; if (d) { first[2] = -1e9; on.double(e.clientY / innerHeight > 0.72); } }      // au second contact, sans attendre que le doigt se lève
+  }, true);
+  el.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return; const m = on.mode(); if (!m) return; const u = unit();
+    for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+      const x = q.clientX, y = q.clientY, t = q.timeStamp; far = Math.max(far, Math.hypot(x - first[0], y - (m === 'pas' ? tr[0][1] : first[1]))); if (far < 5 * u) continue; tr.push([x, y, t]); while (tr.length > 2 && t - tr[0][2] > 90) tr.shift(); lire(x, y, t, m);
+      const a = tr[0], dx = x - a[0], dy = y - a[1];
+      if (m !== 'trait' && m !== 'double' && t - sauteT > 380 && Math.abs(dy) > 44 * u && Math.abs(dy) > 2.2 * Math.abs(dx) && (dy > 0 || m === 'pas') && (m !== 'lame' || on.presse())) { sauteT = t; on.dash(dy > 0 ? -1 : 1); }
+      if (m === 'trait') {
+        const vx = x - a[0], vy = y - a[1], v = Math.hypot(vx, vy); if (v < 9 * u && t - a[2] > 50) { debut = [x, y, t]; sens = null; }      // le doigt s'est posé : un nouveau trait peut naître
+        else if (sens && (vx * sens[0] + vy * sens[1]) / (v || 1) < 0.2 && v > 8 * u) { debut = [...a]; sens = null; }
+        const cx = x - debut[0], cy = debut[1] - y; if (!sens && Math.hypot(cx, cy) > 30 * u) { const l = Math.hypot(cx, cy); sens = [cx / l, -cy / l]; on.trait(cx, cy); }
+      }
+    }
+  }, true);
+  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else on.tap(); } };
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, fin, true);
+}

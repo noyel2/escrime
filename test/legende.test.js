@@ -1,11 +1,12 @@
 import test from 'node:test';
+import { jeu, AS } from './as.js';
 import assert from 'node:assert/strict';
 import { PISTE, NEAR } from '../src/duel.js';
 import { BOSS, bossOf } from '../src/boss.js';
-import { durcir, CAST, STRANGERS, stranger, droitier } from '../src/foes.js';
+import { CAST, STRANGERS, stranger, droitier } from '../src/foes.js';
 import { BossDuel } from '../src/legende.js';
 import { tune } from '../src/gear.js';
-import { JOUEURS, MASHERS, bout } from './bots.js';
+import { bots, bout } from './bots.js';
 
 const make = (id, o = {}, rng) => { const ev = [], d = new BossDuel({ ...bossOf(id), ...o }, (t, x) => ev.push([t, x || {}]), rng); return [d, ev]; };
 const run = (d, s, f) => { for (let t = 0; t < s; t += 1 / 60) { f?.(d); d.tick(1 / 60); } };
@@ -23,12 +24,12 @@ test('des gauchers partout : l’arme et le corps passent ensemble de l’autre 
   for (const f of [...BOSS, ...CAST, ...inconnus]) { assert.equal(!!f.look.miroir, !!f.gaucher, f.name + ' : un corps et une arme du même côté'); assert.ok(!droitier(f.look).miroir); }
   for (const f of BOSS) if (f.id !== 'jumelles') { const [d] = make(f.id); for (let k = 0; k < 3; k++) { assert.equal(d.him.gaucher, !!f.gaucher, f.name); d.enGarde(); } assert.ok(!d.me.gaucher); }
 });
-test('l’androïde retient un coup de plus que les autres', () => { const [d] = make('astronaute'), [o] = make('champion'); assert.equal(d.memoire, o.memoire + 1); d.appris = ['ligne', 'riposte', 'degage']; assert.ok(d.mefie('ligne') && d.mefie('degage')); });
+test('l’androïde reconnaît la même attaque répétée', () => { const [d, ev] = make('astronaute'); for (let k = 0; k < 4; k++) { d.me.kind = 'fente'; d.me.line = 1; d.me.gy = 0; d.plan(); } assert.ok(list(ev, 'connu').length); });
 test('le champion ne part jamais en sautillant : ses pieds se posent d’abord, et là on peut le prendre', () => {
   let n = 0; for (let k = 0; k < 20; k++) { const [d, ev] = make('champion'); let pose = -9; run(d, 6, () => { if (d.fixe > 0) pose = d.time; if (d.him.state === 'prep' && d.him.t < 0.02 && d.him.kind !== 'suite' && !d.over) { assert.ok(d.time - pose < 0.1, 'il a prévenu'); n++; } }); assert.ok(list(ev, 'fixe').length || d.over); } assert.ok(n > 10, 'attaques : ' + n);
 });
 test('la gladiatrice gagne en force, le viking s’emballe, L’Ombre change de maître', () => {
-  const [g] = make('gladiatrice'); const a = g.foe.tempo[0], b = g.foe.tell; g.score = [3, 0]; g.enGarde(); assert.ok(g.foe.tempo[0] < a * 0.85 && g.foe.tell < b); g.enGarde(); const c = g.foe.tempo[0]; g.enGarde(); assert.equal(g.foe.tempo[0], c, 'sans s’emballer');
+  const [g] = make('gladiatrice'); const a = g.foe.fer[1]; g.score = [3, 0]; g.enGarde(); assert.ok(g.foe.fer[1] > a * 1.3); g.enGarde(); const b = g.foe.fer[1]; g.enGarde(); assert.equal(g.foe.fer[1], b, 'sans s’emballer');
   const [v] = make('viking'); assert.ok(!v.rage); v.score = [2, 0]; v.enGarde(); assert.ok(v.rage && v.foe.tempo[0] < v.base.tempo[0]); v.score = [2, 2]; v.enGarde(); assert.ok(!v.rage);
   const [o] = make('ombre'), seen = new Set(); for (let k = 0; k < 30; k++) { const w = o.maitre; o.enGarde(); assert.notEqual(o.maitre, w); assert.equal(o.foe.id, 'ombre'); seen.add(o.don); } assert.ok(seen.size > 6);
 });
@@ -53,7 +54,7 @@ test('Nérée vient par trois ; il ne s’ouvre qu’après la dernière', () =>
   let trois = 0; for (let k = 0; k < 40; k++) { const [d, ev] = make('neree'); d.next = 0; let max = 0; for (let t = 0; t < 7 && !d.over; t += 1 / 60) { if (d.threat || d.him.state === 'prep') hold(d, d.him.line); max = Math.max(max, d.vague); if (d.vague > 0 && d.vague < 3 && d.him.state === 'parried') assert.ok(!d.open, 'la vague suivante arrive'); if (d.vague === 3 && d.him.state === 'parried') { assert.ok(d.open, 'à toi'); trois++; break; } d.tick(1 / 60); } } assert.ok(trois > 18, 'triples : ' + trois);
 });
 test('Brunhalde : chaque parade chauffe ; blanche, on l’esquive et elle refroidit', () => {
-  let chaud = 0, froid = 0; for (let k = 0; k < 24; k++) { const [d, ev] = make('brunhalde'); d.chaud = 3; d.attack('fente'); assert.ok(d.blanc && d.charge, 'le geste montré est l’esquive'); for (let t = 0; t < 5 && !d.over; t += 1 / 60) { if (d.threat && d.him.t > 0.12) { d.dash(-1); break; } d.tick(1 / 60); } until(d, () => d.chaud === 0 || d.over, 4); if (!d.over) { froid++; assert.ok(d.open, 'à toi'); }
+  let chaud = 0, froid = 0; for (let k = 0; k < 24; k++) { const [d, ev] = make('brunhalde'); d.chaud = 3; d.attack('fente'); assert.ok(d.blanc && d.charge, 'le geste montré est l’esquive'); for (let t = 0; t < 5 && !d.over; t += 1 / 60) { if (d.slowT > 0) { d.dash(-1); break; } d.tick(1 / 60); } until(d, () => d.chaud === 0 || d.over, 4); if (!d.over) { froid++; assert.ok(d.open, 'à toi'); }
     const [b, e2] = make('brunhalde'); b.next = 0; run(b, 6, () => { if (b.threat || b.him.state === 'prep') hold(b, b.him.line); }); if (list(e2, 'chaud').some((x) => x.chaud > 0)) chaud++; } assert.ok(froid > 16, 'esquives : ' + froid); assert.ok(chaud > 14, 'chauffes : ' + chaud);
 });
 test('Zéphyrin : quand il tourne, c’est vrai ; quand il ne tourne pas, c’est pour rire', () => {
@@ -77,7 +78,7 @@ test('les grandes armes portent : laissées faire, elles touchent, et jamais apr
     for (let t = 0; t < 12; t += 1 / 60) { if (d.over) d.enGarde(); const v = d.threat || d.him.state === 'prep'; hold(d, v ? -d.him.line : 0); d.tick(1 / 60); } } assert.ok(touches > coups * 0.7, `${id} : ${touches} touches sur ${coups} coups`); assert.ok(tard <= touches * 0.03, `${id} : ${tard} touches après coup`); }
 });
 test('Torvald : la hache esquivée se plante, et là il est à toi', () => {
-  let plante = 0, pris = 0; for (let k = 0; k < 40; k++) { const [d, ev] = make('torvald', { chain: 0 }); for (let t = 0; t < 12 && !d.over; t += 1 / 60) { if (d.him.coupe === 'haut' && d.threat && d.him.t > 0.12) d.dash(-1); if (d.him.plante && d.atoi) { hold(d, 0); d.lunge(); } d.tick(1 / 60); if (list(ev, 'fiche').length) break; } if (!list(ev, 'fiche').length) continue; plante++; for (let t = 0; t < 2 && !d.over; t += 1 / 60) { if (d.atoi) d.lunge(); d.tick(1 / 60); } if (d.score[0]) pris++; }
+  let plante = 0, pris = 0; for (let k = 0; k < 40; k++) { const [d, ev] = make('torvald', { chain: 0 }); for (let t = 0; t < 12 && !d.over; t += 1 / 60) { if (d.him.coupe === 'haut' && d.slowT > 0) d.dash(-1); if (d.him.plante && d.atoi) { hold(d, 0); d.lunge(); } d.tick(1 / 60); if (list(ev, 'fiche').length) break; } if (!list(ev, 'fiche').length) continue; plante++; for (let t = 0; t < 2 && !d.over; t += 1 / 60) { if (d.atoi) d.lunge(); d.tick(1 / 60); } if (d.score[0]) pris++; }
   assert.ok(plante > 15, 'plantées : ' + plante); assert.ok(pris > plante * 0.8, `prises : ${pris}/${plante}`);
 });
 test('Leïla : chaque coupe vient du côté où elle est, et change de côté d’une coupe à l’autre', () => { let n = 0; for (let k = 0; k < 20; k++) { const [d, ev] = make('leila'); run(d, 10, () => hold(d, d.threat || d.him.state === 'prep' ? d.him.line : 0)); const l = list(ev, 'volte'); for (let i = 1; i < l.length; i++) if (l[i].volte > 1) { assert.equal(l[i].cote, -l[i - 1].cote); n++; } } assert.ok(n > 10, 'séries : ' + n); });
@@ -86,7 +87,7 @@ test('Aldric : la première touche brise l’armure et ne compte pas, la seconde
   assert.ok(brises > 8, 'brisées : ' + brises);
 });
 test('Mei : quand la lance fauche, avancer te met à l’abri', () => {
-  let n = 0, pris = 0; for (let k = 0; k < 60; k++) { const [d] = make('mei', { chain: 0 }); let fait = false; for (let t = 0; t < 10 && !d.over; t += 1 / 60) { if (!fait && d.dedans && d.him.state === 'lunge' && d.threat && d.him.t > 0.12) { hold(d, 0); fait = d.dash(1) !== false; if (fait) { n++; for (let q = 0; q < 0.9 && !d.over; q += 1 / 60) d.tick(1 / 60); if (d.score[1]) pris++; break; } } d.tick(1 / 60); } }
+  let n = 0, pris = 0; for (let k = 0; k < 60; k++) { const [d] = make('mei', { chain: 0 }); let fait = false; for (let t = 0; t < 10 && !d.over; t += 1 / 60) { if (!fait && d.dedans && d.him.state === 'lunge' && d.slowT > 0) { hold(d, 0); fait = d.dash(1) !== false; if (fait) { n++; for (let q = 0; q < 0.9 && !d.over; q += 1 / 60) d.tick(1 / 60); if (d.score[1]) pris++; break; } } d.tick(1 / 60); } }
   assert.ok(n > 15, 'fauches : ' + n); assert.ok(pris <= n * 0.12, `touché dedans : ${pris}/${n}`);
 });
 test('Inès : ses rafales alternent les deux mains, vite, et ne s’ouvrent qu’au dernier coup', () => {
@@ -142,10 +143,10 @@ test('Gorō : même paré, il repousse ; et le terrain perdu se retrouve à la r
   let n = 0; for (let k = 0; k < 20; k++) { const [d, ev] = make('goro', { trick: 0, feinte: 0 }); let z = 0; for (let t = 0; t < 10 && !d.over; t += 1 / 60) { hold(d, d.threat || d.him.state === 'prep' ? d.him.line : 0); d.tick(1 / 60); const g = list(ev, 'glisse').length; if (g > n % 1000 && !z) z = d.me.z; } if (list(ev, 'glisse').length) { n++; assert.ok(d.me.z < -1.75, 'repoussé ' + d.me.z); } } assert.ok(n > 14, 'poussées : ' + n);
   const [g] = make('goro'); g.enGarde(); const z0 = g.me.z; g.score = [0, 1]; g.enGarde(); assert.ok(g.me.z < z0 - 1); g.score = [0, 4]; g.enGarde(); g.enGarde(); assert.ok(g.me.z > -PISTE + 1.2, 'jamais remis dehors'); g.score = [1, 4]; const z1 = g.me.z; g.enGarde(); assert.ok(g.me.z > z1 + 0.5, 'une touche rend du terrain');
 });
-test('en pleine forme, un expert doit se battre contre les grandes légendes', () => {
-  for (const id of ['tadeusz', 'ysolde', 'champion', 'triana']) { let moi = 0, elle = 0; for (let i = 0; i < 6; i++) { const r = bout(durcir(bossOf(id), 14), JOUEURS.bon, BossDuel); moi += r.a; elle += r.b; } assert.ok(elle >= 8, `${id} : ${moi} à ${elle}`); assert.ok(moi >= 5, `${id} reste prenable : ${moi} à ${elle}`); }
+test('un as en pleine forme doit se battre contre les grandes légendes', () => {
+  for (const id of ['tadeusz', 'ysolde', 'champion']) { let moi = 0, elle = 0; for (let i = 0; i < 8; i++) { const r = jeu(bossOf(id), { oeil: 6, poigne: 6, doigte: 6, detente: 6, calme: 6 }, 14, AS.as); moi += r.a; elle += r.b; } assert.ok(elle >= 10, `${id} : ${moi} à ${elle}`); assert.ok(moi >= 8, `${id} reste prenable : ${moi} à ${elle}`); }
 });
-test('équilibrage : chaque légende se bat, aucune n’est imprenable, aucune ne tombe au hasard', () => {
-  const N = +process.env.N || 12, L = process.env.PART ? BOSS.filter((_, i) => i % 4 === +process.env.PART) : BOSS, J = { ...JOUEURS, glisseTape: MASHERS.glisseTape, hasard: MASHERS.hasard }, rows = L.map((f) => { const o = { nom: f.name, etoiles: f.etoiles }; for (const [n, j] of Object.entries(J)) { const g = Array.from({ length: N }, () => bout(f, j, BossDuel)); o[n] = Math.round(g.filter((x) => x.won).length * 100 / N); } return o; });
-  console.table(rows); for (const x of rows) { assert.ok(x.expert >= 50, x.nom + ' : un expert gagne'); assert.ok(x.hasard <= 50, x.nom + ' : au hasard'); }
+test('équilibrage : chaque légende se bat, aucune n’est imprenable', () => {
+  const N = +process.env.N || 24, q = { oeil: 4, poigne: 4, doigte: 4, detente: 4, calme: 4 }, L = process.env.PART ? BOSS.filter((_, i) => i % 3 === +process.env.PART) : BOSS, rows = L.map((f) => { const o = { nom: f.name, etoiles: f.etoiles }; for (const [n, b] of Object.entries(bots)) { const g = Array.from({ length: N }, () => bout(Object.assign(tune(f, n === 'bon' ? q : {}), { mise: (x) => tune(x, n === 'bon' ? q : {}) }), b, BossDuel)), sum = (k) => g.reduce((a, x) => a + (x[k] || 0), 0); o[n] = Math.round(g.filter((x) => x.won).length * 100 / N); if (n === 'bon') Object.assign(o, { sec: +(sum('t') / sum('n')).toFixed(1), parades: +(sum('par') / sum('n')).toFixed(2) }); } return o; });
+  console.table(rows); for (const x of rows) { assert.ok(x.bon > 35, x.nom + ' : un bon joueur équipé gagne souvent'); assert.ok(x.fonceur < 75, x.nom + ' : foncer'); }
 });

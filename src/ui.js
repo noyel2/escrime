@@ -6,6 +6,7 @@ import { BOSS, bossOf } from './boss.js';
 import { UNIVERS } from './univers.js';
 import { fencer, blason, medaille, MEDAILLES, TOURS, BLASONS, placeOf, SECRET } from './career.js';
 import { HALLS } from './halls.js';
+import { PISTES } from './pistes.js';
 
 const $ = (s) => document.querySelector(s), esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const nb = (t) => t.replace(/ ([?!:»])/g, '\u00a0$1').replace('« ', '«\u00a0');
@@ -44,6 +45,7 @@ export function hub(h) {
       return `${b ? `<button class="bilan" data-a="bilan"><b>Saison ${b.sais} terminée</b><span>${ord(b.rang)} mondial${b.titres ? `, ${b.titres} titre${b.titres > 1 ? 's' : ''}` : ''}</span></button>` : ''}
         <div class="rang"><b>${ord(r)}</b><span>mondial${o ? `<small>Objectif : ${o.r === 1 ? 'numéro un' : 'top ' + o.r}<i>+</i>${ecus(o.or)}</small>` : ''}</span></div>
         <button class="big carte" data-a="${u ? 'tableau' : 'semaine'}"><b>Carrière</b><span>${u ? `${esc(u.n)} · ${u.tour}` : `Saison ${c().sais}, semaine ${c().sem + 1} sur 8`}</span></button>
+        <button class="big essais" data-a="essais"><b>Essais</b><span>${PISTES.length} façons de se battre, à comparer</span></button>
         <div class="deux"><button class="big legendes" data-a="legendes"><b>Légendes</b><span>${k.vaincues} sur ${BOSS.length}</span></button><button class="big sombre" data-a="rapide"><b>Partie rapide</b><span>Qui tu veux, où tu veux</span></button></div><div class="reglages"><button class="aide" role="switch" aria-checked="${h.aide()}" data-a="aide"><span>Gestes montrés</span><i></i></button><button class="aide" role="switch" aria-checked="${h.son()}" data-a="son"><span>Son</span><i></i></button></div>`;
     },
     semaine() {
@@ -62,6 +64,10 @@ export function hub(h) {
       return `${back('Légendes', `${k.vaincues} sur ${BOSS.length} vaincues`)}<div class="rail affiches">${BOSS.map((x) => `<button class="affiche" aria-pressed="${x === f}" aria-label="${esc(x.name)}" data-a="legende:${x.id}"><i style="${affiche(x.id)}" class="${k.ouverte(x.id) ? '' : 'cache'}"></i>${c().legendes[x.id] ? '<u>✓</u>' : k.ouverte(x.id) ? '' : `<u class="clos">${PIC.cadenas}</u>`}<b>${x.court || x.name}</b></button>`).join('')}</div>
         ${pile('face', dit(f), BOSS.map(dit))}${pile('defi', prix(f), BOSS.map(prix))}
         <button class="big" data-a="defier" id="go" ${ok ? '' : 'disabled'}>${ok ? 'Défier' : `${PIC.cadenas} Bats ${SECRET} légendes`}</button>`;
+    },
+    essais() {
+      h.view('foe'); h.foe(qui('anselme')); h.hall('club');
+      return `${back('Essais', `Le même adversaire, ${PISTES.length} façons de jouer`)}<div class="liste">${PISTES.map((p, i) => `<button class="tournoi essai" data-a="essai:${i}"><b>${i + 1}. ${p.n}</b><span>${nb(p.s)}</span></button>`).join('')}</div>`;
     },
     rapide() {
       const d = S.duel, moi = d.moi === 'moi' ? null : qui(d.moi), f = qui(d.lui); h.hall(d.salle); if (S.vise === 'moi') { h.view('corps'); h.hero(moi ? moi.look : null); } else { h.view('foe'); h.foe(f); }
@@ -105,7 +111,7 @@ export function hub(h) {
   }
   const go = (o) => { Object.assign(S, o); draw(); };
   const ACT = {
-    tab: (t) => go({ tab: t, page: 'accueil', vu: null, vise: null }), accueil: () => go({ page: 'accueil' }), semaine: () => go({ page: 'semaine' }), tableau: () => go({ page: 'tableau' }), rapide: () => go({ page: 'rapide', vise: null }), legendes: () => go({ page: 'legendes', leg: null }), legende: (id) => { S.leg = id; draw(true); }, defier: () => h.legende(S.leg),
+    tab: (t) => go({ tab: t, page: 'accueil', vu: null, vise: null }), accueil: () => go({ page: 'accueil' }), semaine: () => go({ page: 'semaine' }), essais: () => go({ page: 'essais' }), essai: (i) => h.essai(i), tableau: () => go({ page: 'tableau' }), rapide: () => go({ page: 'rapide', vise: null }), legendes: () => go({ page: 'legendes', leg: null }), legende: (id) => { S.leg = id; draw(true); }, defier: () => h.legende(S.leg),
     entrer: (i) => { if (k.entrer(+i)) go({ page: 'tableau' }); }, assaut: () => h.assaut(), lancer: () => h.rapide(S.duel), aide: () => { h.aide(true); draw(true); }, son: () => { h.son(true); draw(true); }, bilan: () => { c().bilan = null; k.save(); draw(true); },
     pas(id, d) { const B = BOSS.filter((f) => c().legendes[f.id]), L = { lui: [...[...CAST].reverse(), ...B].map((f) => f.id), moi: ['moi', ...[...CAST].reverse().filter((f) => c().battus[f.id]).map((f) => f.id), ...B.map((f) => f.id)], salle: [...Object.keys(HALLS), ...B.map((f) => f.monde)] }[id], i = L.indexOf(S.duel[id]); S.duel[id] = L[(i + +d + L.length) % L.length]; if (id !== 'salle') S.vise = id; draw(true); },
     rayon: (r) => go({ rayon: r, vu: null }), voir: (id) => { S.vu = id; draw(true); }, porter: (id) => { k.porter(S.rayon, id); h.gain(); draw(true); }, acheter: (id) => { if (k.acheter(S.rayon, id)) h.gain(true); draw(true); },
