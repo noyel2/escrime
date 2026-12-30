@@ -62,3 +62,13 @@ test('ta lame est sous la sienne, tu la remontes : la sienne monte avec ; dessus
     assert.ok(vu && d.him.state === 'parried', `sens ${s} : ${d.him.state}, touché ${d.over}`); assert.ok(max > (s > 0 ? 0.15 : 0.08), `sens ${s} : bougé de ${max.toFixed(2)} m`);      // en bas, sa pointe rase déjà le sol
   }
 });
+
+test('une lame prise ne touche plus jamais, et il ne change pas de côté pendant que tu la tiens', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'); let prises = 0;
+  for (let k = 0; k < 60; k++) {
+    const vus = [], d = new P.C(lui, (e, x) => vus.push([e, x])), a = k * 0.7; d.enGarde(); d.me.z = d.him.z - 2.6; Object.assign(d.input, { held: true, x: Math.cos(a), y: Math.sin(a) }); for (let i = 0; i < 30; i++) d.tick(DT); d.attack('fente'); d.him.tours = 1; d.him.fake = false;
+    for (let i = 0; i < 300 && !d.over && d.him.state !== 'parried' && d.him.state !== 'recover'; i++) { if (d.bulle || d.him.t > 0.3) { d.input.x += (d.him.o[0] - d.input.x) * 0.3; d.input.y += (d.him.o[1] - d.input.y) * 0.3; } d.tick(DT); }
+    const r = vus.findIndex(([e]) => e === 'rompt'); if (r < 0) continue; prises++; const suite = vus.slice(r).map(([e]) => e); assert.ok(!suite.includes('change'), 'il change de côté, lame prise'); assert.ok(!vus.slice(r).some(([e, x]) => e === 'touch' && x.him), 'touché, lame prise');
+  }
+  assert.ok(prises > 30, `${prises} prises`);
+});
