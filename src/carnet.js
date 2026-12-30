@@ -29,7 +29,7 @@ export class Carnet {
       } else if (k === 'lunge') {
         const f = F.slice(i + 1).find((f) => ['touch', 'parried', 'missed', 'lunge'].includes(f[1])), l = entre(t - 6, t + 6)[0]; out.push(`${sec(t)}s j'attaque ${l ? vers(l) + ' écart ' + sec(n(l[13])) + 'm lui ' + l[10][1] : ''} | ${!f ? '?' : f[1] === 'touch' ? (f[2] ? 'JE TOUCHE' : 'touché par lui') : f[1] === 'parried' ? 'il pare' : f[1] === 'missed' ? 'raté ' + (f[2] || '') : 'enchaîné'}`);
       } else if (k === 'touch') { moi += x[0]; lui += x[1]; out.push(`-- ${sec(t)}s point ${x[0] && x[1] ? 'double' : x[0] ? 'moi' : 'lui'} ${x[2] || ''} (${moi}-${lui})`); }
-      else if (['ecarte', 'derobe', 'arme', 'coup-sec', 'esquive'].includes(k)) out.push(`${sec(t)}s ${{ ecarte: 'je chasse sa lame', derobe: 'il passe dessous', arme: 'il veut chasser ma lame', 'coup-sec': 'je bondis en arrière', esquive: 'double tape en bas' }[k]}`);
+      else if (['ecarte', 'derobe', 'arme', 'coup-sec', 'esquive'].includes(k)) out.push(`${sec(t)}s ${{ ecarte: 'je chasse sa lame', derobe: 'il passe dessous', arme: 'il veut chasser ma lame', 'coup-sec': 'je bondis en arrière', esquive: 'tape pour esquiver' }[k]}`);
     });
     const g = L.filter((l) => l[10].startsWith('gg')), part = (f) => Math.round(g.filter(f).length / (g.length || 1) * 100); out.push(`en garde : écart moyen ${(g.reduce((a, l) => a + n(l[13]), 0) / (g.length || 1) / 100).toFixed(2)}m, j'avance ${part((l) => n(l[5]) > 5)}%, je recule ${part((l) => n(l[5]) < -5)}%, doigt levé ${part((l) => l[1] === '')}%`);
     if (!tout && out.length > 90) out.splice(60, out.length - 90, '...'); return out.join('\n');
@@ -40,7 +40,7 @@ export class Carnet {
     for (const l of att) { const c = l.match(/il attaque (\S+)/)[1].split('>').at(-1), q = S[c] ||= [0, 0]; q[1]++; if (/PARÉ$|ESQUIVÉ$/.test(l)) q[0]++; }
     const apres = F.filter((f) => f[1] === 'touch' && f[2] && F.some((g) => g[1] === 'rompt' && f[0] > g[0] && f[0] - g[0] < 130)).length;
     return [`   il attaque ${att.length} fois : paré ${n(/ il attaque .*PARÉ$/)}, esquivé ${n(/ESQUIVÉ$/)}, touché ${n(/TOUCHÉ PAR LUI$/)} | arrêtées par côté : ${Object.entries(S).map(([c, q]) => `${c} ${q.join('/')}`).join(', ') || 'aucune'}`,
-      `   j'attaque ${n(/ j'attaque /)} fois : touche ${n(/JE TOUCHE$/)}, il pare ${n(/ j'attaque .*il pare$/)}, raté ${n(/ j'attaque .*raté/)} | points juste après une parade : ${apres} | tapes ${F.filter((f) => f[1] === 'tape').length} | doubles tapes en bas ${F.filter((f) => f[1] === 'esquive').length}`,
+      `   j'attaque ${n(/ j'attaque /)} fois : touche ${n(/JE TOUCHE$/)}, il pare ${n(/ j'attaque .*il pare$/)}, raté ${n(/ j'attaque .*raté/)} | points juste après une parade : ${apres} | tapes ${F.filter((f) => f[1] === 'tape').length} | tapes pour esquiver ${F.filter((f) => f[1] === 'esquive').length}`,
       '   ' + L.at(-1), ...att.filter((l) => /TOUCHÉ PAR LUI$/.test(l)).map((l) => '   touche reçue : ' + l.replace(/ \| TOUCHÉ PAR LUI$/, ''))].join('\n');
   }
   /** Le match est fini, ou quitté. Rend vrai si le rapport est bien rangé dans la base. */

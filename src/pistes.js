@@ -24,10 +24,12 @@ class Jambes extends Assaut {
   get seules() { return false; }
   get marche() { return [2.7, 1.55]; }
   /** Lever sa lame ne doit pas coller à lui : à portée, le pas s'arrête de lui-même. Trop près, les jambes redonnent du champ. */
-  /** Deux tapes en bas pendant qu'il attaque : un bond arrière, un seul. S'il arme encore, le geste attend que son bras parte. */
+  /** Une tape pendant qu'il attaque ne peut pas toucher : c'est une esquive. `sur` : son bras part ; `base` : il arme ; `doute` : je sors d'une attaque. Ma lame est déjà devant la sienne : c'est la riposte qui vient. */
+  envie() { const { me, him } = this; return this.over || !['prep', 'lunge'].includes(him.state) || him.lu || him.vide || him.fui || him.state === 'lunge' && this.devant ? '' : me.state !== 'guard' ? 'doute' : him.state === 'lunge' ? 'sur' : 'base'; }
+  /** Un bond arrière, un seul. S'il arme encore, le geste attend que son bras parte. */
   rompre() { this.rompT = this.clock; this.me.early = 0; }
   stepMe(dt) {
-    const { input, me, him } = this, w = input.walk, g = this.gap; if (this.clock - (this.rompT ?? -9) < 0.45) { if (this.threat && !him.vide && !him.lu && him.t > 0.03) { this.rompT = -9; this.dash(-1); } } else if (him.state === 'guard') this.rompT = -9; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
+    const { input, me, him } = this, w = input.walk, g = this.gap; if (this.clock - (this.rompT ?? -9) < 0.6) { if (this.threat && !him.vide && !him.lu && him.t > 0.03) { this.rompT = -9; this.dash(-1); } } else if (him.state === 'guard') this.rompT = -9; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
     if (w > 0) input.walk = w * clamp((g - 2.62) / 0.45, 0, 1); if (w >= 0 && g < 2.5 && me.state === 'guard' && him.state === 'guard' && !this.atoi && me.z > -5) input.walk = -clamp((2.5 - g) * 3, 0, 0.7);
     super.stepMe(dt); input.walk = w;
   }
@@ -41,6 +43,7 @@ class Jambes extends Assaut {
   get fil() { return [0.3, 0.145, 0.135, 0.13, 0.13][this.cran]; }
   get encore() { return [0, 0, 0.08, 0.12, 0.25][this.cran]; }
   get recul1() { return 0.86; }
+  get recule1() { return [9, 3, 2, 2, 2][this.cran]; }
   get garde1T() { return 0.55; }
   get mord() { return [0.16, 0.06, 0.045, 0.04, 0.03][this.cran]; }
   get tard() { return [0.5, 0.75, 0.8, 0.8, 0.85][this.cran]; }

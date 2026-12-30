@@ -448,7 +448,7 @@ export class Duel {
       if (!this.over) for (const [p, i] of [[this.me, 0], [this.him, 1]]) {
         p.sword.taille = !!(i && p.coupe && p.state === 'lunge' && p.A > 0.4 && !p.lu); p.sword.estoc = !!(i && this.foe.allonge > 1.1 && p.state === 'lunge' && p.A > 0.6 && !p.lu);
         const body = this.bodies[1 - i], hit = p.state === 'lunge' || p.A > 0.5 ? flesh(p.sword, [...body.parts, this.forearm(1 - i)], vb[1 - i], !i && p.perce) : (flesh(p.sword, body.parts, vb[1 - i]), p.sword.pin = null);
-        if (hit && i && (p.lu && this.threat || p.state === 'parried' || p.coupe && p.vide || this.cache || this.suivi)) { p.sword.pin = null; this.sauve = (this.sauve || 0) + 1; }      // le bon geste, fait à temps, pare toujours
+        if (hit && i && (p.lu && this.threat || p.state === 'parried' || p.vide && (p.coupe || p.fui) || this.cache || this.suivi)) { p.sword.pin = null; this.sauve = (this.sauve || 0) + 1; }      // le bon geste, fait à temps, pare toujours
         else if (hit && !i && this.me.dans) p.sword.pin = null;      // partie dans son attaque, ta pointe arrive en retard
         else if (hit && !i && this.prevue) { p.sword.pin = null; this.chasse = true; }
         else if (hit && !i && this.avalider) { p.sword.pin = null; this.contactZ = hit.zone; }      // elle y est : elle s'enfonce

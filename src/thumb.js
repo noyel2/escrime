@@ -61,7 +61,7 @@ export function thumb(el, on) {
 /** Où commence le bas de l'écran : là où le pouce tape sans avoir à descendre. C'est surtout le moment qui distingue l'esquive de l'attaque. */
 export const BAS = { sur: 0.45, base: 0.6, doute: 0.68 };      // la limite bouge : haute quand tout dit l'esquive, basse quand il sort d'une attaque
 export function poignet(el, on) {
-  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, bas0 = null, yBas = 0, retard = 0, tapeT = -1e9; const unit = () => Math.min(innerWidth, 460) / 390;
+  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, sauf = -1e9, tapeT = -1e9; const unit = () => Math.min(innerWidth, 460) / 390;
   const lire = (x, y, t, m) => {
     const R = 46 * unit(), I = on.input();
     if (m === 'pas') { const d = (first[1] - y) / (34 * unit()), k = Math.abs(d); I.walk = k < 0.3 ? 0 : Math.sign(d) * Math.min(1, (k - 0.3) / 0.7 + 0.25); if (k > 1.5) first[1] = y + Math.sign(d) * 51 * unit(); }
@@ -78,7 +78,6 @@ export function poignet(el, on) {
     const m = on.mode(); if (!m) return; e.stopImmediatePropagation(); if (id !== null) { if (m !== 'double') on.tap(); return; }
     id = e.pointerId; try { el.setPointerCapture(id); } catch { /* pointeur déjà parti */ }
     const I = on.input(), R = 46 * unit(), t = e.timeStamp; o = [e.clientX - I.x * R, e.clientY + I.y * R]; first = [e.clientX, e.clientY, t]; tr = [[...first]]; debut = [...first]; sens = null; far = 0; on.doigt([e.clientX, e.clientY]);
-    if (m === 'jambes' && bas0 !== null) { const d = t - bas0 < 340 && (e.clientY + yBas) / 2 / innerHeight > BAS[on.envie()] && on.recule(); bas0 = null; if (d) { clearTimeout(retard); retard = 0; first[2] = -1e9; on.rompre(); } else if (retard) { clearTimeout(retard); retard = 0; on.tap(); } }      // deux tapes en bas pendant qu'il attaque : un bond en arrière, dès le second contact
     if (m === 'double') { const d = tape && t - tape[2] < 350 && Math.hypot(e.clientX - tape[0], e.clientY - tape[1]) < 90 * unit(); tape = null; if (d) { first[2] = -1e9; on.double(e.clientY / innerHeight > 0.72); } }      // au second contact, sans attendre que le doigt se lève
   }, true);
   el.addEventListener('pointermove', (e) => {
@@ -96,6 +95,6 @@ export function poignet(el, on) {
       }
     }
   }, true);
-  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else if (m === 'jambes' && first[1] / innerHeight > BAS.sur && on.recule()) { if (first[2] - tapeT > 420) { bas0 = e.timeStamp; yBas = first[1]; } tapeT = e.timeStamp; if (bas0 !== null && on.arme()) retard = setTimeout(() => { retard = 0; on.tap(); }, 240); else on.tap(); } else { tapeT = e.timeStamp; on.tap(); } } };      // une rafale n'est pas une esquive ; s'il arme, on laisse à la seconde tape le temps de venir
+  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else if (m === 'jambes') { const t = e.timeStamp, w = on.envie(); if (t - sauf < 260) return; if (w && first[1] / innerHeight > BAS[w] && first[2] - tapeT > (w === 'sur' ? 320 : 420)) { sauf = t; on.rompre(); } else on.tap(); tapeT = t; } else on.tap(); } };      // il attaque : une seule tape esquive. Une rafale, ou la seconde tape d'une vieille habitude, non
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, fin, true);
 }

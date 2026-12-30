@@ -3,7 +3,7 @@
 // clé, titre, geste à faire, ce que le jeu répond, démonstration du doigt
 const LAME = ['lame', 'Ton pouce tient l’épée', 'Pose-le et dessine un grand rond', 'Oui : ta lame suit ton pouce', 'rond'];
 const PARE = ['pare', 'Il attaque !', 'Glisse ton pouce vers sa lame pour l’écarter', 'Paré : sa lame est écartée', 'cote'], TAPE = ['tape', 'Il est ouvert', 'Tape l’écran, d’un petit coup bref', 'Touché !', 'tape'], TOUT = ['tout', 'Maintenant, tout seul', 'Écarte sa lame, puis tape', 'Parfait. Le match commence', ''];
-const BOND = ['bond', 'Esquive d’un bond', 'Il attaque : tape deux fois en bas de l’écran', 'Esquivé : il est ouvert, à toi', 'deuxbas'];
+const BOND = ['bond', 'Esquive d’un bond', 'Il attaque : tape une fois, en bas de l’écran', 'Esquivé : il est ouvert, à toi', 'unbas'];
 const PAS = {
   jambes: [['avant', 'Pour avancer', 'Pousse ton pouce tout en haut et garde-le', 'Oui : tu avances', 'haut'], ['arriere', 'Pour reculer', 'Tire ton pouce tout en bas et garde-le', 'Oui : tu recules', 'bas']],
   double: [['avant', 'Pour avancer', 'Tape deux fois au milieu de l’écran', 'Oui : tu avances', 'tape'], ['arriere', 'Pour reculer', 'Tape deux fois en bas de l’écran', 'Oui : tu recules', 'tapebas']],
@@ -26,7 +26,7 @@ export class Tuto {
     d.emit = (e, x) => {
       if (e === 'dash' && x?.esquive && this.k === 'bond') this.bravo();
       if (e === 'parade') { if (this.k === 'pare') { this.pares++; if (this.pares >= 2) this.bravo(); } else if (this.k === 'tout') this.pares++; }
-      if (e === 'touch') { this.d.score[0] = this.d.score[1] = 0; if (x.me && !x.him && (this.k === 'tape' || this.k === 'tout' && this.pares)) { on.touche?.(x); this.bravo(); } else if (x.me && !x.him && this.phase === 'bravo') on.touche?.(x); else this.rate = x.him ? 'Raté : place ta lame devant la sienne' : 'D’abord, écarte sa lame'; if (this.k === 'bond' && this.phase !== 'bravo') this.rate = 'Raté : tape deux fois, un peu plus tôt'; return; }
+      if (e === 'touch') { this.d.score[0] = this.d.score[1] = 0; if (x.me && !x.him && (this.k === 'tape' || this.k === 'tout' && this.pares)) { on.touche?.(x); this.bravo(); } else if (x.me && !x.him && this.phase === 'bravo') on.touche?.(x); else this.rate = x.him ? 'Raté : place ta lame devant la sienne' : 'D’abord, écarte sa lame'; if (this.k === 'bond' && this.phase !== 'bravo') this.rate = 'Raté : tape dès que son bras part'; return; }
       emit(e, x);
     };
     d.facile = true; this.suivante();
