@@ -83,4 +83,5 @@ npx vite build --mode vignettes --outDir /tmp/v && node tools/vignettes.cjs /tmp
 - `src/fencer.js`, `src/world.js` : personnages animés, piste et lumière
 - `src/thumb.js` : gestes du pouce
 - `src/pistes.js`, `src/fer.js`, `src/socle.js` : les essais, leur moteur (la lame suit la main, les fers se poussent) et sa base
+- `src/carnet.js` : le rapport des essais, à copier ou rangé dans la base privée de la page.
 - `src/main.js` : caméra, ralenti, déroulé

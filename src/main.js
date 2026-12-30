@@ -17,6 +17,7 @@ import { hub, gains, nb } from './ui.js';
 import { studio } from './thumbs.js';
 import * as forge from './forge.js';
 import { thumb, poignet } from './thumb.js';
+import { Carnet } from './carnet.js';
 import { PISTES } from './pistes.js';
 import { sfx, unlock, setMuted, muted } from './audio.js';
 
@@ -205,7 +206,9 @@ function clang({ p, k, line, la, lb }) {
 const dits = {}; function conseil(k, t) { const d = dits[k] ||= { n: 0, t: -99 }, m = performance.now() / 1000; if (d.n > 2 || m - d.t < 8) return; d.n++; d.t = m; info(t); after(1.8, () => { if ($('#info').textContent === t) info(''); }); }
 /** Les essais ont leurs propres mots, et presque pas : ce sont les lames qui parlent. */
 let presseT = 0;
+const carnet = new Carnet();
 function essais(type, x) {
+  carnet.fait(type, ...(type === 'touch' ? [x.me ? 1 : 0, x.him ? 1 : 0, duel.reason || ''] : type === 'missed' ? [duel.reason || ''] : []));
   if (type === 'temps') { sfx.time(x.on); if (!x.on) punch = Math.max(punch, 0.55); }
   else if (type === 'scrape') { const f = clamp(0.2 + x.k / 8, 0.2, 1); sfx.scrape(f); burst(spot(x.p), 1, 0.0025, 1.5, 0.18); shake = Math.max(shake, 0.1); if (time - presseT > 0.09) { presseT = time; buzz(4); } }
   else if (type === 'ecarte') { sfx.clash(x.line, 1.2, 3); sfx.whoosh(0.3); punch = Math.max(punch, 0.7); shake = Math.max(shake, 0.6); buzz([18, 14, 34]); foe.springs.yaw.v -= x.line * 8; foe.springs.lean.v -= 3; hero.springs.yaw.v -= x.line * 3; }
@@ -418,7 +421,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  const piste = PISTES[o.essai]; if (piste) { duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); return enGarde(); }
+  const piste = PISTES[o.essai]; if (piste) { duel = new piste.C(f, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); carnet.debut(piste.id, f.id); board(); world.lamp(false, false); return enGarde(); }
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {
@@ -427,10 +430,17 @@ function salute() {
   world.dark(true, true); sfx.heart(); after(0.75, () => { world.dark(false); sfx.spot(); world.cheer(0, 0.45); world.cheer(1, 0.45); }); after(foe.o.jeu ? 3.1 : 2.3, begin);
 }
 function begin() { if (mode !== 'salute') return; timers.clear(); world.dark(false); $('#verdict').classList.remove('on'); enGarde(true); }
+/** Copie le rapport ; si le téléphone refuse, il l'affiche tout sélectionné. */
+async function copier(b) {
+  const t = carnet.rapport; let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { /* refusé : l'ancienne manière */ }
+  if (!ok) { const z = document.createElement('textarea'); z.value = t; z.readOnly = true; z.className = 'rapport'; b.after(z); z.focus(); z.select(); z.setSelectionRange(0, t.length); try { ok = document.execCommand('copy'); } catch { /* refusé */ } if (ok) z.remove(); }
+  b.textContent = ok ? 'Copié ! Colle-le dans la conversation' : 'Appuie sur le texte pour le copier';
+}
+$('#gains').addEventListener('click', (e) => { const b = e.target.closest('#rapport'); if (b) { sfx.tap(); copier(b); } });
 function finish(won) {
   if (duel.aLaMain) {      // un essai ne compte pas : on recommence, ou on passe au suivant
     mode = 'end'; hush(); $('#board').hidden = true; const { o } = bout, i = o.essai, j = (i + 1) % PISTES.length, go = $('#again'), home = $('#home'); if (won) sfx.crowd(1.2 * world.loud);
-    $('#etitle').textContent = PISTES[i].n; $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`; $('#quote').textContent = nb(`Essai ${i + 1} sur ${PISTES.length}. Il te donne envie d’en refaire un ?`); $('#gains').innerHTML = ''; go.textContent = 'Rejouer'; home.hidden = false; home.textContent = `Essayer : ${PISTES[j].n}`;
+    $('#etitle').textContent = PISTES[i].n; $('#final').textContent = `${duel.score[0]} – ${duel.score[1]}`; $('#quote').textContent = nb(`Essai ${i + 1} sur ${PISTES.length}. Il te donne envie d’en refaire un ?`); { const q = $('#quote'), t = q.textContent; carnet.fin([...duel.score]).then((ok) => { if (ok && mode === 'end' && q.textContent === t) q.textContent = t + ' Rapport envoyé.'; }); } if (carnet.rapport) $('#gains').innerHTML = '<button id="rapport" class="plain">Copier le rapport</button>'; else $('#gains').innerHTML = ''; go.textContent = 'Rejouer'; home.hidden = false; home.textContent = `Essayer : ${PISTES[j].n}`;
     go.onclick = () => { sfx.tap(); start(rival, o); }; home.onclick = () => { sfx.tap(); start(rival, { ...o, essai: j, round: PISTES[j].n }); };
     calmBody(foe); calmBody(hero); star = won ? hero : foe; spin = 0; world.cheer(won ? 0 : 1, 3); world.eclipse(1); cut = true; return show('end');
   }
@@ -499,7 +509,7 @@ function settle() {
 let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
 const pauser = () => { $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#stop').onclick = () => { sfx.tap(); pauser(); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
 $('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel) { duel.lecon = lecon(); } paused(false); };
-$('#quit').onclick = () => { sfx.tap(); paused(false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
+$('#quit').onclick = () => { sfx.tap(); paused(false); if (duel?.aLaMain) carnet.fin([...duel.score], false); if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
 
 // --- Commandes : la lame suit le pouce ------------------------------------------
 let coiled = false, stick = null, press = ['', 0]; const keys = new Set();
@@ -511,7 +521,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap: strike, dash, double(bas) { if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep',
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep',
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },
@@ -727,7 +737,7 @@ function lueur(f, halo, coeur, k, u, gros = 1) {
 /** Les essais : rien ne dit où aller. Les deux lames luisent, plus fort quand le temps se retient ; sous le pouce, la main et la résistance qu'elle rencontre. */
 const traces2 = []; let allumees = null;
 function acier(dt, fight, u) {
-  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); allumees = [hero, foe]; const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
+  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt);   allumees = [hero, foe]; if (mode === 'fight' && !duel.over) carnet.image(dt, duel, stick); const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
   for (const [f, c, m] of [[hero, '#35ff9a', lastTouch?.me], [foe, '#ff3b24', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil : 0, m ? fin * 1.3 : 0), c);
   if (!fight) { traces2.length = 0; return; }
   const p = PISTES[bout.o.essai].pouce;
