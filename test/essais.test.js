@@ -158,6 +158,9 @@ test('au milieu, ou quand il n’attaque pas, taper attaque ; une rafale n’esq
 test('la limite devine : son bras part, c’est une esquive ; je viens d’attaquer, c’est une attaque', () => {
   for (const [envie, y, veut] of [['sur', 360, true], ['base', 360, false], ['base', 450, true], ['doute', 450, false], ['doute', 500, true], ['sur', 300, false]]) { const p = pouce(); p.etat.envie = envie; p.tape(y); assert.equal(p.vu.includes('bond'), veut, `${envie} à ${y}`); }
 });
+test('après une attaque parée : retaper sur place n’esquive pas, descendre le pouce esquive', () => {
+  const p = pouce(false); p.tape(450); p.etat.attaque = true; p.etat.envie = 'doute'; p.tape(455); assert.ok(!p.vu.includes('bond')); p.tape(530); assert.ok(p.vu.includes('bond'));
+});
 test('une esquive réussie ne se paie jamais : riposter tout de suite ne jette pas sur sa pointe', () => {
   const P = PISTES.find((p) => p.id === 'jambes');
   for (const cran of [1, 2, 3, 4]) for (const quand of [0.05, 0.3, 0.6]) for (const rip of [0.1, 0.25, 0.4]) { let mal = false, e = null, r = false; const d = new P.C({ ...lui, cran }, (k, x) => { if (k === 'touch' && x.him) mal = true; }); d.lecon = {}; d.input.held = true;

@@ -61,7 +61,7 @@ export function thumb(el, on) {
 /** Où commence le bas de l'écran : là où le pouce tape sans avoir à descendre. C'est surtout le moment qui distingue l'esquive de l'attaque. */
 export const BAS = { sur: 0.45, base: 0.6, doute: 0.68 };      // la limite bouge : haute quand tout dit l'esquive, basse quand il sort d'une attaque
 export function poignet(el, on) {
-  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, sauf = -1e9, tapeT = -1e9; const unit = () => Math.min(innerWidth, 460) / 390;
+  let id = null, o = null, first = null, tape = null, far = 0, tr = [], sauteT = -1e9, debut = null, sens = null, serre = false, sauf = -1e9, tapeY = 0, tapeT = -1e9; const unit = () => Math.min(innerWidth, 460) / 390;
   const lire = (x, y, t, m) => {
     const R = 46 * unit(), I = on.input();
     if (m === 'pas') { const d = (first[1] - y) / (34 * unit()), k = Math.abs(d); I.walk = k < 0.3 ? 0 : Math.sign(d) * Math.min(1, (k - 0.3) / 0.7 + 0.25); if (k > 1.5) first[1] = y + Math.sign(d) * 51 * unit(); }
@@ -95,6 +95,6 @@ export function poignet(el, on) {
       }
     }
   }, true);
-  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else if (m === 'jambes') { const t = e.timeStamp, w = on.envie(); if (t - sauf < 260) return; if (w && first[1] / innerHeight > BAS[w] && first[2] - tapeT > (w === 'sur' ? 320 : 420)) { sauf = t; on.rompre(); } else on.tap(); tapeT = t; } else on.tap(); } };      // il attaque : une seule tape esquive. Une rafale, ou la seconde tape d'une vieille habitude, non
+  const fin = (e) => { if (e.pointerId !== id) return; id = null; on.doigt(null); const m = on.mode(); if (!m) return; on.input().walk = 0; if (e.type === 'pointerup' && far < 14 * unit() && e.timeStamp - first[2] < (m === 'double' ? 280 : 320)) { if (m === 'double') tape = [e.clientX, e.clientY, e.timeStamp]; else if (m === 'jambes') { const t = e.timeStamp, w = on.envie(); if (t - sauf < 260) return; if (w && first[1] / innerHeight > BAS[w] && (first[2] - tapeT > (w === 'base' ? 480 : 400) || w !== 'base' && first[1] / innerHeight > BAS.base && first[1] - tapeY > 0.07 * innerHeight)) { sauf = t; on.rompre(); } else on.tap(); tapeT = first[2]; tapeY = first[1]; } else on.tap(); } };      // il attaque : une seule tape esquive. Retaper sur place par réflexe, non ; mais descendre le pouce entre deux tapes, c'est vouloir se sauver
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, fin, true);
 }

@@ -25,7 +25,7 @@ class Jambes extends Assaut {
   get marche() { return [2.7, 1.55]; }
   /** Lever sa lame ne doit pas coller à lui : à portée, le pas s'arrête de lui-même. Trop près, les jambes redonnent du champ. */
   /** Une tape pendant qu'il attaque ne peut pas toucher : c'est une esquive. `sur` : son bras part ; `base` : il arme ; `doute` : je sors d'une attaque. Ma lame est déjà devant la sienne : c'est la riposte qui vient. */
-  envie() { const { me, him } = this; return this.over || !['prep', 'lunge'].includes(him.state) || him.lu || him.vide || him.fui || him.state === 'lunge' && this.devant ? '' : me.state !== 'guard' ? 'doute' : him.state === 'lunge' ? 'sur' : 'base'; }
+  envie() { const { me, him } = this; return this.over || !['prep', 'lunge'].includes(him.state) || him.lu || him.vide || him.fui || him.state === 'lunge' && this.devant ? '' : me.state !== 'guard' ? (him.state === 'lunge' ? 'doute' : 'base') : him.state === 'lunge' ? 'sur' : 'base'; }
   /** Un bond arrière, un seul. S'il arme encore, le geste attend que son bras parte. */
   rompre() { this.rompT = this.clock; this.me.early = 0; }
   stepMe(dt) {
@@ -41,7 +41,7 @@ class Jambes extends Assaut {
   ruse(kind) { return [0, 0.75, 0.9, 0.85, 0.9][this.cran] * (kind === 'riposte' ? 0.8 : 1); }
   get vive() { return [9, 0.5, 0.43, 0.48, 0.48][this.cran]; }
   get fil() { return [0.3, 0.145, 0.135, 0.13, 0.13][this.cran]; }
-  get encore() { return [0, 0, 0.08, 0.12, 0.25][this.cran]; }
+  get encore() { return [0, 0, 0.12, 0.14, 0.25][this.cran]; }
   get recul1() { return 0.86; }
   get recule1() { return [9, 3, 2, 2, 2][this.cran]; }
   get garde1T() { return 0.55; }
@@ -52,8 +52,8 @@ class Jambes extends Assaut {
   get relance() { return [0.62, 0.39, 0.38, 0.38, 0.35][this.cran]; }
   get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.24][this.cran] * (this.him.deux ? [1, 0.6, 0.68, 0.75, 1][this.cran] : 1); }
   get patient() { return this.cran > 0; }
-  get beant() { return super.beant * [1, 0.95, 0.88, 0.8, 0.7][this.cran]; }
-  get couvert() { return [0, 0.15, 0.45, 0.75, 1][this.cran]; }
+  get beant() { return super.beant * [1, 0.9, 0.82, 0.76, 0.7][this.cran]; }
+  get couvert() { return [0, 0.3, 0.6, 0.85, 1][this.cran]; }
   get contre() { return [0.75, 0.65, 0.6, 0.55, 0.45][this.cran]; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
