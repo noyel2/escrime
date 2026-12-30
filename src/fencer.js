@@ -436,6 +436,7 @@ export class Fencer {
         ${CUTS[dress.cut || 'uni']}
         c = mix(c, uA, edge(k-1.055)*(1.-arm)); gHgt -= .004*fold(k*uE.y-1.055*uE.y,.004)*(1.-arm);
         if (p.z<0.) { vec2 q = vec2(.5-p.x/.27, (k-.5)*uE.y/.125+.5); if (q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.) c = mix(c, ${dress.print || 'uA'}, texture2D(uBack,q).a); }`, U, body4);
+    const hors = vest ? (x, yy, z) => Math.min(vest(x, yy, z), jacket(x, yy, z)) : jacket; this.tour = (a, yy) => { let d = 0.32; const X = Math.sin(a), Z = Math.cos(a); while (d > 0.05 && hors(X * d, yy, Z * d) > 0) d -= 0.002; return d; };      // le tour de taille, là où une jupe s'attache
     if (vest) {
       garb(vest, [-b.sw - 0.12, Math.min(y(-0.2), V0.low - 0.08), -0.3], [b.sw + 0.12, y(1.05), 0.36], 0.0135, V0.color || o.color, `
         float ax = abs(p.x), k = (p.y-uE.x)/uE.y; ${V0.paint}`, U, trunk3, { roughness: V0.rough || 0.8 });
@@ -582,7 +583,7 @@ export class Fencer {
     const mood = w.regulier ? 0.92 : 0.62 + 0.38 * Math.sin(time * 0.83 + this.seed) * Math.sin(time * 1.37 + this.seed * 2), pep = (this.pas = (this.pas ?? this.pep) + (this.pep - (this.pas ?? this.pep)) * Math.min(1, dt * 11)) * mood;
     this.ph = (this.ph || this.seed) + dt * (w.beat + 2.2 * this.pep + Math.min(3, Math.abs(this.vz)));
     const bounce = Math.sin(this.ph), sway = Math.sin(time * 1.15 + this.seed) * 0.6 + Math.sin(time * 2.1 + this.seed * 3) * 0.4, breathe = Math.sin(time * 2 + this.seed);
-    const hl = this.lames ? LAME : 0, an = 0.085 + hl, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
+    const hl = this.lames ? LAME : 0, an = (this.lames ? R.anR.y + 0.011 : 0.085) + hl, fr = this.feet.R, fl = this.feet.L, rs = fr.s - this.s, ls = fl.s - this.s, spread = Math.abs(rs - ls), tip0 = Math.max(0, bounce) * 0.024 * pep * free, poise = free * (1 - N) * (1 - up) * w.heel;
     const swingR = fr.t < 1 ? Math.sin(fr.t * Math.PI) : 0, swingL = fl.t < 1 ? Math.sin(fl.t * Math.PI) : 0;
     const gl = this.patins ? this.gl : GL0, lg = J.large * jw * up, ec = (w.ecart || 0) * (1 - 0.6 * L), ar = V(lerp(-0.07 - ec, -b.hw * 0.72, up) - lg + (fr.x || 0), an + fr.y + tip0, rs), al = V(lerp(0.09 + ec - 0.04 * F, b.hw * 0.8, up) + lg + (fl.x || 0), an + fl.y + tip0 * 0.8 + 0.032 * poise + 0.035 * L * (1 - F) + 0.3 * F * L, ls); { const k = this.leve1 = Math.max(this.shiko || 0, (J.shiko || 0) * jw); if (k > 0.001) { const e = this.cote1 = (J.shiko || 0) * jw > 0.001 ? J.shikoS || 1 : this.shikoS || 1, g = e < 0 ? ar : al, o = e < 0 ? al : ar; g.x += e * 0.44 * k; g.y += 0.62 * k; g.z += (0.08 - g.z) * 0.6 * k; o.x += e * 0.1 * k; } }
 
@@ -624,7 +625,7 @@ export class Fencer {
       const sw = f.t < 1 ? Math.sin(f.t * Math.PI) : 0, toe0 = k === 'R' ? (f.heel ? -0.6 : 0.3) * sw * (0.35 + 0.65 * Math.max(L, Math.min(1, f.lift / 0.06))) - 0.4 * back * clamp(L * 3, 0, 1) + tip0 * 9 : 0.5 * sw + tip0 * 7 + 0.3 * poise * (1 - gl.A), pousse = (f.p || 0) * 0.3 + (this.patins ? f.y * 2.2 : 0);
       const toe = f.toe = f.toe === undefined ? toe0 : lerp(f.toe, toe0, 1 - Math.exp(-26 * dt));      // une attaque arrêtée net repose la pointe, elle ne la claque pas
       f.pli = toe + pousse + (k === 'L' ? 0.25 * L + 0.75 * F * L : 0);
-      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(f.pli, turn, (k === 'L' ? -0.22 * L * (1 - F) : 0) + 0.2 * gl.c * gl.A, 'YXZ')).setPosition(end); if (this.lames) this.lames[k].matrix.copy(this.bones[BONES.indexOf('foot' + k)].matrix);
+      this.bones[BONES.indexOf('foot' + k)].matrix.makeRotationFromEuler(new THREE.Euler(f.pli, turn, (k === 'L' ? -0.22 * L * (1 - F) : 0) + 0.2 * gl.c * gl.A, 'YXZ')).setPosition(end); if (this.lames) { const m = this.lames[k].matrix.copy(this.bones[BONES.indexOf('foot' + k)].matrix), e = m.elements, h = 0.073 - R.anR.y; e[12] += e[4] * h; e[13] += e[5] * h; e[14] += e[6] * h; }
     }
 
     // Tête : le regard reste sur l'autre pendant que le corps travaille

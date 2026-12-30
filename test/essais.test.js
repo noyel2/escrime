@@ -108,3 +108,17 @@ test('il ne reste jamais figé en fente : lame prise puis lâchée, l’attaque 
     for (let t = 0; t < 40; t += DT) { if (d.over) { d.enGarde(); c = d.clock; } if (t > nx) { nx = t + 0.1 + rnd() * 0.5; const a = rnd() * 6.28; X = Math.cos(a); Y = Math.sin(a); } Object.assign(d.input, { held: true, x: d.input.x + (X - d.input.x) * 0.4, y: d.input.y + (Y - d.input.y) * 0.4 }); d.tick(DT); if (d.him.state !== 'lunge') c = d.clock; assert.ok(d.clock - c < 3.2, `niveau ${cran} : figé`); }
   }
 });
+const croisees = (A, B) => { const s = (a, b) => a.map((v, i) => v - b[i]), x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], p = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], u = s(A.t, A.h), v = s(B.t, B.h), w = s(A.h, B.h), n = x(u, v), l = Math.hypot(...n), a = p(u, u), b = p(u, v), c = p(v, v), d = p(u, w), e = p(v, w), D = a * c - b * b, i = (b * e - c * d) / D, j = (a * e - b * d) / D; return l > 1e-4 && i > 0.02 && i < 1 && j > 0.02 && j < 1 ? p(w, n) / l : null; };
+test('les lames sont solides : même pendant ses feintes, elles ne se traversent pas', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'); let n = 11, fois = 0, feintes = 0; const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (const cran of [1, 2, 3, 4]) for (let k = 0; k < 6; k++) {
+    const d = new P.C({ ...lui, cran }, (e) => { if (e === 'change') feintes++; }); d.lecon = {}; let av = null, nx = 0, X = 0, Y = 0;
+    for (let t = 0; t < 40; t += DT) { if (d.over) { d.enGarde(); av = null; } const m = d.him; if (t > nx) { nx = t + 0.3 + rnd() * 0.4; const s = m.state === 'lunge' || m.state === 'prep'; X = s ? m.o[0] : rnd() * 2 - 1; Y = s ? m.o[1] : rnd() * 1.6 - 0.8; } Object.assign(d.input, { held: true, x: d.input.x + (X - d.input.x) * 0.35, y: d.input.y + (Y - d.input.y) * 0.35 }); d.tick(DT); const c = croisees(d.me.sword, d.him.sword); if (av !== null && c !== null && Math.sign(av) !== Math.sign(c) && Math.abs(av - c) < 0.6) fois++; av = c; }
+  }
+  assert.ok(feintes > 100, `trop peu de feintes : ${feintes}`); assert.ok(fois <= feintes * 0.02, `${fois} traversées pour ${feintes} feintes`);
+});
+test('sa lame basse se soulève : passer dessous et lever l’emporte, doucement ou vite', () => {
+  const P = PISTES.find((p) => p.id === 'jambes');
+  for (const v of [4, 9, 18]) { let ok = false; const d = new P.C({ ...lui, cran: 2 }, (e) => { if (e === 'ecarte') ok = true; }), m0 = d.main1; d.lecon = {}; d.input.held = true; d.think = () => {}; d.main1 = function (dt) { const h = this.him; if (h.state === 'guard') Object.assign(h, { x: 0, y: -0.7, b: 0, hi: -0.56 }); else m0.call(this, dt); };
+    for (let t = 0; t < 0.6; t += DT) d.tick(DT); d.input.x = 0; d.input.y = -1; d.croise = d.contact = () => {}; for (let t = 0; t < 0.5; t += DT) { d.him.z = d.me.z + 2.7; d.tick(DT); } delete d.croise; delete d.contact; const y0 = d.him.sword.t[1]; let haut = 0; for (let t = 0; t < 0.6; t += DT) { d.input.y = Math.min(0.9, d.input.y + v * DT); d.tick(DT); haut = Math.max(haut, d.him.sword.t[1] - y0); } assert.ok(ok && haut > 0.4, `pouce ${v} : ${haut.toFixed(2)} m`); }
+});

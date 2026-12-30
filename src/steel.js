@@ -54,17 +54,17 @@ export class Sword {
 }
 
 /** Contact des deux lames. Rend l'impulsion du choc, ou null. `mem` retient de quel côté elles se trouvent. */
-export function cross(a, b, mem) {
+export function cross(a, b, mem, cede = false) {      // cede : b se faufile, elle s'efface sans pousser l'autre
   const [s, t, d] = closest(a.h, a.t, b.h, b.t), l = len(d), was = mem.d; let n, deep;
-  const through = was && dot(was, d) <= 1e-9 && len(was) + l < 0.12;      // passées l'une à travers l'autre entre deux instants
+  const through = was && dot(was, d) <= 1e-9 && len(was) + l < 0.24;      // passées l'une à travers l'autre entre deux instants
   if (through) { n = unit(was); deep = THICK + l; } else { n = l > 1e-6 ? unit(d) : [1, 0, 0]; deep = THICK - l; }
   if (deep <= 0) { mem.d = d; mem.on = false; return null; }
-  const wa = a.w(s), wb = b.w(t), W = wa + wb, vr = sub(a.v(s), b.v(t)), vn = dot(vr, n);
-  a.shift(n, deep * wa / W, s); b.shift(n, -deep * wb / W, t); mem.d = n.map((x) => x * THICK);
+  const wa = cede ? 1e-6 : a.w(s), wb = b.w(t), W = wa + wb, vr = sub(a.v(s), b.v(t)), vn = dot(vr, n);
+  if (!cede) a.shift(n, deep * wa / W, s); b.shift(n, -deep * wb / W, t); mem.d = n.map((x) => x * THICK);
   let j = 0;
   if (vn < 0) {
-    j = -vn * (vn < -0.6 ? 1.38 : 1) / W; a.push(n, j, s); b.push(n, -j, t);
-    const slide = add([...vr], n, -vn), vs = len(slide); if (vs > 0.05) { const f = Math.min(0.12 * j, vs / W); a.push(unit(slide), -f, s); b.push(unit(slide), f, t); }
+    j = -vn * (vn < -0.6 ? 1.38 : 1) / W; if (!cede) a.push(n, j, s); b.push(n, -j, t);
+    const slide = add([...vr], n, -vn), vs = len(slide); if (vs > 0.05) { const f = Math.min(0.12 * j, vs / W); if (!cede) a.push(unit(slide), -f, s); b.push(unit(slide), f, t); }
     if (vn < -0.8) { add(a.vf, n, Math.min(3, -vn * 0.35)); add(b.vf, n, -Math.min(3, -vn * 0.35)); }
   }
   const fresh = !mem.on; mem.on = true;

@@ -443,7 +443,8 @@ export class Duel {
         s.hold(h);
       });
       const [a, b] = [this.me.sword, this.him.sword]; if (this.balaie) this.mem = {};
-      if (!(this.me.perce && this.me.state === 'lunge') && !this.balaie && !this.dessous) { this.contact(cross(a, b, this.mem), h); this.contact(shell(a, b), h); const c = shell(b, a); if (c) this.contact({ ...c, la: 0, lb: 1 }, h); a.hold(h); b.hold(h); }
+      const perce = this.me.perce && this.me.state === 'lunge'; if (!this.balaie && (this.dessous || perce)) { const c = cross(a, b, this.mem, true); if (c && !perce) this.effleure(c, h); a.hold(h); b.hold(h); }
+      else if (!this.balaie) { this.contact(cross(a, b, this.mem), h); this.contact(shell(a, b), h); const c = shell(b, a); if (c) this.contact({ ...c, la: 0, lb: 1 }, h); a.hold(h); b.hold(h); }
       if (!this.over) for (const [p, i] of [[this.me, 0], [this.him, 1]]) {
         p.sword.taille = !!(i && p.coupe && p.state === 'lunge' && p.A > 0.4 && !p.lu); p.sword.estoc = !!(i && this.foe.allonge > 1.1 && p.state === 'lunge' && p.A > 0.6 && !p.lu);
         const body = this.bodies[1 - i], hit = p.state === 'lunge' || p.A > 0.5 ? flesh(p.sword, [...body.parts, this.forearm(1 - i)], vb[1 - i], !i && p.perce) : (flesh(p.sword, body.parts, vb[1 - i]), p.sword.pin = null);

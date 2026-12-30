@@ -47,7 +47,7 @@ export function buildWorld(scene, small, first = 'arene') {
     /** Monte une salle en coulisse, invisible ; les trois dernières restent debout. */
     prepare(n) {
       let a = built.get(n); if (a) built.delete(n); else { a = build(scene, small, n); a.root.visible = false; if (light) a.lighten(); } built.set(n, a);
-      if (built.size > 3) for (const [k, o] of built) if (o !== arena && o !== a) { built.delete(k); o.dispose(); break; }
+      if (built.size > (this.garde || 3)) for (const [k, o] of built) if (o !== arena && o !== a) { built.delete(k); o.dispose(); break; }
       return a.root;
     },
     /** Change de salle : murs, sol, public, couleur du soir. */

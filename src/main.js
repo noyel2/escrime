@@ -524,8 +524,12 @@ function cadrer(hy, view, tall) {
   const [cy, size, least] = { masque: [hy + 0.13, 0.66, 0.3], coiffe: [hy + 0.2, 0.92, 0.3], epee: [hy - 0.16, 1.05, 0.3], buste: [hy - 0.22, 1.12, 0.3] }[view] || [(hy + 0.42) / 2, hy + 0.36, 0.43], a0 = 66 / innerHeight, a1 = tall ? Math.max(ui.S.top, a0 + least) : 0.96, V0 = size / (a1 - a0);
   return { cy, V0, ly: cy + ((a0 + a1) / 2 - 0.5) * V0 };
 }
+/** Au moment de choisir sa légende : les trois, et leurs décors, se préparent pendant qu'on lit l'écran. Passer de l'une à l'autre ne coûte plus rien. */
+let avance = false;
+async function devance() { avance = true; world.garde = 4; for (const f of [want.foe, ...FINALE.map(qui).filter((x) => x !== want.foe)]) { if (mode !== 'menu') break; await invite(f); await forge.monde(f.monde); if (mode !== 'menu') break; await warm(world.prepare(f.monde)); await breathe(); } avance = mode === 'menu'; }
 /** À chaque image du menu : si ce qu'on veut voir est prêt, on le montre ; sinon on le commande, et l'écran continue de vivre. */
 function settle() {
+  if (BETA && !avance && !sync && !moving && beta.rang >= 4 && want.foe?.boss && world.hall === want.hall) devance();
   { const f = want.foe, on = want.face === 'foe' && !!f?.boss && want.hall === f.monde && (world.hall !== f.monde || rival !== f || shown !== 'foe' || !!moving), a = $('#affiche'); if (on) { bercer = time; placer(f); if (a.dataset.id !== f.id) { a.dataset.id = f.id; tirage(f).then((im) => { if (a.dataset.id !== f.id) return; a.replaceChildren(im); a.classList.toggle('on', posted); }); } else if (!posted && a.firstChild) a.classList.add('on'); } else if (posted) a.classList.remove('on'); posted = on; }
   if (want.face === 'foe') {
     const o = want.foe; if (o.boss && !sync && want.hall === o.monde && world.hall !== want.hall) invite(o);      // la légende n'apparaît que chez elle
