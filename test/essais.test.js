@@ -83,3 +83,11 @@ test('après ta parade : riposte vive, elle touche ; molle du côté qu’il a r
     d.lunge(); for (let i = 0; i < 300 && !d.over && !['parried', 'recover'].includes(d.me.state); i++) d.tick(DT); if (d.over && d.score[0]) n++; } return n; };
   assert.ok(joue(0.2, 1) >= 18, 'vive'); assert.ok(joue(0.68, 1) <= 2, 'molle, côté refermé'); assert.ok(joue(0.68, -1) >= 18, 'molle, côté ouvert');
 });
+test('il apprend : toujours la même riposte, le fort l’attend et laisse l’autre côté ouvert ; le débutant n’apprend pas', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), va = (id, n, cote) => {
+    const d = new P.C(CAST.find((f) => f.id === id), () => {}); d.think = () => {}; for (let i = 0; i < 60; i++) d.tick(DT); let ok = false;
+    for (let k = 0; k < n; k++) { const c = k === n - 1 ? cote : 1; d.go(d.him, 'guard'); d.go(d.me, 'guard'); d.over = false; d.him.z = d.me.z + 2.4; Object.assign(d.input, { x: 0.9, y: 0 }); d.me.x = 0.9; d.me.y = 0; d.chasse1('riposte', 1, [1, 0], 0.5); d.input.x = d.me.x = 0.9 * c; for (let i = 0; i < 12; i++) d.tick(DT); ok = !d.referme; d.lunge(); }
+    return ok;
+  };
+  assert.ok(va('gaston', 4, 1)); assert.ok(va('antonin', 2, 1)); assert.ok(!va('antonin', 3, 1)); assert.ok(va('antonin', 3, -1)); assert.ok(!va('corbeau', 2, 1)); assert.ok(va('corbeau', 2, -1));
+});

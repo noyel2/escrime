@@ -33,6 +33,12 @@ class Jambes extends Assaut {
   get secours() { return 1 - 0.5 * this.maitre; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
+  /** Le débutant n'apprend rien ; le moyen comprend à la quatrième, le fort à la troisième, le maître dès la deuxième. */
+  get seuil() { const r = this.foe.react; return this.maitre > 0.7 || r < 0.175 ? 1 : r < 0.2 ? 2 : r < 0.36 ? 3 : 99; }
+  /** Le temps se retient aussi fort contre tous ; contre les meilleurs, il s'y prend plus tard. */
+  get sursis() { return clamp(0.56 - 0.06 * this.rude, 0.32, 0.52); }
+  get accroche() { return 1.4; }
+  get allonge() { return 0.95; }
   get egard() { return clamp((-this.me.z - 2.4) * 0.3, 0, 0.6); }
   /** Une parade gagne du terrain : il recule d'un pas, et toi tu avances du même. */
   chasse1(cause, ...a) { super.chasse1(cause, ...a); if (cause === 'riposte') this.gagne = 0.4; }

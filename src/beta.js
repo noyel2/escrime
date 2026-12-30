@@ -10,7 +10,7 @@ export const MARCHES = [
   ['Très fort', ['anselme', 'salome', 'corbeau']],
 ];
 /** Trois légendes à l'épée simple, trois tempéraments : le complet, la rusée, le flambeur. */
-export const FINALE = ['champion', 'isaure', 'mousquetaire'], MAITRE = { champion: 0.85, isaure: 0.8, mousquetaire: 0.9 };
+export const FINALE = ['champion', 'isaure', 'mousquetaire'], MAITRE = { salome: 0.45, champion: 0.85, isaure: 0.8, mousquetaire: 0.9 };
 export const PISTE = 2;                                     // lame et jambes : le seul mode qu'on affine
 const GARDE = 40, PLACE = 16000, MOTS = 1500;               // assez court pour tenir dans un message
 

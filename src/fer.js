@@ -80,14 +80,19 @@ export class Assaut extends Duel {
     return !!this.lecon.riposte && !!this.atoi && him.t > 0.25;
   }
   /** Après ta parade, combien de temps son côté reste ouvert : le débutant oublie de le refermer, le maître presque pas. */
-  get vite() { return this.facile || this.him.cause === 'esquive' ? 99 : clamp(1.25 - 0.28 * this.rude - 0.1 * this.maitre - 0.1 * this.habitude, 0.26, 1.1); }
+  get vite() { return this.him.sait ? 0.08 : this.facile || this.him.cause === 'esquive' ? 99 : clamp(1.25 - 0.28 * this.rude - 0.1 * this.maitre - 0.1 * this.habitude, 0.26, 1.1); }
   /** Combien de fois de suite tu as touché du même côté : il s'en souvient. */
   get habitude() { const m = this.touches2 || [], n = m.length; let k = 0; while (k < n && k < 3 && m[n - 1 - k] === m[n - 1]) k++; return Math.max(0, k - 1); }
   /** Il a ramené sa lame du côté où tu piques. On le voit : c'est là qu'elle est. */
+  /** Tes dernières ripostes : du côté de ta parade ('d'), ou de l'autre ('c'). Au bout de combien de pareilles il t'attend : jamais pour un débutant, dès la première pour un maître. */
+  get seuil() { return 99; }
+  /** Ce qu'il croit que tu vas refaire, ou rien. Varie, et il n'en sait plus rien. */
+  get attendu() { const r = this.ripostes || [], n = this.seuil, d = r.slice(-n); return d.length >= n && d.every((x) => x === d[0]) ? d[0] : ''; }
   get referme() {
     const { me, him } = this; if (him.state !== 'parried' || him.t < this.vite) return false; const l = Math.hypot(me.x, me.y); if (l < 0.3) return true;
     const [cx, cy] = him.garde2 || [him.jx, him.jy], c = Math.hypot(cx, cy) || 1; return (me.x * cx + me.y * cy) / (l * c) > 0.15;
   }
+  get memeCote() { const { me, him } = this, l = Math.hypot(me.x, me.y) || 1, c = Math.hypot(him.jx, him.jy) || 1; return (me.x * him.jx + me.y * him.jy) / (l * c) > 0.15; }
   get reflexe() { return clamp(0.1 + 0.95 * this.foe.react - 0.025 * this.rude, 0.13, 0.4); }
   /** Sa force, lame contre lame : 1, un tireur moyen. */
   get force() { return clamp(0.75 + 0.22 * (this.foe.solid || 1) + 0.05 * this.rude, 0.8, 1.45); }
@@ -103,6 +108,7 @@ export class Assaut extends Duel {
       if (this.court) { if (this.gap > this.portee + 1.6) return false; }
       else { if (me.charge > 0) return false; me.charge = 0.9; if (this.gap > REACH + 1.2) this.dash(1); return true; }
     }
+    if (this.atoi === 'riposte') (this.ripostes ||= []).push(this.memeCote ? 'd' : 'c');
     const fermee = !!this.atoi && this.referme, sur = !!this.atoi && !fermee, cle = sur ? him.cause || 'riposte' : him.state === 'prep' ? 'contre' : 'ligne'; if (sur) this.lecon.riposte = false; else this.manie = Math.min(6, (this.manie || 0) + 0.5); me.charge = 0; me.cle = cle;
     const l = Math.hypot(me.x, me.y) || 1, budget = clamp(this.gap - REACH + 0.14, 0, this.court && !sur ? 0.5 : 1.6);
     this.go(me, 'lunge', sur ? 0.4 : this.elan0, { sur, bond: false, ex: 0, ey: 0, line: Math.sign(me.x) || 1, lx: Math.sign(me.x) || 1, o: [me.x / l, me.y / l], kind: sur ? me.bonus || 'riposte' : cle === 'contre' ? 'contre' : 'fente', ferme: fermee, feints: 0, dans: false, perce: null, elan: 0, budget, rush: budget / 0.24, full: clamp(Math.min((this.gap - 1.5) / 0.6, (this.room - 1.38) / 0.45), 0.08, 1), jumpT: 0, hot: 0, tight: clamp((this.room - 1.7) / 0.5, 0.1, 1) });
@@ -152,7 +158,7 @@ export class Assaut extends Duel {
   attack(kind = 'fente', k = 1, line = 0, chain = null) {
     const { foe, him, me } = this, simple = !!this.lecon.pare || this.calm, bas = this.rude > 0.25, choix = LIGNES.filter(([, y]) => simple ? Math.abs(y) < 0.2 : bas || y > 0).map((o) => [o, -(o[0] * me.x + o[1] * me.y) + this.rng() * 0.7]).sort((a, b) => b[1] - a[1]), o = choix[0][0];
     if (simple && kind === 'fleche') kind = 'fente';
-    const tours = !simple && kind !== 'riposte' && this.chance(clamp(0.06 + 0.24 * this.rude + 0.4 * foe.trick, 0, 0.75)) ? 1 + (this.maitre && this.chance(0.5 * this.maitre) ? 1 : 0) : 0;
+    const tours = !simple && this.chance(kind === 'riposte' ? 0.4 * this.maitre : clamp(0.06 + 0.24 * this.rude + 0.4 * foe.trick, 0, 0.75)) ? 1 + (this.maitre && this.chance(0.5 * this.maitre) ? 1 : 0) : 0;
     this.go(him, 'prep', foe.tell * k * (1 - 0.05 * this.rude) * (1 - 0.3 * this.maitre) * (kind === 'fleche' ? 1.25 : 1), { kind, o, line: Math.sign(o[0]) || 1, lx: Math.sign(o[0]) || 1, chain: chain ?? (!simple && this.chance(foe.chain) ? 1 : 0), tours, vuT: 0, ex: 0, ey: 0, lu: false, vide: false, met: false, bat: null, fake: !simple && kind === 'fente' && this.chance(foe.feinte), cause: '', presse: 0, sous: 0 });
     this.emit('prepare', { line: him.line, kind });
   }
@@ -229,6 +235,8 @@ export class Assaut extends Duel {
   chasse1(cause, dur, [ox, oy], fort) {
     const { me, him } = this; him.sword.grip = 0.22; add(him.sword.vt, [ox * (4 + 5 * fort), oy * (4 + 4 * fort) + 0.4, 0]); this.go(him, 'parried', dur, { cause, jx: clamp(ox * 1.2, -1, 1), jy: clamp(oy * 1.2, -0.9, 1), ouvert: false, ex: 0, ey: 0, bat: null, sous: 0 });
     { const m = this.touches2 || [], h = this.rude > 1.5 && this.habitude ? m.at(-1) : 0, s = h || Math.sign(ox) || 1; him.garde2 = [0.75 * s, h || Math.abs(ox) > 0.3 ? 0.35 : clamp(oy, -0.6, 0.7)]; }      // la garde qu'il reprend : de son côté, ou de celui où tu touches toujours
+    // Il t'a lu : il ne court plus après ta riposte, il l'attend. Sa lame revient tout de suite d'un côté, et laisse l'autre grand ouvert
+    him.sait = cause === 'riposte' ? this.attendu : ''; if (him.sait) { const s = (Math.sign(ox) || 1) * (him.sait === 'd' ? 1 : -1); him.garde2 = [0.8 * s, him.sait === 'd' ? clamp(oy, -0.6, 0.7) : 0.2]; him.sword.grip = 0.5; this.emit('ferme', { lu: true }); } him.sait0 = him.sait;
     this.gel = GEL * (0.7 + 0.6 * fort);
     Object.assign(me, { hot: 1.3, bonus: cause === 'riposte' ? (this.phrase > 4 ? 'contreRiposte' : fort > 0.55 ? 'parfaite' : 'riposte') : 'battement' });
   }
@@ -312,16 +320,20 @@ export class Assaut extends Duel {
   }
   /** Ce qu'on voit est ce qui compte : un vrai geste qui coupe sa lame à l'écran la prend, même si l'une passait un peu devant l'autre. */
   croise() {
-    const { me, him } = this; if (this.prise || this.folle || this.over || !this.secours || him.state !== 'lunge' || him.vide || him.lu || me.state !== 'guard' || this.pointe > 0.75) { this.coupait = true; return; }
-    const v = Math.hypot(me.vx, me.vy), x = this.coupe, net = x && !this.coupait; this.coupait = x; if (!net || v < 3) return;
+    const { me, him } = this; if (this.prise || this.folle || this.over || !this.secours || him.state !== 'lunge' || him.vide || him.lu || me.state !== 'guard' || this.pointe > this.allonge) { this.coupait = true; return; }
+    const v = Math.hypot(me.vx, me.vy), x = this.coupe, net = x && !this.coupait; this.coupait = x; if (!net || v < this.accroche) return;
     this.prise = { o: [me.vx / v, me.vy / v], f: clamp(v / 10, 0.3, 1) }; him.lu = true; this.lecon.pare = false; this.emit('rompt', { line: him.line });
   }
+  /** À partir de quelle vitesse, et de quelle distance, un geste qui coupe sa lame à l'écran la prend. */
+  get accroche() { return 3; }
+  get allonge() { return 0.75; }
   get frole() { const { me, him } = this, [s, t] = closest(me.sword.h, me.sword.t, him.sword.h, him.sword.t), a = me.sword.at(s), b = him.sword.at(t); return s > 0.25 ? len(sub(a, b)) : 9; }
   steel(dt, next) { this.dtS = dt; super.steel(dt, next); }
   why(x) {
     const { me, him } = x, r = this.reason, [ox, oy] = this.him.o, ou = `${oy > 0.4 ? 'en haut ' : oy < -0.4 ? 'en bas ' : ''}à ${ox > 0 ? 'droite' : 'gauche'}`;
     if (r === 'sortie') return 'Tu es sorti de la piste.'; if (me && him) return 'Vous vous êtes touchés en même temps.'; if (me) return '';
-    if (r === 'bat') return 'Il a chassé ta lame. Retire-la quand il arme son geste.'; if (this.su > 0.7) return 'Toujours le même geste : il t’a lu. Surprends-le.'; if (r === 'referme') return 'Il avait refermé ce côté. Riposte plus vite, ou là où sa lame n’est pas.'; if (r === 'pare') return `Il a dévié ta lame, puis riposté ${ou}.`; if (r === 'suivi') return 'Deux reculs de suite : il t’a suivi.';
-    if (this.him.lu) return 'Ta lame l’a touché, sans l’écarter assez : pousse plus fort.'; if (this.him.deux) return `Tu l’attendais trop tôt : il est passé ${ou}.`; return `Sa pointe venait ${ou}.`;
+    if (r === 'bat') return 'Il a chassé ta lame. Retire-la quand il arme son geste.'; if (this.su > 0.7) return 'Toujours le même geste : il t’a lu. Surprends-le.'; if (r === 'referme') return this.him.sait0 ? 'Ta riposte était attendue de ce côté. Varie.' : 'Il avait refermé ce côté. Riposte plus vite, ou là où sa lame n’est pas.'; if (r === 'pare') return `Il a dévié ta lame, puis riposté ${ou}.`; if (r === 'suivi') return 'Deux reculs de suite : il t’a suivi.';
+    if (this.him.lu) return 'Ta lame l’a touché, sans l’écarter assez : pousse plus fort.'; if (this.him.deux) return `Tu l’attendais trop tôt : il est passé ${ou}.`;
+    const { x: mx, y: my } = this.me, moi = Math.hypot(mx, my) < 0.34 ? 'au milieu' : `${my > 0.4 ? 'en haut ' : my < -0.4 ? 'en bas ' : ''}${mx > 0.3 ? 'à droite' : mx < -0.3 ? 'à gauche' : ''}`.trim() || 'au milieu'; return moi === ou ? `Sa pointe arrivait ${ou}, ta lame est partie trop tard.` : `Sa pointe arrivait ${ou}, ta lame était ${moi}.`;
   }
 }

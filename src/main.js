@@ -227,7 +227,7 @@ function essais(type, x) {
   else if (type === 'tot') { sfx.whoosh(0.2); hero.springs.yaw.v += 3; }
   else if (type === 'foeShort') { sfx.whoosh(0.3); foe.springs.lean.v += 4; }
   else if (type === 'parade') { if (x.late) sfx.tranche(); flare(contact, x.late ? 1.5 : 1.05); foe.springs.sink.v -= 0.9; foe.springs.nod.v += 3; foe.springs.yaw.v -= x.line * 9; hero.springs.yaw.v += x.line * 3; kickX = x.line * 0.07; punch = 0.8; shake = Math.max(shake, 0.6); buzz(x.late ? [24, 12, 44] : [18, 12, 30]); }
-  else if (type === 'parried') { shake = Math.max(shake, 0.7); buzz([22, 18, 34]); hero.springs.lean.v -= 3; hero.springs.yaw.v -= x.line * 6; foe.springs.yaw.v += x.line * 2; if (x.bat) { sfx.clash(x.line, 1.2, 3); } }
+  else if (type === 'parried') { shake = Math.max(shake, 0.7); buzz([22, 18, 34]); hero.springs.lean.v -= 3; hero.springs.yaw.v -= x.line * 6; foe.springs.yaw.v += x.line * 2; if (x.bat) { sfx.clash(x.line, 1.2, 3); } if (duel.me.ferme && duel.him.sait0) conseil('lu', 'Ta riposte était attendue : change de côté.'); }
   else return false; return true;
 }
 function events(type, x = {}) {
@@ -383,7 +383,7 @@ function touched(x) {
     }
     sfx.hit(x.me && x.plein, x.him && !x.me); shake = x.me && x.plein ? 2 : 1.5; punch = 1.4;
   }
-  world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz(x.me && x.plein ? [60, 30, 40, 30, 120] : [30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); if (x.end) slowmo([0.02, 0.1], [0.14, 0.8]); else slowmo([0.03, 0.07], [0.4, 0.22]);      // un choc bref, et ça repart
+  world.strike(x.me, x.him, x.hits[0] ? spot(x.hits[0].p).z : 0, x.end ? 1.8 : 1.15); sfx.buzzer(x.me); buzz(x.me && x.plein ? [60, 30, 40, 30, 120] : [30, 30, 70]); if (x.me) world.cheer(0, x.end ? 2.6 : 0.8 + Math.min(1, x.n * 0.12)); if (x.him) world.cheer(1, x.end ? 2.2 : 0.8); if (x.end) slowmo([0.02, 0.1], [0.14, 0.8]); else if (duel.aLaMain && x.him && !x.me && !out) slowmo([0.03, 0.1], [0.1, 0.7]); else slowmo([0.03, 0.07], [0.4, 0.22]);      // un choc bref, et ça repart
   if (!out) call(x.me && x.him ? 'Double !' : x.me ? nb((BOTTES[x.botte] || 'Touché') + ' !') : 'Touché…', 1.1, x.me === x.him ? '' : x.me ? 'moi' : 'lui');
   let fresh = null; if (x.me && !x.him) for (const h of x.hits) if (!h.who) bout.bag[h.zone] = 1; if (x.faille) bout.bag.faille = 1; if (x.botte) { bout.bag[x.botte] = 1; if (bout.moi) { fresh = career.botte(x.botte); if (fresh) bout.bottes.push(fresh); } }
   after(0.3, () => sfx.crowd((x.me ? Math.min(1.5, 0.7 + x.n * 0.12) : 0.35) * world.loud)); after(0.45, board);
@@ -710,7 +710,7 @@ function shoot(dt, time) {
     }
     }
     // La touche, vue de trois quarts, sans couper ni s'arrêter : les deux tireurs, la piste, et la salle qui s'allume
-    if (duel.over && lastTouch && mode === 'fight') { const q = smooth(0, 0.7, overT), m = (hz + fz) / 2; e.lerp(V(tall ? -2.5 : -3, 1.75, m - (tall ? 3.5 : 3)), q); l.lerp(V(0, tall ? 1.05 : 1, m + 0.25), q); fov += ((tall ? 60 : 44) - fov) * q; k = 6; }
+    if (duel.over && lastTouch && mode === 'fight') { const h = duel.aLaMain && lastTouch.him && !lastTouch.me ? 0.08 : 0, q = smooth(h, h + 0.7, overT), m = (hz + fz) / 2; e.lerp(V(tall ? -2.5 : -3, 1.75, m - (tall ? 3.5 : 3)), q); l.lerp(V(0, tall ? 1.05 : 1, m + 0.25), q); fov += ((tall ? 60 : 44) - fov) * q; k = 6; }
   }
   const cut0 = cut;
   if (cut) { eye.copy(e); look.copy(l); camera.fov = fov; cut = false; } else { const q = 1 - Math.exp(-k * dt); eye.lerp(e, q); look.lerp(l, q); }
@@ -773,14 +773,22 @@ function lueur(f, halo, coeur, k, u, gros = 1) {
   for (const [m, c, blur] of [[1.5, `rgba(${halo},${gros > 1 ? 0.6 : 0.4})`, 22], [0.75, `rgba(${coeur},.95)`, 8]]) { g.shadowColor = `rgba(${halo},1)`; g.shadowBlur = blur * u * fxr; g.fillStyle = c; g.beginPath(); const side = (s) => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [p[0] - s * (b[1] - a[1]) / l * p[2] * m * gros / 2, p[1] + s * (b[0] - a[0]) / l * p[2] * m * gros / 2]; }); [...side(1), ...side(-1).reverse()].forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.fill(); }
   g.shadowColor = 'transparent'; g.shadowBlur = 0; g.globalAlpha = 1;
 }
+/** Le chemin des deux pointes, juste avant la touche. Quand c'est toi qui la reçois, il reste allumé un instant : on voit par où il est passé, et où tu étais. */
+const sillage = []; let chemin = null;
+function suivi(dt, fight, u) {
+  if (fight) { chemin = null; sillage.push([time, tipOf(hero), tipOf(foe)]); while (sillage.length && time - sillage[0][0] > 0.42) sillage.shift(); return; }
+  if (!(duel.over && mode === 'fight' && lastTouch)) { sillage.length = 0; chemin = null; return; }
+  if (!lastTouch.him || lastTouch.me || duel.reason === 'sortie') return; chemin ||= { l: sillage.splice(0), t: 0 }; const a = 1 - THREE.MathUtils.smoothstep(chemin.t += dt, 0.85, 1.35); if (a <= 0) return;
+  for (const [k, c, w] of [[1, '43,255,148', 3], [2, '255,62,40', 5]]) { const p = chemin.l.map((q) => toScreen(q[k])); g.shadowColor = `rgba(${c},1)`; g.shadowBlur = 12 * u * fxr; for (let i = 1; i < p.length; i++) { const q = i / p.length; g.globalAlpha = a * q * q; g.beginPath(); g.moveTo(...p[i - 1]); g.lineTo(...p[i]); stroke(`rgb(${c})`, w * u * (0.35 + 0.65 * q)); } } g.shadowBlur = 0; g.globalAlpha = 1;
+}
 /** Les essais : rien ne dit où aller. Les deux lames luisent, plus fort quand le temps se retient ; sous le pouce, la main et la résistance qu'elle rencontre. */
 const traces2 = []; let allumees = null;
 function acier(dt, fight, u) {
   veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, duel.ralenti ? 34 : 16, dt);   allumees = [hero, foe]; if (mode === 'fight' && !duel.over) carnet.image(dt, duel, stick); const fin = duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie' ? (1 - overT / 1.1) ** 0.6 : 0;
   // Le temps se fige : la salle s'éteint d'un coup, les deux lames restent allumées. Il repart : tout se rallume plus fort, puis se pose
   figeT = duel.ralenti ? ease(figeT, 1, 40, dt) : ease(figeT, 0, 30, dt); eclair = ease(eclair, 0, 7, dt); renderer.toneMappingExposure = 1 - 0.62 * figeT + 0.3 * eclair * (1 - figeT);
-  for (const [f, c, m] of [[hero, '#2bff94', lastTouch?.me], [foe, '#ff2a18', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil + 1.9 * figeT : 0, m ? fin * 1.3 : 0), c);
-  if (!fight) { traces2.length = 0; return; }
+  for (const [f, c, m] of [[hero, '#2bff94', lastTouch?.me], [foe, '#ff2a18', lastTouch?.him]]) f.weapon.luire?.(Math.max(fight ? 0.35 + 0.65 * veil + 1.9 * figeT : 0, m ? fin * 1.3 : f === hero && chemin ? fin * 0.9 : 0), c);
+  suivi(dt, fight, u); if (!fight) { traces2.length = 0; return; }
   const p = PISTES[bout.o.essai].pouce;
   if (p === 'trait') { if (stick && !traces2.length) traces2.push({ p: [], t: 0 }); if (stick) traces2.at(-1).p.push([...stick, 0]); for (const T of traces2) { for (const q of T.p) q[2] += dt; T.p = T.p.filter((q) => q[2] < 0.28); g.shadowColor = 'rgba(190,215,255,.9)'; g.shadowBlur = 10 * u * fxr; for (let i = 1; i < T.p.length; i++) { const a = T.p[i - 1], b = T.p[i], k = 1 - b[2] / 0.28; g.globalAlpha = k * 0.9; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); stroke('#fff', (1 + 4 * k) * u); } g.shadowBlur = 0; g.globalAlpha = 1; } while (traces2.length > 1 && !traces2[0].p.length) traces2.shift(); return; }
   if (!stick) return; const [x, y] = stick; g.beginPath(); g.arc(x, y, 26 * u, 0, 7); g.fillStyle = 'rgba(255,255,255,.1)'; g.fill(); stroke('rgba(255,255,255,.5)', 1.5 * u);
