@@ -27,3 +27,10 @@ test('le ralenti accompagne chaque attaque, et repart au contact', () => {
   const P = PISTES[0], d = new P.C(lui, () => {}); let bas = 1, apres = 0; for (let t = 0; t < 20; t += DT) { if (d.over) d.enGarde(); if (d.threat && !d.him.lu) bas = Math.min(bas, d.cours); if (d.threat && d.him.t > 0.2) { d.input.x = d.him.o[0] * 0.95; d.input.y = d.him.o[1] * 0.95; } if (d.him.state === 'parried') apres = Math.max(apres, d.cours); d.tick(DT); }
   assert.ok(bas < 0.6 && bas > 0.3, `ralenti ${bas}`); assert.ok(apres > 0.95);
 });
+test('balancer sa lame gauche-droite en tapotant ne gagne pas', () => {
+  for (const id of ['double', 'lame', 'jambes']) { const P = PISTES.find((p) => p.id === id); let n = 0, w = 0; for (const v of [6, 7, 8, 14]) { const d = jouer(P, (d, t) => { d.input.x = Math.sin(t * v); d.input.y = 0.2; if (chaque(t, 4)) d.double ? d.double(false) : d.lunge(); }); w += d.score[0] > d.score[1]; n++; } assert.ok(w <= 1, `${id} : ${w} sur ${n}`); }
+});
+test('une attaque basse se pare en tirant simplement le pouce vers le bas', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), l = Math.hypot(0.8, 0.6);
+  for (const c of [-1, 1]) { const d = new P.C(lui, () => {}); let pare = false; d.think = () => {}; d.me.z = d.him.z - 2.6; for (let i = 0; i < 20; i++) d.tick(DT); d.attack('fente'); Object.assign(d.him, { o: [c * 0.8 / l, -0.6 / l], line: c, lx: c, tours: 0, fake: false, chain: 0 }); for (let t = 0; t < 4 && !d.over && !pare; t += DT) { if (d.threat) { d.input.x = 0; d.input.y = -1; } d.tick(DT); pare = d.him.state === 'parried'; } assert.ok(pare, c < 0 ? 'bas gauche' : 'bas droite'); }
+});

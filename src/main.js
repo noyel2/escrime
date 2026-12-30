@@ -511,7 +511,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap: strike, dash, double(bas) { if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat,
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap: strike, dash, double(bas) { if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, presse: () => duel.threat || duel.him.state === 'prep',
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },
@@ -727,8 +727,8 @@ function lueur(f, halo, coeur, k, u, gros = 1) {
 /** Les essais : rien ne dit où aller. Les deux lames luisent, plus fort quand le temps se retient ; sous le pouce, la main et la résistance qu'elle rencontre. */
 const traces2 = [];
 function acier(dt, fight, u) {
-  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); if (veil > 0.02 && fight) { lueur(hero, '50,225,130', '220,255,235', 0.85, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
-  if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u); veil = v; }
+  veil = ease(veil, !fight ? 0 : duel.ralenti ? 1 : 0.42, 12, dt); if (veil > 0.02 && fight) { lueur(hero, '50,225,130', '220,255,235', 0.7, u, 0.5); lueur(foe, '255,70,40', '255,226,205', 0.85, u, 0.55); }
+  if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u, 0.7); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u, 0.7); veil = v; }
   if (!fight) { traces2.length = 0; return; }
   const p = PISTES[bout.o.essai].pouce;
   if (p === 'trait') { if (stick && !traces2.length) traces2.push({ p: [], t: 0 }); if (stick) traces2.at(-1).p.push([...stick, 0]); for (const T of traces2) { for (const q of T.p) q[2] += dt; T.p = T.p.filter((q) => q[2] < 0.28); g.shadowColor = 'rgba(190,215,255,.9)'; g.shadowBlur = 10 * u * fxr; for (let i = 1; i < T.p.length; i++) { const a = T.p[i - 1], b = T.p[i], k = 1 - b[2] / 0.28; g.globalAlpha = k * 0.9; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); stroke('#fff', (1 + 4 * k) * u); } g.shadowBlur = 0; g.globalAlpha = 1; } while (traces2.length > 1 && !traces2[0].p.length) traces2.shift(); return; }
@@ -747,8 +747,8 @@ function overlay(dt, now) {
   }
   { const h = duel.him; alerte = ease(alerte, !fight || h.lu || h.vide ? 0 : duel.slowT > 0 ? 1 : h.state === 'prep' && !h.fake && !duel.flou ? 0.6 : 0, 14, dt); if (alerte > 0.02) danger(alerte); }
   if (braise > 0.05 && fight) { const v = veil, k = Math.min(1, braise / 3); veil = Math.min(1, 0.45 + 0.55 * k) * Math.min(1, braise); lueur(foe, k > 0.9 ? '255,176,70' : `255,${Math.round(70 + 90 * k)},20`, k > 0.9 ? '255,252,240' : k > 0.6 ? '255,214,130' : '255,140,70', 1.1 + 0.8 * k, u, 1.15 + 0.75 * k); veil = v; }      // le fer rouge éclaire
-  if (veil > 0.02 && fight && (duel.him.state === 'lunge' || duel.lis?.on)) { lueur(hero, '50,225,130', '220,255,235', 0.8, u); lueur(foe, '255,70,40', '255,226,205', 1, u); }
-  if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u); veil = v; }      // la lame qui a touché reste allumée
+  if (veil > 0.02 && fight && (duel.him.state === 'lunge' || duel.lis?.on)) { lueur(hero, '50,225,130', '220,255,235', 0.75, u, 0.6); lueur(foe, '255,70,40', '255,226,205', 0.9, u, 0.6); }
+  if (duel.over && lastTouch && mode === 'fight' && overT < 1.1 && duel.reason !== 'sortie') { const v = veil, a = (1 - overT / 1.1) ** 0.6; veil = a; if (lastTouch.me) lueur(hero, '50,225,130', '220,255,235', 1, u, 0.7); if (lastTouch.him) lueur(foe, '255,70,40', '255,226,205', 1, u, 0.7); veil = v; }      // la lame qui a touché reste allumée
   if (mode === 'fight') apprend();
   helper(dt, u);
   if (!fight) return;

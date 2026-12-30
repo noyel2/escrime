@@ -14,7 +14,7 @@ export class Assaut extends Duel {
   get libre() { return 9; }
   get aLaMain() { return true; }
   /** Une pointe qui vole dans tous les sens ne pique pas : pour toucher, il faut tenir sa lame. */
-  get folle() { return this.agit > 4.5; }
+  get folle() { return this.agit > 4.5 - 2.7 * (this.su || 0); }
   get prevue() { return this.folle && this.me.state === 'lunge' && !this.me.perce; }
   /** Une tape pique sur place ; deux tapes font le pas et la fente. */
   get deuxTemps() { return true; }
@@ -25,6 +25,8 @@ export class Assaut extends Duel {
   get repris() { return 0.45; }
   get rend() { return 1; }
   get marche() { return [2.3, 2.4]; }
+  /** La longueur d'un bond arrière. */
+  get saut() { return 1.1; }
   /** Les jambes se replacent d'elles-mêmes quand le pouce ne leur demande rien. */
   get seules() { return true; }
   enGarde() {
@@ -46,7 +48,10 @@ export class Assaut extends Duel {
   }
   // --- Ce que l'écran demande -------------------------------------------------------
   /** Ta lame est du côté où la sienne arrive : elle va la rencontrer. */
-  get devant() { return this.couvre(this.me, this.him.o); }
+  get devant() {
+    const { x, y } = this.me, [ox, oy] = this.him.o; if (oy < -0.3) return y < -0.22 && (y < -0.55 && x * ox > -0.3 || this.couvre(this.me, this.him.o));      // en bas, il faut descendre ; mais descendre suffit, sans viser le coin
+    return this.couvre(this.me, this.him.o);
+  }
   couvre(p, [ox, oy]) { const l = Math.hypot(p.x, p.y); return l > 0.34 && (p.x * ox + p.y * oy) / l > 0.55; }
   get agite() { return false; }
   get lourd() { const { me } = this; return me.state === 'recover' && me.t < 0.22 || me.state === 'parried'; }
@@ -81,7 +86,7 @@ export class Assaut extends Duel {
       if (this.court) { if (this.gap > this.portee + 1.6) return false; }
       else { if (me.charge > 0) return false; me.charge = 0.9; if (this.gap > REACH + 1.2) this.dash(1); return true; }
     }
-    const sur = !!this.atoi, cle = sur ? him.cause || 'riposte' : him.state === 'prep' ? 'contre' : 'ligne'; if (sur) this.lecon.riposte = false; me.charge = 0; me.cle = cle;
+    const sur = !!this.atoi, cle = sur ? him.cause || 'riposte' : him.state === 'prep' ? 'contre' : 'ligne'; if (sur) this.lecon.riposte = false; else this.manie = Math.min(6, (this.manie || 0) + 0.5); me.charge = 0; me.cle = cle;
     const l = Math.hypot(me.x, me.y) || 1, budget = clamp(this.gap - REACH + 0.14, 0, this.court && !sur ? 0.5 : 1.6);
     this.go(me, 'lunge', sur ? 0.4 : this.elan0, { sur, bond: false, ex: 0, ey: 0, line: Math.sign(me.x) || 1, lx: Math.sign(me.x) || 1, o: [me.x / l, me.y / l], kind: sur ? me.bonus || 'riposte' : cle === 'contre' ? 'contre' : 'fente', feints: 0, dans: false, perce: null, elan: 0, budget, rush: budget / 0.24, full: clamp(Math.min((this.gap - 1.5) / 0.6, (this.room - 1.38) / 0.45), 0.08, 1), jumpT: 0, hot: 0, tight: clamp((this.room - 1.7) / 0.5, 0.1, 1) });
     if (him.state === 'prep' && !sur) { this.go(him, 'guard'); him.surpris = 0.06; } else him.surpris = 0;
@@ -111,13 +116,18 @@ export class Assaut extends Duel {
     if (me.early > 0) { const e = me.early; me.early = 0; if (this.lunge()) return; me.early = Math.max(0, e - dt); }
     if (me.charge > 0 && (me.charge -= dt) > 0 && this.gap < REACH + 0.65 && me.state === 'guard') { me.charge = 0; if (this.lunge()) return; }
     const e = (q) => 1 - (1 - clamp(q, 0, 1)) ** 2;
-    if (me.state === 'dash') { const d = me.way > 0 ? 0.95 : -1.1; me.z = Math.min(me.z + d * (e(me.t / me.dur) - e((me.t - dt) / me.dur)), Math.max(me.z, him.z - NEAR)); if (me.t >= me.dur) this.go(me, 'guard'); return; }
+    if (me.state === 'dash') { const d = me.way > 0 ? 0.95 : -this.saut; me.z = Math.min(me.z + d * (e(me.t / me.dur) - e((me.t - dt) / me.dur)), Math.max(me.z, him.z - NEAR)); if (me.t >= me.dur) this.go(me, 'guard'); return; }
     const near = !this.seules || ['prep', 'lunge'].includes(him.state) ? 0 : this.gap > 3 ? Math.min(0.75, (this.gap - 2.75) * 1.4) : this.gap < 2.2 && me.z > -4.5 ? -0.3 : 0, walk = me.charge > 0 ? 1 : (this.atoi ? Math.max(0, input.walk) : input.walk) || (this.calm ? 0 : near);
     me.v += clamp(walk * (walk > 0 ? this.marche[0] : this.marche[1]) - me.v, -15 * dt, 15 * dt); if (me.state !== 'guard' && me.t >= me.dur) this.go(me, 'guard');
     me.z = Math.min(me.z + me.v * dt * (me.state === 'guard' ? 1 : 0.55), Math.max(me.z, him.z - NEAR));
   }
 
   // --- Lui ----------------------------------------------------------------------------
+  /** Une feinte le trompe ; un balancier, non. Au troisième aller-retour pareil, il connaît la musique et sa main est déjà là. */
+  devine(dt) {
+    const { me, him } = this, c = me.x > 0.35 ? 1 : me.x < -0.35 ? -1 : 0; this.manie = Math.max(0, (this.manie || 0) - 0.4 * dt);
+    if (c && c !== this.bord) { if (this.bord && (him.state === 'guard' || me.state === 'lunge')) this.manie = Math.min(6, this.manie + 1); this.bord = c; } return this.su = clamp((this.manie - 2) / 1.5, 0, 1);
+  }
   /** Où il croit voir ta pointe : là où elle était, il y a un réflexe de cela. */
   voit(retard) { const T = this.time - retard; let r = this.vus[0]; for (let i = this.vus.length - 1; i >= 0; i--) if (this.vus[i][0] <= T) { r = this.vus[i]; break; } return r || [0, this.me.x, this.me.y]; }
   /** Il part par la ligne que ta lame couvre le moins. */
@@ -128,12 +138,14 @@ export class Assaut extends Duel {
     this.go(him, 'prep', foe.tell * k * (1 - 0.05 * this.rude) * (kind === 'fleche' ? 1.25 : 1), { kind, o, line: Math.sign(o[0]) || 1, lx: Math.sign(o[0]) || 1, chain: chain ?? (!simple && this.chance(foe.chain) ? 1 : 0), tours, vuT: 0, ex: 0, ey: 0, lu: false, vide: false, met: false, bat: null, fake: !simple && kind === 'fente' && this.chance(foe.feinte), cause: '', presse: 0, sous: 0 });
     this.emit('prepare', { line: him.line, kind });
   }
+  /** Ce qu'il te laisse de champ : acculé, tu dois pouvoir ressortir. */
+  get egard() { return 0; }
   get vol() { return (0.5 + 0.38 * this.foe.window) * (1 - 0.03 * this.rude); }
   get beant() { return clamp(this.foe.recover * 1.1 * (1 - 0.06 * this.rude), 0.6, 1.15); }
   /** Il chasse ta lame : sa main s'écarte d'abord, puis traverse. Retire la tienne, et il fend l'air. */
   bats() { const { him, me } = this, s = Math.sign(him.sword.t[0] - me.sword.t[0]) || 1; him.bat = { t: 0, s, fait: false, arme: clamp(0.3 - 0.03 * this.rude, 0.2, 0.3), y: me.y }; this.emit('arme', { line: s }); }
   think(dt) {
-    const { him, foe, me } = this, near = this.gap - (foe.reach + foe.dist * 0.6 + this.mood * foe.dance * 0.6), max = foe.speed * 1.7;
+    const { him, foe, me } = this, near = this.gap - (foe.reach + foe.dist * 0.6 + this.mood * foe.dance * 0.6 + this.egard), max = foe.speed * 1.7;
     if ((this.moodT -= dt) <= 0) { this.moodT = 0.9 + this.rng() * 1.1; this.mood = (this.rng() - 0.42) * 0.95; const a = this.rng() * 6.28, r = 0.15 + 0.5 * this.rng() * (1.15 - foe.guard); this.moodX = Math.cos(a) * r; this.moodY = Math.sin(a) * r * 0.7; }
     him.v += clamp((me.charge > 0 || me.state === 'lunge' ? 0 : clamp(-near * 5, -max, max * 0.9 * clamp((4.2 - him.z) / 1.5, 0, 1))) - him.v, -13 * dt, 13 * dt);
     if (this.calm || me.state === 'lunge') return;
@@ -148,12 +160,12 @@ export class Assaut extends Duel {
   }
   /** Sa main. En garde, elle couvre la ligne où il croit voir ta pointe ; sur ton attaque, elle vient la chercher. */
   main1(dt) {
-    const { him, me, foe } = this, moi = me.state === 'lunge', [, vx, vy] = this.voit(this.reflexe + (him.surpris || 0)); let x, y, v = 2.6 + 2.2 * foe.guard + 0.5 * this.rude;
+    const { him, me, foe } = this, moi = me.state === 'lunge', su = this.devine(dt), [, vx, vy] = this.voit((this.reflexe + (him.surpris || 0)) * (1 - su)); let x, y, v = 2.6 + 2.2 * foe.guard + 0.5 * this.rude + 7 * su;
     if (him.state === 'parried' || him.state === 'recover') { x = him.jx ?? him.x; y = him.jy ?? -0.7; v = 5; }
     else if (him.state === 'prep' || him.state === 'lunge') { x = him.o[0]; y = him.o[1]; v = 9; }
     else if (him.bat) { const b = him.bat; b.t += dt; if (b.t < b.arme) { x = b.s; y = b.y + 0.15; v = 7; } else { x = -b.s; y = b.y; v = 13; if (b.t > b.arme + 0.26) { him.bat = null; if (!b.fait) { this.go(him, 'recover', 0.75, { cause: 'derobe', jx: -b.s, jy: -0.2 }); Object.assign(me, { hot: 1, bonus: 'derobe' }); this.emit('foeShort', { bat: true }); } } } }
     else if (him.sous > 0) { him.sous -= dt; x = -vx * 0.8; y = him.sous > 0.13 ? -0.9 : 0.1; v = 11; }
-    else { const l = Math.hypot(vx, vy) || 1, k = moi ? Math.max(0.75, l) / l : 0.8; x = vx * k + (moi ? 0 : this.moodX); y = vy * k + (moi ? 0 : this.moodY); if (moi) v = 7 + 4 * foe.guard + 0.8 * this.rude; }
+    else { const l = Math.hypot(vx, vy) || 1, k = moi ? Math.max(0.75, l) / l : 0.8; x = vx * k + (moi ? 0 : this.moodX); y = vy * k + (moi ? 0 : this.moodY); if (moi) v = 7 + 4 * foe.guard + 0.8 * this.rude + 8 * su; }
     suivre(him, clamp(x, -1, 1), clamp(y, -1, 1), v * dt); him.b = him.x; him.hi = him.y * 0.8;
   }
   /** Ta lame l'attend depuis trop longtemps : il change de ligne, et tu le vois passer. */
@@ -175,7 +187,7 @@ export class Assaut extends Duel {
       this.go(him, 'lunge', this.vol * (him.kind === 'fleche' ? 1.2 : him.kind === 'suite' ? 0.92 : 1), { budget: him.kind === 'fleche' ? 2.6 : 0.75, full: clamp((this.gap - 1.5) / 0.6, 0.3, 1), met: false, vide: false, lu: false, fui: false, ex: 0, ey: 0 }); this.emit('foeLunge', { line: him.line, kind: him.kind });
     } else if (s === 'lunge') {
       const go = Math.min(Math.max(0, this.gap - (REACH - 0.14 + foe.reach - 2.4)), him.budget, 9 * dt); him.z -= go; him.budget -= go; this.glide(him, 1, dt);
-      const colle = this.time - this.fer1 < 0.07, [ox, oy] = him.o;
+      if (this.devant && !him.vide && this.frole < (him.o[1] < -0.3 ? 0.1 : 0.05)) this.fer1 = this.time; const colle = this.time - this.fer1 < 0.07, [ox, oy] = him.o;
       if (colle && !him.vide) {      // ta lame pèse sur la sienne : bien placée, elle la sort ; un geste franc l'emporte d'un coup
         if (!him.lu && this.devant) { him.lu = true; this.lecon.pare = false; this.emit('rompt', { line: him.line }); }
         const elan = clamp((me.vx * ox + me.vy * oy) / 7, 0, 1), appui = clamp(Math.hypot(me.x, me.y), 0, 1), v = (him.lu ? (0.95 + 1.1 * appui + 3.2 * elan) * (this.folle ? 0.3 : 1) : 0.35) / this.force; this.vif = Math.max(this.vif || 0, elan); him.ex += ox * v * dt; him.ey += oy * v * dt;
@@ -223,11 +235,14 @@ export class Assaut extends Duel {
   intent(p, i) {
     if (p.x === undefined || i && this.foe.deux) return super.intent(p, i); const { sh, arm } = this.bodies[i], { L } = p.sword, { dir, A } = p, moi = !i; let x = p.x, y = p.y, haut = 0;
     // Il attaque et ta lame est du bon côté : le poignet la fait croiser la sienne, à la bonne hauteur
-    if (moi && this.threat && this.devant) y = y * 0.5 + 0.5 * clamp(this.him.o[1] * 0.9, -0.8, 0.8); if (p.W > 0) haut = 0.12 * p.W;
+    const va = moi && this.threat && this.devant && !this.him.vide; if (va) y = y * 0.5 + 0.5 * clamp(this.him.o[1] * 0.9, -0.8, 0.8); if (!moi && A < 0.3 && p.o[1] < -0.3 && (p.state === 'prep' || p.state === 'lunge')) y = -1.15;      // il attaque en bas : sa pointe plonge, on doit le voir venir
+    if (p.W > 0) haut = 0.12 * p.W;
     const cote = dir * (p.gauche || p.gaucher ? -0.12 : 0.1), x0 = cote * (1 - Math.abs(x)) + K.hand * x;      // la tenue du duel : la main reste devant l'épaule, le poignet fait le reste
     // Comme en salle : sixte et quarte, pointe en l'air ; octave et septime, la main ne descend presque pas, c'est la pointe qui tombe. De près, le bras se replie
     const pres = clamp((2.45 - this.gap) / 0.7, -0.4, 1), basse = y < 0 ? 0.35 : 0.9; p.sword.tour = -0.42 * x * dir * (p.gauche || p.gaucher ? -1 : 1) - (y < 0 ? 0.22 * y : 0) * (x * dir > 0 ? -1 : 1);
-    const h0 = [x0, sh[1] - 0.16 + K.low * y * basse + haut * 0.5 + 0.03 * Math.max(0, pres), sh[2] + dir * (0.36 - 0.1 * p.W - 0.09 * pres)], d0 = unit([(K.tip + 0.06) * x - x0, 0.3 + K.tilt * y * (y < 0 ? 1.1 : 0.85) + haut, dir * 0.94]); if (A <= 0) return [h0, add([...h0], d0, L)];
+    const h0 = [x0, sh[1] - 0.16 + K.low * y * basse + haut * 0.5 + 0.03 * Math.max(0, pres), sh[2] + dir * (0.36 - 0.1 * p.W - 0.09 * pres)], d0 = unit([(K.tip + 0.06) * x - x0, 0.3 + K.tilt * y * (y < 0 ? 1.1 : 0.85) + haut, dir * 0.94]);
+    if (va) { const s = this.him.sword, q = clamp((h0[2] + 0.62 - s.h[2]) / (s.t[2] - s.h[2] || -1), 0.2, 0.95), c = s.at(q), o = this.him.o; c[0] += o[0] * 0.03; c[1] += o[1] * 0.03; d0.splice(0, 3, ...unit(mix(d0, unit(sub(c, h0)), this.him.o[1] < -0.3 ? 0.8 : 0))); }      // elle suit la sienne jusqu'au bout, et pèse dessus vers l'extérieur
+    if (A <= 0) return [h0, add([...h0], d0, L)];
     const o = this.bodies[1 - i].parts, trunk = o[0], z = moi ? y : p.o[1], aim = mix(trunk[1], trunk[2], clamp(0.62 + 0.35 * z, 0.3, 0.95)); if (moi && y > 0.8) aim.splice(0, 3, ...mix(o[1][1], o[1][2], 0.5)); else if (moi && y < -0.85 || !moi && z < -0.3 && this.foe.nuance > 0.3) aim.splice(0, 3, ...mix(o[2][1], o[2][2], 0.25));
     const loin = 1 - smooth(0.45, 1, A); aim[0] += p.ex * 1.5 + (moi ? 0.5 : 0.6) * loin * (moi ? x : p.o[0]); aim[1] += p.ey * 1.2 + 0.4 * loin * (moi ? y : p.o[1]);
     const u = sub(aim, sh), l = len(u), k = clamp(l - L, 0.16, arm - 0.02) / l, h1 = [sh[0] + u[0] * k + 0.05 * clamp(x * 3, -1, 1), sh[1] + u[1] * k + 0.03, sh[2] + u[2] * k], h = mix(h0, h1, A * (0.35 + 0.65 * A)), n = unit(mix(d0, unit(sub(aim, h1)), A)); return [h, add([...h], n, L)];
@@ -260,7 +275,7 @@ export class Assaut extends Duel {
   why(x) {
     const { me, him } = x, r = this.reason, [ox, oy] = this.him.o, ou = `${oy > 0.4 ? 'en haut ' : oy < -0.4 ? 'en bas ' : ''}à ${ox > 0 ? 'droite' : 'gauche'}`;
     if (r === 'sortie') return 'Tu es sorti de la piste.'; if (me && him) return 'Vous vous êtes touchés en même temps.'; if (me) return '';
-    if (r === 'bat') return 'Il a chassé ta lame. Retire-la quand il arme son geste.'; if (r === 'pare') return `Il a dévié ta lame, puis riposté ${ou}.`; if (r === 'suivi') return 'Deux reculs de suite : il t’a suivi.';
+    if (r === 'bat') return 'Il a chassé ta lame. Retire-la quand il arme son geste.'; if (this.su > 0.7) return 'Toujours le même geste : il t’a lu. Surprends-le.'; if (r === 'pare') return `Il a dévié ta lame, puis riposté ${ou}.`; if (r === 'suivi') return 'Deux reculs de suite : il t’a suivi.';
     if (this.him.lu) return 'Ta lame l’a touché, sans l’écarter assez : pousse plus fort.'; if (this.him.deux) return `Tu l’attendais trop tôt : il est passé ${ou}.`; return `Sa pointe venait ${ou}.`;
   }
 }

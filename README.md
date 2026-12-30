@@ -31,7 +31,7 @@ Cinq façons de tenir l'épée au pouce, contre le même adversaire, pour choisi
 
 - **Lame et double tape** : le pouce guide la pointe partout ; double tape au milieu, on avance ou on touche ; en bas, on recule.
 - **Lame libre** : tout le pouce à l'épée, les pas se font seuls.
-- **Lame et jambes** : pousser au-delà de la course de la lame fait marcher.
+- **Lame et jambes** : pousser au-delà de la course de la lame fait marcher. Quand il attaque, tout le pouce est à la lame : tirer vers le bas la baisse et pare, sans reculer.
 - **La distance** : le pouce marche, la tape pique ou pare.
 - **Les coups tracés** : le trait du doigt est le chemin de la lame.
 
