@@ -67,7 +67,7 @@ export function hub(h) {
     },
     essais() {
       const r = h.rivalEssai(); h.view('foe'); h.foe(qui(r)); h.hall('club');
-      return `${back('Essais', `Choisis ton adversaire, puis ta façon de jouer`)}<div class="trio">${[['gaston', 'Facile'], ['anselme', 'Fort'], ['corbeau', 'Très fort']].map(([id, n]) => `<button aria-pressed="${id === r}" data-a="contre:${id}"><b>${n}</b><span>${qui(id).name}</span></button>`).join('')}</div><div class="liste">${PISTES.map((p, i) => `<button class="tournoi essai" data-a="essai:${i}"><b>${i + 1}. ${p.n}</b><span>${nb(p.s)}</span></button>`).join('')}</div>`;
+      return `${back('Essais', `Choisis ton adversaire, puis ta façon de jouer`)}<div class="trio">${[['gaston', 'Facile'], ['antonin', 'Costaud'], ['anselme', 'Fort'], ['corbeau', 'Très fort']].map(([id, n]) => `<button aria-pressed="${id === r}" data-a="contre:${id}"><b>${n}</b><span>${qui(id).court || qui(id).name}</span></button>`).join('')}</div><div class="liste">${PISTES.map((p, i) => `<button class="tournoi essai" data-a="essai:${i}"><b>${i + 1}. ${p.n}</b><span>${nb(p.s)}</span></button>`).join('')}</div>`;
     },
     rapide() {
       const d = S.duel, moi = d.moi === 'moi' ? null : qui(d.moi), f = qui(d.lui); h.hall(d.salle); if (S.vise === 'moi') { h.view('corps'); h.hero(moi ? moi.look : null); } else { h.view('foe'); h.foe(f); }
