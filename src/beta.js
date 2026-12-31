@@ -16,17 +16,19 @@ const GARDE = 40, PLACE = 16000, MOTS = 1500;               // assez court pour 
 
 export class Beta {
   constructor(store, rng = Math.random) {
-    this.store = store; this.rng = rng; const s = store.get().beta || {}; this.l = Array.isArray(s.l) ? s.l : []; this.mot = typeof s.mot === 'string' ? s.mot : ''; this.leg = FINALE.includes(s.leg) ? s.leg : FINALE[0];
+    this.store = store; this.rng = rng; const s = store.get().beta || {}; this.l = Array.isArray(s.l) ? s.l : []; this.mot = typeof s.mot === 'string' ? s.mot : ''; this.lec = Array.isArray(s.lec) ? s.lec : []; this.leg = FINALE.includes(s.leg) ? s.leg : FINALE[0];
     const ok = Array.isArray(s.e) && s.e.length === MARCHES.length && s.e.every((id, i) => MARCHES[i][1].includes(id)); if (ok) this.e = s.e; else this.tire();
   }
   /** Le mode privé refuse parfois de garder : la partie en cours, elle, reste en mémoire. */
-  range() { this.store.set({ beta: { l: this.l, e: this.e, leg: this.leg, mot: this.mot } }); }
+  range() { this.store.set({ beta: { l: this.l, e: this.e, leg: this.leg, mot: this.mot, lec: this.lec } }); }
   tire() { const avant = this.e || []; this.e = MARCHES.map(([, l], i) => { const q = l.filter((id) => id !== avant[i]); return q[Math.floor(this.rng() * q.length)]; }); this.range(); }
   choisit(id) { this.leg = id; this.range(); }
   note(id, score, fini, duree, texte) { this.l = [...this.l, { id, s: [...score], fini, t: Math.round(duree), texte }].slice(-GARDE); this.range(); }
+  /** La leçon compte aussi : on voit où l'on hésite. Les trois dernières suffisent. */
+  lecon(texte) { this.lec = [...this.lec, String(texte).slice(0, 1500)].slice(-3); this.range(); }
   dire(mot) { this.mot = String(mot || '').trim().slice(0, MOTS); this.range(); }
   /** On repart de zéro, avec quatre autres adversaires. */
-  efface() { this.l = []; this.mot = ''; this.tire(); }
+  efface() { this.l = []; this.lec = []; this.mot = ''; this.tire(); }
   /** De 0, facile, à 4, légende. */
   cran(id) { const i = MARCHES.findIndex(([, l]) => l.includes(id)); return i < 0 ? 4 : i; }
   niveau(id) { return FINALE.includes(id) ? 'Légende' : (MARCHES.find(([, l]) => l.includes(id)) || [''])[0]; }
@@ -43,7 +45,7 @@ export class Beta {
   /** Un seul texte pour tous les matchs. S'il devient trop long, les plus anciens ne gardent que leur score. */
   rapport(nom, appareil = '') {
     const g = this.l.filter((m) => m.fini && m.s[0] > m.s[1]).length, p = this.l.filter((m) => m.fini && m.s[0] < m.s[1]).length, a = this.l.filter((m) => !m.fini).length, s = (n) => (n > 1 ? 's' : '');
-    const tete = [`TOUCHÉ, rapport du bêta test${appareil ? ' | ' + appareil : ''}`, `${this.l.length} match${s(this.l.length)} : ${g} gagné${s(g)}, ${p} perdu${s(p)}${a ? `, ${a} arrêté${s(a)}` : ''}`, ...(this.mot ? [`COMMENTAIRE : ${this.mot}`] : [])];
+    const tete = [`TOUCHÉ, rapport du bêta test${appareil ? ' | ' + appareil : ''}`, `${this.l.length} match${s(this.l.length)} : ${g} gagné${s(g)}, ${p} perdu${s(p)}${a ? `, ${a} arrêté${s(a)}` : ''}`, ...(this.mot ? [`COMMENTAIRE : ${this.mot}`] : []), ...this.lec.map((t) => '\n' + t)];
     let reste = PLACE - tete.join('\n').length; const blocs = this.l.map((m, i) => { const t = `\n${i + 1}. ${nom(m.id)} (${this.niveau(m.id)}) : ${m.fini ? (m.s[0] > m.s[1] ? 'GAGNÉ' : 'PERDU') : 'ARRÊTÉ'} ${m.s.join('-')} en ${m.t} s`; reste -= t.length + 1; return [t, m.texte || '']; });
     for (let i = blocs.length - 1; i >= 0; i--) { const n = blocs[i][1].length + 1; if (n > reste) blocs[i][1] = ''; else reste -= n; }
     return [...tete, ...blocs.map(([t, x]) => (x ? t + '\n' + x : t))].join('\n');

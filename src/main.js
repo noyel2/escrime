@@ -176,7 +176,7 @@ class Trail {
 }
 const trails = [new Trail(hero, '#7dffb0')]; let foeTrail = null;
 // --- Interface -----------------------------------------------------------
-let tuto = null, slows = []; const slowmo = (...l) => { slows = l; };
+let stickY = 0.6, tuto = null, slows = []; const slowmo = (...l) => { slows = l; };
 function call(text, d = 1, qui = '') { if (tuto) return; const e = $('#call'); e.textContent = text; e.dataset.qui = qui; e.className = ''; e.style.setProperty('--d', d + 's'); void e.offsetWidth; e.className = 'on'; }
 const hush = () => { $('#call').className = ''; };
 /** Le duel en cours, noté à chaque touche : si le téléphone ferme la page, on le retrouve au même score. */
@@ -427,7 +427,7 @@ function start(f, o = {}) {
 /** Le premier essai commence par quelques secondes de gestes ; puis le vrai duel, à zéro. */
 const finTuto = () => { tuto = null; $('#tuto').hidden = true; $('#doigt').className = ''; };
 function apprendre(f, o, id, seul = false) {
-  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = () => { store.set({ gestes: { ...store.get().gestes, [id]: true, tapeEsquive: true } }); world.lamp(false, false); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
+  const e = $('#tuto'), [h, p, i] = ['h2', 'p', 'i'].map((q) => e.querySelector(q)), doigt = $('#doigt'), fini = (passe) => { if (BETA && tuto) beta.lecon(tuto.resume(passe === true ? 'passée' : 'finie')); store.set({ gestes: { ...store.get().gestes, [id]: true, tapeEsquive: true } }); world.lamp(false, false); finTuto(); launch(f, o); }; dire = []; e.hidden = false; let mot1 = 0;
   tuto = new Tuto(duel, id, {
     montre([, titre, geste, oui, demo], n, k, phase) {
       clearTimeout(mot1); const ok = phase === 'bravo'; h.textContent = nb(ok ? oui : titre); p.textContent = ok ? '' : nb(geste); e.classList.toggle('oui', ok); if (phase !== 'faire' || i.childElementCount !== k) i.innerHTML = Array.from({ length: k }, (_, j) => `<u style="--p:${j < n || ok && j === n ? 1 : 0}"></u>`).join('');
@@ -437,7 +437,7 @@ function apprendre(f, o, id, seul = false) {
     touche(x) { touched({ ...x, end: false, botte: null, faille: false }); },      // la même fête qu'en match ; rien n'est compté
     encore(m) { world.lamp(false, false); enGarde(true); if (m) { clearTimeout(mot1); mot1 = setTimeout(() => { if (tuto) h.textContent = nb(m); }, 0); } }, fini,
   }, seul);
-  e.querySelector('button').onclick = () => { sfx.tap(); fini(); };
+  e.querySelector('button').onclick = () => { sfx.tap(); fini(true); };
 }
 function launch(f, o) {
   finTuto();
@@ -552,8 +552,8 @@ function settle() {
 // La pause : reprendre, ou partir
 let hold = false; function paused(v) { hold = v; $('#pause').hidden = !v; }
 const pauser = () => { $('#quit').textContent = bout?.tournoi ? 'Abandonner l’assaut' : 'Quitter l’assaut'; paused(true); }; $('#stop').onclick = () => { sfx.tap(); pauser(); }; $('#resume').onclick = () => { sfx.tap(); paused(false); };
-$('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel?.aLaMain) { const { [PISTES[bout.o.essai].id]: _, ...t } = store.get().gestes || {}; store.set({ gestes: t }); carnet.fin([...duel.score], false); paused(false); return launch(rival, bout.o); } if (duel) duel.lecon = lecon(); paused(false); };
-$('#quit').onclick = () => { sfx.tap(); paused(false); if (duel?.aLaMain) carnet.fin([...duel.score], false); if (BETA) { if (!tuto && carnet.dure > 3) beta.note(rival.id, duel.score, false, carnet.dure, carnet.court); return lobby('jouer', 'beta'); } if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
+$('#gestes').onclick = () => { sfx.tap(); store.set({ su: {}, fermee: 0 }); if (duel?.aLaMain) { const { [PISTES[bout.o.essai].id]: _, ...t } = store.get().gestes || {}; if (BETA && tuto) beta.lecon(tuto.resume('recommencée')); store.set({ gestes: t }); carnet.fin([...duel.score], false); paused(false); return launch(rival, bout.o); } if (duel) duel.lecon = lecon(); paused(false); };
+$('#quit').onclick = () => { sfx.tap(); paused(false); if (duel?.aLaMain) carnet.fin([...duel.score], false); if (BETA) { if (tuto) beta.lecon(tuto.resume('quittée')); if (!tuto && carnet.dure > 3) beta.note(rival.id, duel.score, false, carnet.dure, carnet.court); return lobby('jouer', 'beta'); } if (bout.tournoi) { career.encaisse(career.resultat(false)); lobby('jouer', career.cup ? 'tableau' : 'accueil'); } else lobby('jouer', bout.o.essai >= 0 ? 'essais' : bout.o.legende ? 'legendes' : 'rapide'); };
 
 // --- Commandes : la lame suit le pouce ------------------------------------------
 let coiled = false, stick = null, press = ['', 0]; const keys = new Set();
@@ -565,7 +565,7 @@ const steer = (x, held = true) => { if (!duel || duel.aLaMain) return; const i =
 const arrows = () => [keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown')];
 const aimKeys = () => { const [x] = arrows(); steer(x, !!x); if (duel) duel.input.walk = 0; };
 poignet($('#c'), {      // avant l'autre : pendant un essai, le pouce tient l'épée
-  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; }, tap() { carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, rompre() { if (fighting() && duel.rompre) { carnet.fait('esquive'); duel.rompre(); } }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, envie: () => duel.envie?.() || '', presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
+  mode: () => fighting() && duel.aLaMain && PISTES[bout.o.essai].pouce, input: () => duel?.input || {}, doigt(p) { stick = p; if (p) stickY = p[1] / innerHeight; }, tap() { tuto?.geste(false, stickY); carnet.fait('tape', duel?.atoi || ''); strike(); }, dash(k) { carnet.fait('coup-sec', k); dash(k); }, rompre() { if (fighting() && duel.rompre) { tuto?.geste(true, stickY); carnet.fait('esquive'); duel.rompre(); } }, double(bas) { carnet.fait('double', bas ? 1 : 0); if (fighting()) duel.double(bas); }, trait(x, y) { if (fighting()) duel.trait(x, y); traces2.push({ p: [], t: 0 }); }, envie: () => duel.envie?.() || '', presse: () => duel.threat || duel.him.state === 'prep', basse: () => duel.threat && duel.him.o[1] < -0.3 || ['parried', 'recover'].includes(duel.him.state),      // il attaque en bas, ou sa lame est chassée : descendre le pouce, c'est l'épée
 });
 thumb($('#c'), {
   stick(walk, hand, p, coup) { stick = p; if (!duel || mode !== 'fight') return; duel.input.walk = walk; duel.input.coup = coup || 0; steer(hand, !!p); },

@@ -19,3 +19,6 @@ test('bêta : un seul rapport contient le commentaire et tous les matchs, et tie
   const t = b.rapport((x) => x, 'tel'); assert.ok(t.length < 16100, t.length); assert.ok(t.includes('COMMENTAIRE : top, mais trop dur\n')); for (let i = 1; i <= 40; i++) assert.ok(t.includes(`\n${i}. anselme`)); assert.ok(t.trimEnd().endsWith('ligne'));
   b.dire(''); assert.ok(!b.rapport((x) => x).includes('COMMENTAIRE'));
 });
+test('bêta : la leçon est dans le rapport, les trois dernières, et s’efface avec le reste', () => {
+  const b = new Beta(boite()); for (let i = 1; i <= 5; i++) b.lecon('LEÇON finie : ' + i); const t = b.rapport((x) => x); assert.ok(!t.includes('finie : 2') && t.includes('finie : 3') && t.includes('finie : 5')); b.efface(); assert.ok(!b.rapport((x) => x).includes('LEÇON'));
+});

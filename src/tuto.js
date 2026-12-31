@@ -14,7 +14,7 @@ const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Tuto {
   /** `montre(étape, n, total, phase)` : phase 'lire', 'faire' ou 'bravo' ; `jauge(0..1)` ; `touche(x)` : une vraie touche, avec toute sa fête ; `encore(message)` : raté, on remet en garde ; `fini()`. */
   constructor(d, id, on, seul = false) {
-    Object.assign(this, { d, on, n: -1, t: 0, phase: '', doigt: true, vu: new Set(), pares: 0, cote: 1, clos: false, rate: false, attente: 0 });
+    Object.assign(this, { d, on, n: -1, t: 0, phase: '', doigt: true, vu: new Set(), pares: 0, cote: 1, clos: false, rate: false, attente: 0, notes: [], duree: 0 });
     this.etapes = seul ? [BOND] : [LAME, ...(PAS[id] || []), PARE, TAPE, ...(id === 'jambes' ? [BOND] : []), TOUT]; const moi = this, emit = d.emit, vrai = Object.getOwnPropertyDescriptor(cherche(d, 'retenu'), 'retenu').get;
     // Il ne pense plus tout seul : il garde la bonne distance, et n'attaque que quand la leçon le demande
     d.think = (dt) => { const but = ['pare', 'tape', 'bond', 'tout'].includes(moi.k) ? 2.65 : 3.5, v = borne((but - d.gap) * 2, moi.k === 'avant' || moi.k === 'arriere' ? 0 : -1.6, 1.8); d.him.v += (v - d.him.v) * Math.min(1, dt * 6); };
@@ -32,13 +32,22 @@ export class Tuto {
     d.facile = true; this.suivante();
   }
   get k() { return this.etapes[this.n]?.[0] || ''; }
-  va(phase) { this.phase = phase; this.t = 0; this.on.montre(this.etapes[this.n], this.n, this.etapes.length, phase); }
+  va(phase) { if (phase === 'bravo' && this.note) this.note.ok = true; this.phase = phase; this.t = 0; this.on.montre(this.etapes[this.n], this.n, this.etapes.length, phase); }
   bravo() { if (this.phase === 'bravo') return; this.on.jauge(1); this.va('bravo'); }
-  suivante() { this.n++; Object.assign(this, { pares: 0, bloque: 0, attente: 0.5 }); this.vu.clear(); if (!this.etapes[this.n]) { this.clos = true; return this.on.fini(); } this.on.jauge(0); this.va('lire'); }
+  suivante() { this.n++; Object.assign(this, { pares: 0, bloque: 0, attente: 0.5 }); this.vu.clear(); if (this.etapes[this.n]) this.notes.push(this.note = { k: this.k, t: 0, g: -1, tapes: [], esq: 0, rates: [], ok: false }); if (!this.etapes[this.n]) { this.clos = true; return this.on.fini(); } this.on.jauge(0); this.va('lire'); }
+  /** Une tape pendant la leçon : `haut` va de 0, en haut de l'écran, à 1, en bas. */
+  geste(esquive, haut) { const o = this.note; if (!o || o.ok) return; if (esquive) o.esq++; o.tapes.push(Math.round(haut * 10)); }
+  /** Pour le rapport : ce que la personne a compris, étape par étape. `fin` : finie, passée ou quittée. */
+  resume(fin) {
+    const NOM = { lame: 'tenir l’épée', avant: 'avancer', arriere: 'reculer', pare: 'parer deux fois', tape: 'toucher', bond: 'esquiver', tout: 'parer puis toucher' }, s = (t) => t.toFixed(1) + ' s', L = this.notes;
+    return [`LEÇON ${fin} : ${L.filter((o) => o.ok).length} étape${L.filter((o) => o.ok).length > 1 ? 's' : ''} réussie${L.filter((o) => o.ok).length > 1 ? 's' : ''} sur ${this.etapes.length}, ${Math.round(this.duree)} s`, ...L.map((o) => {
+      const R = {}; for (const m of o.rates) R[m] = (R[m] || 0) + 1; return `   ${NOM[o.k]} : ${o.ok ? 'réussi en ' + s(o.t) : 'pas fini, ' + s(o.t)} | premier geste à ${o.g < 0 ? 'jamais' : s(o.g)}${o.tapes.length ? ` | tapes ${o.tapes.length}, hauteur ${o.tapes.slice(0, 8).join(' ')}` : ''}${o.esq ? ` | esquives ${o.esq}` : ''}${o.rates.length ? ` | ratés ${o.rates.length} : ${Object.entries(R).map(([m, n]) => `${m}${n > 1 ? ' x' + n : ''}`).join(' ; ')}` : ''}`;
+    })].join('\n');
+  }
   /** À chaque image, avant le duel. */
   tick(dt) {
-    const { d, k } = this, { him, me, input } = d; if (this.clos) return; this.t += dt;
-    if (this.rate && this.phase !== 'bravo') { const m = this.rate; this.rate = false; this.pares = this.k === 'pare' ? this.pares : 0; this.attente = 1; this.on.encore(m); return this.va('faire'); } this.rate = false;
+    const { d, k } = this, { him, me, input } = d; if (this.clos) return; this.t += dt; this.duree += dt; { const o = this.note; if (o && !o.ok) { o.t += dt; if (this.doigt && o.g < 0) o.g = o.t; } }
+    if (this.rate && this.phase !== 'bravo') { const m = this.rate; this.note?.rates.push(m); this.rate = false; this.pares = this.k === 'pare' ? this.pares : 0; this.attente = 1; this.on.encore(m); return this.va('faire'); } this.rate = false;
     if (this.phase === 'bravo') { if (this.t < 1.5) return; if (d.over) this.on.encore(''); return this.suivante(); }
     if (this.phase === 'lire') { if (this.t < (k === 'tout' ? 1.6 : 2.2)) return; this.z = me.z; this.va('faire'); }
     if (k === 'lame') { if (this.doigt && Math.hypot(input.x, input.y) > 0.6) this.vu.add(Math.floor((Math.atan2(input.y, input.x) / Math.PI + 1) * 3.999)); this.on.jauge(this.vu.size / 7); if (this.vu.size >= 7) this.bravo(); }
