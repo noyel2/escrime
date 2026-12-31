@@ -171,3 +171,12 @@ test('une esquive réussie ne se paie jamais : riposter tout de suite ne jette p
   for (const cran of [1, 2, 3, 4]) for (const quand of [0.05, 0.3, 0.6]) for (const rip of [0.1, 0.25, 0.4]) { let mal = false, e = null, r = false; const d = new P.C({ ...lui, cran }, (k, x) => { if (k === 'touch' && x.him) mal = true; }); d.lecon = {}; d.input.held = true;
     for (let t = 0; t < 30; t += DT) { if (e === null && d.threat && !d.him.vide && !d.him.lu && d.him.t > d.him.dur * quand) { if (d.over) break; d.retraite = false; d.rompre(); e = t; } if (e !== null && !r && t - e > rip) { d.lunge(); r = true; } if (e !== null && t - e > 1 || d.over) break; d.tick(DT); } assert.ok(e === null || !mal, `cran ${cran}, à ${quand}, riposte ${rip}`); }
 });
+test('leçon : « avancer » part toujours d’une lame au milieu, et dit quoi faire si le geste est trop court', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C(lui, () => {}), dits = []; const T = new Tuto(d, 'jambes', { montre() {}, jauge() {}, encore: () => d.enGarde(), dit: (m) => dits.push(m), fini() {} });
+  T.doigt = false; T.suivante(); assert.equal(T.k, 'avant'); d.input.x = -0.7; d.input.y = -0.9; T.tick(DT); assert.deepEqual([d.input.x, d.input.y], [0, 0]);
+  T.doigt = true; d.input.y = 0.6; for (let t = 0; t < 5; t += DT) { T.tick(DT); d.tick(DT); } assert.ok(dits.length >= 1 && dits[0].includes('plus haut')); assert.ok(T.resume('passée').includes('plus haut'));
+});
+test('lame et jambes : après son changement, traverser du bon côté suffit pour une ligne haute ; le mauvais côté, jamais', () => {
+  const P = PISTES.find((p) => p.id === 'jambes'), d = new P.C({ ...lui, cran: 4 }, () => {}); Object.assign(d.him, { deux: true, state: 'lunge', o: [0.71, 0.71] }); d.me.state = 'guard'; d.traverse = d.clock;
+  d.me.x = 0.7; d.me.y = -0.6; assert.ok(d.place); d.me.x = -0.7; assert.ok(!d.place); d.me.x = 0.7; d.traverse = -9; assert.ok(!d.place); d.traverse = d.clock; d.him.o = [0.71, -0.71]; assert.ok(!d.hausse);
+});

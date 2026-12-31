@@ -10,7 +10,9 @@ export const MARCHES = [
   ['Très fort', ['anselme', 'salome', 'corbeau']],
 ];
 /** Trois légendes à l'épée simple, trois tempéraments : le complet, la rusée, le flambeur. */
-export const FINALE = ['champion', 'isaure', 'mousquetaire'], MAITRE = { salome: 0.35, corbeau: 0.35, champion: 0.9, isaure: 0.95, mousquetaire: 1 };
+export const FINALE = ['champion', 'isaure', 'mousquetaire'], MAITRE = { marquis: 0.2, akiko: 0.2, antonin: 0.2, tibor: 0.1, anselme: 0.4, salome: 0.3, corbeau: 0.2, champion: 0.9, isaure: 0.95, mousquetaire: 1 };
+/** Le Corbeau était le tout dernier de l'ancien jeu : ici il partage sa marche avec Anselme et Salomé, il redescend à leur hauteur. */
+export const DOUX = { corbeau: { window: 0.78, tell: 0.32, recover: 0.68, react: 0.16, hand: 13, solid: 1.8, riposte: 0.95 } };
 export const PISTE = 2;                                     // lame et jambes : le seul mode qu'on affine
 const GARDE = 40, PLACE = 16000, MOTS = 1500;               // assez court pour tenir dans un message
 

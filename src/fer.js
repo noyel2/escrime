@@ -307,7 +307,7 @@ export class Assaut extends Duel {
   vise1(p, i) {
     if (p.x === undefined || i && this.foe.deux) return super.intent(p, i); const { sh, arm } = this.bodies[i], { L } = p.sword, { dir } = p, moi = !i, bas = !moi && p.passe > 0 ? Math.sin(Math.PI * p.passe ** 1.5) : 0, A = p.A * (1 - 0.5 * bas); let x = p.x, y = p.y, haut = 0;
     // Il attaque et ta lame est du bon côté : le poignet la fait croiser la sienne, à la bonne hauteur
-    const pr = moi && this.threat && !this.him.vide && this.prise, va = pr || moi && this.threat && this.devant && !this.him.vide; if (va && !pr) y = y * 0.5 + 0.5 * clamp(this.him.o[1] * 0.9, -0.8, 0.8); if (!moi && A < 0.3 && p.o[1] < -0.3 && (p.state === 'prep' || p.state === 'lunge')) y = -1.15;      // il attaque en bas : sa pointe plonge, on doit le voir venir
+    const pr = moi && this.threat && !this.him.vide && this.prise, va = pr || moi && this.threat && this.devant && !this.him.vide; if (va && !pr) { const q = this.hausse ? 0.9 : 0.5; y = y * (1 - q) + q * clamp(this.him.o[1] * 0.9, -0.8, 0.8); } if (!moi && A < 0.3 && p.o[1] < -0.3 && (p.state === 'prep' || p.state === 'lunge')) y = -1.15;      // il attaque en bas : sa pointe plonge, on doit le voir venir
     if (p.W > 0) haut = 0.12 * p.W;
     const cote = dir * (p.gauche || p.gaucher ? -0.12 : 0.1), x0 = cote * (1 - Math.abs(x)) + K.hand * x;      // la tenue du duel : la main reste devant l'épaule, le poignet fait le reste
     // Comme en salle : sixte et quarte, pointe en l'air ; octave et septime, la main ne descend presque pas, c'est la pointe qui tombe. De près, le bras se replie

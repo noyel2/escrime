@@ -19,7 +19,7 @@ import * as forge from './forge.js';
 import { thumb, poignet } from './thumb.js';
 import { Carnet } from './carnet.js';
 import { PISTES } from './pistes.js';
-import { BETA, Beta, FINALE, MAITRE, PISTE } from './beta.js';
+import { BETA, Beta, DOUX, FINALE, MAITRE, PISTE } from './beta.js';
 import { Tuto, tutoPour } from './tuto.js';
 import { sfx, unlock, setMuted, muted } from './audio.js';
 
@@ -41,7 +41,7 @@ let early = null; const when = (f) => { if (live) f(); else { early = f; documen
 const wish = (look) => { want.look = look; want.key = key(look); };
 const beta = new Beta(store); if (BETA) document.body.classList.add('beta');
 /** Un match du bêta test. */
-const affronter = (id) => when(() => start(qui(id), { essai: PISTE, salle: FINALE.includes(id) ? qui(id).monde : 'club', maitre: MAITRE[id], cran: beta.cran(id), round: beta.niveau(id) }));
+const affronter = (id) => when(() => start(qui(id), { essai: PISTE, salle: FINALE.includes(id) ? qui(id).monde : 'club', maitre: MAITRE[id], doux: DOUX[id], cran: beta.cran(id), round: beta.niveau(id) }));
 const rapportBeta = () => beta.rapport((id) => qui(id).name, `${coarse ? 'téléphone' : 'ordinateur'} ${innerWidth}x${innerHeight}`);
 const ui = hub({
   beta, affronter, copier: () => commenter(),
@@ -435,6 +435,7 @@ function apprendre(f, o, id, seul = false) {
     },
     jauge(q) { i.children[tuto?.n ?? 0]?.style.setProperty('--p', q); },
     touche(x) { touched({ ...x, end: false, botte: null, faille: false }); },      // la même fête qu'en match ; rien n'est compté
+    dit(m) { p.textContent = nb(m); },
     encore(m) { world.lamp(false, false); enGarde(true); if (m) { clearTimeout(mot1); mot1 = setTimeout(() => { if (tuto) h.textContent = nb(m); }, 0); } }, fini,
   }, seul);
   e.querySelector('button').onclick = () => { sfx.tap(); fini(true); };
@@ -445,7 +446,7 @@ function launch(f, o) {
   bout = { bag: {}, bottes: [], tournoi: !!o.tournoi, moi: !o.moi, o }; const { reprise } = o; delete o.reprise; paused(false); forge.rest(true);
   timers.clear(); world.gold(false); slowmo(); $('#c').classList.remove('slow'); sfx.time(false, true); reel = null; star = null; if (o.salle) world.setHall(o.salle); dress(o.moi ? tenue(o.moi) : undefined); showFoe(f, o.round); calmBody(hero); show(null); info(''); $('#board').hidden = false; { const n = $('#foeName'); n.textContent = f.court || f.name; n.classList.toggle('long', n.textContent.length > 7); } $('#me b').textContent = o.moi ? o.moi.name : career.c.nom || 'Toi';
   world.teinte(); world.eclipse(1); mot = ''; const q = o.moi ? {} : career.qualites, mise = (x) => tune(x, q), lui = mise(durcir(soften(f, store.get().lost?.[f.id]), store.get().forme));
-  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C({ ...f, ...(o.maitre && { maitre: o.maitre }), ...(o.cran !== undefined && { cran: o.cran }) }, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else if (piste.id === 'jambes' && !store.get().gestes?.tapeEsquive) apprendre(f, o, piste.id, true); else carnet.debut(piste.id, f.id); return enGarde(); }
+  const piste = PISTES[o.essai]; if (!!store.get().essais !== !!piste) store.set({ essais: !!piste }); if (piste) { effacer(); duel = new piste.C({ ...f, ...o.doux, ...(o.maitre && { maitre: o.maitre }), ...(o.cran !== undefined && { cran: o.cran }) }, events); duel.rendered = true; duel.lecon = {}; piste.dit.forEach((t, i) => (i ? dire.push(t) : (dire = [t]))); duel.enGarde(); board(); world.lamp(false, false); if (tutoPour(piste.id) && !store.get().gestes?.[piste.id]) apprendre(f, o, piste.id); else if (piste.id === 'jambes' && !store.get().gestes?.tapeEsquive) apprendre(f, o, piste.id, true); else carnet.debut(piste.id, f.id); return enGarde(); }
   duel = f.boss ? new BossDuel(Object.assign(lui, { mise, ...(f.id === 'pirate' && world.hall === f.monde && { houle: () => world.roulis }) }), events) : new Duel(lui, events); duel.rendered = true; duel.lecon = lecon(); if (reprise) { duel.score = [...reprise.score]; Object.assign(duel.stats, reprise.stats); bout.bag = reprise.bag; bout.bottes = reprise.bottes; } duel.enGarde(); board(); world.lamp(false, false); if (reprise) { enGarde(); for (let i = 0; i < 20; i++) advance(1 / 60, performance.now()); pauser(); } else if (!store.get().vu) enGarde(); else salute();
 }
 function salute() {

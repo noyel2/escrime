@@ -30,9 +30,13 @@ class Jambes extends Assaut {
   rompre() { this.rompT = this.clock; this.me.early = 0; }
   stepMe(dt) {
     const { input, me, him } = this, w = input.walk, g = this.gap; if (this.clock - (this.rompT ?? -9) < 0.6) { if (this.threat && !him.vide && !him.lu && him.t > 0.03) { this.rompT = -9; this.dash(-1); } } else if (him.state === 'guard') this.rompT = -9; this.tireT = w < 0 ? (this.tireT || 0) + dt : 0; if (w < 0) input.walk = this.tireT < 0.2 ? 0 : w;      // reculer se tient ; passer en bas ne fait pas reculer
+    if (him.deux && him.state === 'lunge' && me.vx * Math.sign(him.o[0]) > 2.5) this.traverse = this.clock; else if (him.state !== 'lunge') this.traverse = -9;
     if (w > 0) input.walk = w * clamp((g - 2.62) / 0.45, 0, 1); if (w >= 0 && g < 2.5 && me.state === 'guard' && him.state === 'guard' && !this.atoi && me.z > -5) input.walk = -clamp((2.5 - g) * 3, 0, 0.7);
     super.stepMe(dt); input.walk = w;
   }
+  /** Il a changé pour une ligne haute, et ta lame, partie d'en bas, a franchement traversé du bon côté : le poignet la monte à la bonne hauteur. Le côté, lui, reste ton affaire. */
+  get hausse() { const { me, him } = this; return !!him.deux && him.o[1] > 0.3 && him.state === 'lunge' && me.state === 'guard' && me.x * Math.sign(him.o[0]) > 0.5 && this.clock - (this.traverse ?? -9) < 0.45; }
+  get place() { return super.place || this.hausse; }
   get saut() { return 0.85; }
   /** Son niveau, de 0 (facile) à 4 (légende). C'est lui qui fait les vraies marches, et jamais la vitesse. */
   get cran() { const r = this.foe.react; return this.foe.cran ?? (this.maitre > 0.7 ? 4 : r < 0.175 ? 3 : r < 0.23 ? 2 : r < 0.43 ? 1 : 0); }
@@ -41,7 +45,7 @@ class Jambes extends Assaut {
   ruse(kind) { return [0, 0.75, 0.9, 0.85, 0.9][this.cran] * (kind === 'riposte' ? 0.8 : 1); }
   get vive() { return [9, 0.5, 0.43, 0.48, 0.48][this.cran]; }
   get fil() { return [0.3, 0.145, 0.135, 0.13, 0.13][this.cran]; }
-  get encore() { return [0, 0, 0.12, 0.14, 0.25][this.cran]; }
+  get encore() { return [0, 0, 0.15, 0.2, 0.25][this.cran]; }
   get recul1() { return 9; }      // jusqu'au dernier instant : tant que la touche n'est pas annoncée, le bond compte
   get recule1() { return [9, 3, 2, 2, 2][this.cran]; }
   get garde1T() { return 0.55; }
@@ -49,12 +53,12 @@ class Jambes extends Assaut {
   get tard() { return [0.5, 0.75, 0.8, 0.8, 0.85][this.cran]; }
   get elance() { const { me, him } = this; return me.state === 'guard' && me.vx * him.o[0] + me.vy * him.o[1] > 3; }
   /** Ce qu'il te reste pour le suivre après son changement : le temps de le voir et d'y aller, jamais moins. */
-  get relance() { return [0.62, 0.39, 0.38, 0.38, 0.35][this.cran]; }
-  get souffle() { return [0.7, 0.5, 0.36, 0.26, 0.24][this.cran] * (this.him.deux ? [1, 0.6, 0.68, 0.75, 1][this.cran] : 1); }
+  get relance() { return [0.62, 0.39, 0.37, 0.36, 0.35][this.cran]; }
+  get souffle() { return [0.7, 0.5, 0.31, 0.25, 0.24][this.cran] * (this.him.deux ? [1, 0.6, 0.68, 0.75, 1][this.cran] : 1); }
   get patient() { return this.cran > 0; }
-  get beant() { return super.beant * [1, 0.9, 0.82, 0.76, 0.7][this.cran]; }
-  get couvert() { return [0, 0.3, 0.6, 0.85, 1][this.cran]; }
-  get contre() { return [0.75, 0.65, 0.6, 0.55, 0.45][this.cran]; }
+  get beant() { return super.beant * [1, 0.9, 0.78, 0.72, 0.68][this.cran]; }
+  get couvert() { return [0, 0.3, 0.75, 0.95, 1][this.cran]; }
+  get contre() { return [0.75, 0.65, 0.56, 0.5, 0.45][this.cran]; }
   /** Le bas se pare maintenant sans peine : il se bat plus fin en échange. */
   get rude() { return clamp(super.rude + 1, 0, 3.4); }
   /** Le débutant n'apprend rien ; le moyen comprend à la quatrième, le fort à la troisième, le maître dès la deuxième. */

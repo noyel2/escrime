@@ -26,6 +26,7 @@ export class Tuto {
     d.emit = (e, x) => {
       if (e === 'dash' && x?.esquive && this.k === 'bond') this.bravo();
       if (e === 'parade') { if (this.k === 'pare') { this.pares++; if (this.pares >= 2) this.bravo(); } else if (this.k === 'tout') this.pares++; }
+      if (e === 'touch' && ['lame', 'avant', 'arriere'].includes(this.k)) { this.d.score[0] = this.d.score[1] = 0; this.on.encore(''); return; }      // on apprend encore à tenir et à marcher : rien à reprocher
       if (e === 'touch') { this.d.score[0] = this.d.score[1] = 0; if (x.me && !x.him && (this.k === 'tape' || this.k === 'tout' && this.pares)) { on.touche?.(x); this.bravo(); } else if (x.me && !x.him && this.phase === 'bravo') on.touche?.(x); else this.rate = x.him ? 'Raté : place ta lame devant la sienne' : 'D’abord, écarte sa lame'; if (this.k === 'bond' && this.phase !== 'bravo') this.rate = 'Raté : tape dès que son bras part'; return; }
       emit(e, x);
     };
@@ -46,12 +47,12 @@ export class Tuto {
   }
   /** À chaque image, avant le duel. */
   tick(dt) {
-    const { d, k } = this, { him, me, input } = d; if (this.clos) return; this.t += dt; this.duree += dt; { const o = this.note; if (o && !o.ok) { o.t += dt; if (this.doigt && o.g < 0) o.g = o.t; } }
+    const { d, k } = this, { him, me, input } = d; if (this.clos) return; this.t += dt; this.duree += dt; if ((this.k === 'avant' || this.k === 'arriere') && !this.doigt) this.d.input.x = this.d.input.y = 0; { const o = this.note; if (o && !o.ok) { o.t += dt; if (this.doigt && o.g < 0) o.g = o.t; } }
     if (this.rate && this.phase !== 'bravo') { const m = this.rate; this.note?.rates.push(m); this.rate = false; this.pares = this.k === 'pare' ? this.pares : 0; this.attente = 1; this.on.encore(m); return this.va('faire'); } this.rate = false;
     if (this.phase === 'bravo') { if (this.t < 1.5) return; if (d.over) this.on.encore(''); return this.suivante(); }
     if (this.phase === 'lire') { if (this.t < (k === 'tout' ? 1.6 : 2.2)) return; this.z = me.z; this.va('faire'); }
     if (k === 'lame') { if (this.doigt && Math.hypot(input.x, input.y) > 0.6) this.vu.add(Math.floor((Math.atan2(input.y, input.x) / Math.PI + 1) * 3.999)); this.on.jauge(this.vu.size / 7); if (this.vu.size >= 7) this.bravo(); }
-    else if (k === 'avant' || k === 'arriere') { const q = (me.z - this.z) * (k === 'avant' ? 1 : -1) / 0.6; if (q < 0) this.z = me.z; this.on.jauge(borne(q, 0, 1)); if (q >= 1) this.bravo(); }
+    else if (k === 'avant' || k === 'arriere') { const q = (me.z - this.z) * (k === 'avant' ? 1 : -1) / 0.6; if (q < 0) this.z = me.z; this.on.jauge(borne(q, 0, 1)); if (q >= 1) this.bravo(); else { this.tient = this.doigt && !input.walk ? (this.tient || 0) + dt : 0; if (this.tient > 1.1) { this.tient = -1.5; const m = k === 'avant' ? 'Encore plus haut, et garde-le' : 'Encore plus bas, et garde-le'; this.note?.rates.push(m); this.on.dit?.(m); } } }
     else if (k === 'pare' || k === 'tout' || k === 'bond') { if (k === 'bond') d.retraite = false;
       this.bloque = d.threat && d.cours < 0.2 ? this.bloque + dt : 0; if (k === 'pare') this.on.jauge(this.pares / 2);
       if (him.state === 'guard' && me.state === 'guard' && !d.over && d.gap < 3.1 && (this.attente -= dt) < 0) { this.attente = 1.1; if (k === 'tout') this.pares = 0; this.cote *= -1; d.attack('fente'); Object.assign(him, { o: [this.cote * 0.995, 0.1], line: this.cote, lx: this.cote, tours: 0, fake: false, chain: 0, dur: 0.65 }); }
