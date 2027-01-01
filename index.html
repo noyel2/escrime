@@ -5,10 +5,20 @@
 <title>Touché ! Jeu d'escrime</title>
 <meta name="claude:search" content="Jeu d'escrime à l'épée en 3D, au pouce, sur mobile. Le pouce place la lame à gauche, à droite, en haut ou en bas, on tape pour attaquer, et quand les lames se lient on pousse ou on se dérobe. Une carrière sur un circuit mondial de cent tireurs, cinq salles, une boutique d'épées, de tenues et de masques, et des parties rapides.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+/* Le logo du studio : on le touche pour entrer. Il couvre aussi le chargement */
+#lancer{position:fixed;inset:0;z-index:99;margin:0;padding:0;border:0;border-radius:0;outline:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#121212;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .3s}
+#lancer[hidden]{display:none}#lancer.part{opacity:0;pointer-events:none}
+#lancer img{width:min(52vw,46vh,340px);aspect-ratio:1;mix-blend-mode:screen;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;animation:logoVient .7s ease-out both;transition:scale .15s}
+#lancer:active img,#lancer.vu img,#lancer.part img{scale:.96}@media (hover:hover){#lancer:hover:not(.part,.vu,:active) img{scale:1.02}}
+@keyframes logoVient{from{opacity:0;transform:scale(.95)}}
+#lancer.vu:not(.part) img{animation:logoAttend .9s ease-in-out infinite alternate}@keyframes logoAttend{to{opacity:.45}}
+</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;800&display=swap">
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
+<button id="lancer" aria-label="Lancer le jeu"><img src="/icone/yulekat_games.svg" alt="Yulëkat Games" draggable="false"></button>
 <canvas id="c" aria-label="Assaut d'escrime en 3D. Ton pouce place ta lame, elle y reste. Tape pour attaquer."></canvas>
 <canvas id="fx"></canvas>
 <div id="affiche"></div>

@@ -37,6 +37,10 @@ const breathe = () => new Promise((r) => { const t = setTimeout(r, 120); request
 const career = new Career(store), key = (l) => JSON.stringify(l);
 /** Ce que les menus veulent voir. La scène s'en approche dès qu'elle est prête, sans jamais retenir un clic. */
 const want = { look: null, key: '', foe: null, face: 'hero', view: 'corps', hall: 'club', since: 0 }; let live = false, sync = false, aided = store.get().aide !== false;
+/** Le logo du studio attend une touche. Touché pendant le chargement, il reste là et s'efface dès que le jeu est prêt. */
+const lancer = $('#lancer'), entrer = () => { if (lancer.hidden || lancer.classList.contains('part')) return; lancer.classList.add('vu'); if (!live) return; lancer.classList.add('part'); lancer.blur(); setTimeout(() => { lancer.hidden = true; }, 320); };
+lancer.onclick = entrer; let rouvert = false; try { rouvert = Date.now() - (+sessionStorage.getItem('perdu') || 0) < 2e4; } catch { /* sans mémoire : le logo, comme au premier jour */ }
+if (rouvert || ['#test', '#beta'].includes(location.hash)) lancer.hidden = true; else lancer.focus({ preventScroll: true });      // la page s'est rouverte toute seule : on reprend sans rien demander
 let early = null; const when = (f) => { if (live) f(); else { early = f; document.body.classList.add('attend'); } };      // un doigt plus rapide que le chargement : on s'en souvient
 const wish = (look) => { want.look = look; want.key = key(look); };
 const beta = new Beta(store); if (BETA) document.body.classList.add('beta');
@@ -894,7 +898,7 @@ resize(); world.setRound(rival, 'Assaut'); foeTrail = new Trail(foe, '#ffb39a');
 if (import.meta.env.DEV || location.hash === '#test' || location.hash === '#beta') window.__game = { VUE, CLICHE, sfx, unlock, plan, cast: ROSTER, gesture, want, forge, get duel() { return duel; }, get mode() { return mode; }, get reel() { return reel; }, set sync(v) { sync = v; }, get ratio() { return ratio; }, start(...a) { sync = true; start(...a); }, lobby(...a) { sync = true; lobby(...a); }, ui, career, world, menu: (i) => { sync = true; lobby(); ui.S.duel.lui = ROSTER[i].id; ui.S.vise = null; ui.go({ tab: 'jouer', page: 'rapide' }); settle(); }, strike, dash, steer, camera, scene, get foe() { return foe; }, get hero() { return hero; },
   pas(dt) { manual = true; if (sync && mode === 'menu') settle(); advance(dt, last += dt * 1000); },
   tick(sec, until) { manual = true; for (let i = 0; i < sec * 60; i++) { if (sync && mode === 'menu') settle(); advance(1 / 60, last += 1000 / 60); if (until?.()) break; } draw(); return mode; }, store, renderer };
-await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) { if (BETA) { effacer(); lobby('jouer', 'beta'); } else if (store.get().essais) { effacer(); lobby('jouer', 'essais'); } else reprendre(); } document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => document.body.classList.add('prete'));
+await warm(scene); live = true; last = performance.now(); mode = 'menu'; settle(); if (!early) { if (BETA) { effacer(); lobby('jouer', 'beta'); } else if (store.get().essais) { effacer(); lobby('jouer', 'essais'); } else reprendre(); } document.body.classList.remove('attend'); early?.(); requestAnimationFrame(frame); requestAnimationFrame(() => { document.body.classList.add('prete'); if (lancer.classList.contains('vu')) entrer(); });
 // Tout le monde prend une avance pendant que tu regardes les menus
 for (const f of [...CAST].reverse()) forge.ask(f.look, false); ui.stock().forEach((l) => forge.ask(l, false)); { const f = BOSS.find((x) => !career.c.legendes[x.id]) || BOSS[0]; forge.ask(f.look, false); setTimeout(() => forge.monde(f.monde), 1500); }
 if (!BETA) setTimeout(provision, 2500);
